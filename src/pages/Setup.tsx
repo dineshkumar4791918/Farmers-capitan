@@ -1,0 +1,45 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { db, newId } from '../db/db'
+import { DEFAULT_SPECIES_WEIGHTS, type Language } from '../db/types'
+import { Field, Input, Select } from '../components/ui'
+import { setLanguage } from '../i18n'
+
+export default function Setup() {
+  const { t } = useTranslation()
+  const [name, setName] = useState('')
+  const [currency, setCurrency] = useState('INR')
+  const [language, setLang] = useState<Language>('en')
+  const [busy, setBusy] = useState(false)
+
+  const start = async () => {
+    if (!name.trim()) return
+    setBusy(true)
+    const id = newId()
+    await db.transaction('rw', db.farms, db.pens, async () => {
+      await db.farms.add({ id, name: name.trim(), currency, language, speciesWeights: { ...DEFAULT_SPECIES_WEIGHTS }, createdAt: new Date().toISOString() })
+    })
+  }
+
+  return (
+    <div className="page" style={{ paddingTop: 40 }}>
+      <div className="stack">
+        <img src="/icon.svg" alt="" width={64} height={64} />
+        <h1>{t('setup.title')}</h1>
+        <p className="muted">{t('setup.intro')}</p>
+        <Field label={t('setup.farmName')}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        </Field>
+        <Field label={t('setup.language')}>
+          <Select value={language} onChange={(e) => { const l = e.target.value as Language; setLang(l); setLanguage(l) }}
+            options={[{ value: 'en', label: t('settings.english') }, { value: 'ta', label: t('settings.tamil') }]} />
+        </Field>
+        <Field label={t('setup.currency')}>
+          <Select value={currency} onChange={(e) => setCurrency(e.target.value)}
+            options={['INR', 'LKR', 'USD', 'EUR', 'GBP', 'AED'].map((c) => ({ value: c, label: c }))} />
+        </Field>
+        <button className="btn primary block big" disabled={!name.trim() || busy} onClick={start}>{t('setup.start')}</button>
+      </div>
+    </div>
+  )
+}

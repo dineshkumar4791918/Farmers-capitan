@@ -1,0 +1,92 @@
+export const en = {
+  app: { name: 'Farmers Captain' },
+  tabs: { home: 'Home', animals: 'Animals', log: 'Log', feed: 'Feed', more: 'More' },
+  common: {
+    save: 'Save', cancel: 'Cancel', delete: 'Delete', edit: 'Edit', add: 'Add', done: 'Done', back: 'Back',
+    date: 'Date', notes: 'Notes', name: 'Name', none: 'None', all: 'All', today: 'Today', yes: 'Yes', no: 'No',
+    days: 'days', day: 'day', kg: 'kg', litre: 'L', count: 'nos', bundle: 'bundle', search: 'Search',
+    required: 'Required', confirm: 'Are you sure?', empty: 'Nothing here yet.', close: 'Close', next: 'Next',
+    optional: 'optional', total: 'Total', pen: 'Pen', animal: 'Animal', batch: 'Batch', farm: 'Farm',
+  },
+  species: { goat: 'Goat', sheep: 'Sheep', cow: 'Cow', buffalo: 'Buffalo', chicken: 'Chicken', duck: 'Duck', quail: 'Quail', other: 'Other' },
+  sex: { male: 'Male', female: 'Female' },
+  session: { morning: 'Morning', noon: 'Noon', evening: 'Evening' },
+  setup: {
+    title: 'Set up your farm', intro: 'Everything stays on this phone. No account needed.',
+    farmName: 'Farm name', currency: 'Currency', language: 'Language', start: 'Start',
+  },
+  home: {
+    headcount: 'On the farm', animals: 'animals', batches: 'batches', birds: 'birds',
+    todayFeed: "Today's feed", logged: 'Logged', notLogged: 'Not yet', profit: 'Profit to date',
+    revenue: 'Revenue', cost: 'Cost', best: 'Best performer', worst: 'Needs attention',
+    logFeed: 'Log feed', logOutput: 'Log milk / eggs', backupDue: 'No backup in the last week.', backupNow: 'Back up now',
+    noAnimals: 'Add your first animal or batch to get started.',
+  },
+  animals: {
+    title: 'Animals', batches: 'Batches', addAnimal: 'Add animal', addBatch: 'Add batch', tag: 'Tag no.',
+    breed: 'Breed', dob: 'Date of birth', entryDate: 'Entry date', entryType: 'How it came',
+    purchased: 'Purchased', born: 'Born here', transferred: 'Transferred in', purchasePrice: 'Purchase price',
+    source: 'Bought from', mother: 'Mother', species: 'Species', sex: 'Sex', status: 'Status',
+    active: 'Active', sold: 'Sold', dead: 'Died', showExited: 'Show exited', daysOnFarm: 'Days on farm',
+    lastWeight: 'Last weight', profit: 'Profit', noWeight: 'No weight yet', tagExists: 'This tag already exists.',
+    initialCount: 'Number of birds', totalPrice: 'Total price for the lot', currentCount: 'Current count',
+    closed: 'Closed', filterPen: 'Pen', filterSpecies: 'Species',
+  },
+  detail: {
+    adg: 'Daily gain', fcr: 'FCR', profitBefore: 'Profit before shared costs', profitAfter: 'Profit after shared costs',
+    costs: 'Cost breakdown', purchase: 'Purchase', feed: 'Feed', health: 'Health', direct: 'Direct expenses', shared: 'Shared costs',
+    revenue: 'Revenue', outputs: 'Outputs', sale: 'Sale', timeline: 'Timeline', weights: 'Weights', feedLog: 'Feed',
+    logWeight: 'Log weight', movePen: 'Move pen', exit: 'Exit animal', mortality: 'Mortality', costPerHead: 'Cost per head',
+    liveWeight: 'Live weight (est.)', recordDeaths: 'Record deaths', sellSome: 'Sell birds', addBirds: 'Add birds',
+    closeBatch: 'Close batch', reopen: 'Reopen', perHead: 'per head', fcrHint: 'kg feed per kg gained; lower is better',
+    weightGained: 'Weight gained', noData: 'No entries yet.', feedKg: 'Feed given',
+    exitedOn: 'Exited on', avgWeight: 'Average weight',
+  },
+  log: {
+    title: 'Log', pickTarget: 'Who is being fed?', pens: 'Pens', recent: 'Recent', feedItem: 'Feed', qty: 'Quantity',
+    session: 'Session', sameAsYesterday: 'Same as last time', saved: 'Saved', saveNext: 'Save and next',
+    noFeedItems: 'Add a feed item first.', addFeedItem: 'Add feed item', cost: 'Cost',
+    output: 'Milk / eggs', outputType: 'Output', outputQty: 'Quantity', pricePerUnit: 'Price per unit',
+    disposition: 'What happened to it', sold: 'Sold', home: 'Used at home', fedBack: 'Fed back', whichOne: 'Which one?',
+    milk: 'Milk', eggs: 'Eggs', manure: 'Manure', other: 'Other', weight: 'Weight', method: 'How measured',
+    scale: 'Weighing scale', estimate: 'Estimate', sampleSize: 'Birds weighed', noTargets: 'No animals or batches yet.',
+    feedDone: 'Feed logged.',
+  },
+  exit: {
+    title: 'Exit animal', type: 'Reason', live: 'Sold live', meat: 'Sold for meat', dead: 'Died', transferred: 'Transferred out',
+    weight: 'Weight', basis: 'Weight basis', liveBasis: 'Live weight', carcass: 'Carcass weight', rate: 'Rate per kg',
+    price: 'Amount received', confirm: 'Record exit',
+  },
+  batchEvent: { died: 'Died', sold: 'Sold', added: 'Added', count: 'How many', weight: 'Total weight', price: 'Amount received' },
+  feed: {
+    title: 'Feed stock', addItem: 'Add feed item', itemName: 'Feed name', unit: 'Unit', stock: 'In stock', costPerUnit: 'Cost per',
+    daysLeft: 'days left', low: 'Low stock', addPurchase: 'Add purchase', qty: 'Quantity bought', totalCost: 'Total paid',
+    purchases: 'Purchases', noItems: 'No feed items yet. Add what you feed, then record purchases to track cost.',
+    never: 'Never bought', noUsage: 'No recent use',
+  },
+  more: {
+    title: 'More', pens: 'Pens', expenses: 'Expenses', settings: 'Settings', backup: 'Backup and restore',
+    about: 'All data is stored on this phone only. Back up regularly.',
+  },
+  pens: { title: 'Pens', add: 'Add pen', name: 'Pen name', occupants: 'occupants', empty: 'No pens yet. Pens let you log feed for a whole group at once.' },
+  expenses: {
+    title: 'Expenses', add: 'Add expense', category: 'Category', labour: 'Labour', electricity: 'Electricity', rent: 'Rent',
+    water: 'Water', other: 'Other', amount: 'Amount', period: 'Period', from: 'From', to: 'To', chargeTo: 'Charge to',
+    wholeFarm: 'Whole farm (shared)', hint: 'Shared expenses are split across all animals by weighted head-days.',
+    empty: 'No expenses yet.',
+  },
+  settings: {
+    title: 'Settings', farmName: 'Farm name', currency: 'Currency', language: 'Language',
+    weights: 'Species weights for shared costs', weightsHint: 'One cow counts as this many goats when splitting labour, rent and similar costs.',
+    saved: 'Saved.', english: 'English', tamil: 'தமிழ்',
+  },
+  backup: {
+    title: 'Backup and restore', export: 'Save backup file', import: 'Restore from file', last: 'Last backup',
+    never: 'Never', warning: 'Restoring replaces everything on this phone with the file contents.', restored: 'Restored.',
+    failed: 'Could not read that file.', hint: 'Save the file to Google Drive or send it to yourself on WhatsApp.',
+  },
+  units: { kg: 'kg', bundle: 'bundle', litre: 'litre', count: 'nos' },
+}
+
+type DeepString<T> = { [K in keyof T]: T[K] extends string ? string : DeepString<T[K]> }
+export type Translation = DeepString<typeof en>

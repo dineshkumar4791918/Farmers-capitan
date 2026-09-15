@@ -1,0 +1,57 @@
+import type { Snapshot, Target } from './snapshot'
+import { eachDay, inclusiveDays, maxDate, minDate } from './dates'
+
+/** Last date the target is counted on the farm (today if still there). */
+export function lastDayOnFarm(t: Target, today: string): string {
+  if (t.type === 'animal') {
+    return t.row.exitDate && t.row.status !== 'active' ? t.row.exitDate : today
+  }
+  return t.row.closedDate && t.row.status === 'closed' ? t.row.closedDate : today
+}
+
+export function daysOnFarm(t: Target, today: string): number {
+  return inclusiveDays(t.row.entryDate, lastDayOnFarm(t, today))
+}
+
+/** Head count of a target on a given date. Animals are 0 or 1; batches use their count events. */
+export function countOn(s: Snapshot, t: Target, date: string): number {
+  if (date < t.row.entryDate) return 0
+  if (date > lastDayOnFarm(t, s.today)) return 0
+  if (t.type === 'animal') return 1
+  let n = t.row.initialCount
+  for (const e of s.batchEvents) {
+    if (e.batchId !== t.row.id || e.date > date) continue
+    if (e.type === 'added') n += e.count
+    else n -= e.count
+  }
+  return n > 0 ? n : 0
+}
+
+/** Current count for a batch (as of today). */
+export function currentCount(s: Snapshot, t: Target): number {
+  return countOn(s, t, s.today)
+}
+
+export function speciesWeight(s: Snapshot, t: Target): number {
+  return s.farm.speciesWeights[t.row.species] ?? 1
+}
+
+/** Head-days of a target within [from, to], inclusive. */
+export function headDays(s: Snapshot, t: Target, from: string, to: string): number {
+  const start = maxDate(from, t.row.entryDate)
+  const end = minDate(to, lastDayOnFarm(t, s.today))
+  if (end < start) return 0
+  if (t.type === 'animal') return inclusiveDays(start, end)
+  let total = 0
+  for (const d of eachDay(start, end)) total += countOn(s, t, d)
+  return total
+}
+
+export function weightedHeadDays(s: Snapshot, t: Target, from: string, to: string): number {
+  return headDays(s, t, from, to) * speciesWeight(s, t)
+}
+
+/** Targets housed in a pen (by current pen assignment) that are on the farm on a date. */
+export function targetsInPenOn(s: Snapshot, penId: string, date: string, targets: Target[]): Target[] {
+  return targets.filter((t) => t.row.penId === penId && countOn(s, t, date) > 0)
+}

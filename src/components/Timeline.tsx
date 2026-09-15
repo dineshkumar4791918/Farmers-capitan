@@ -1,0 +1,43 @@
+import { useTranslation } from 'react-i18next'
+import type { Snapshot } from '../calc/snapshot'
+import { dateShort, money, num } from '../lib/format'
+import { Empty } from './ui'
+
+interface Ev { date: string; text: string; amt?: string; key: string }
+
+export function Timeline({ s, type, id }: { s: Snapshot; type: 'animal' | 'batch'; id: string }) {
+  const { t } = useTranslation()
+  const ev: Ev[] = []
+  const feedName = (fid: string) => s.feedItems.find((f) => f.id === fid)?.name ?? '?'
+  for (const l of s.feedLogs) if (l.targetType === type && l.targetId === id)
+    ev.push({ key: l.id, date: l.date, text: `${t(`session.${l.session}`)} · ${feedName(l.feedItemId)} ${num(l.qty)}`, amt: money(-l.costAtLog) })
+  for (const w of s.weightLogs) if (w.targetType === type && w.targetId === id)
+    ev.push({ key: w.id, date: w.date, text: `${t('log.weight')} ${num(w.weightKg)} kg${w.method === 'estimate' ? ` (${t('log.estimate')})` : ''}` })
+  for (const o of s.outputLogs) if (o.targetType === type && o.targetId === id)
+    ev.push({ key: o.id, date: o.date, text: `${t(`log.${o.type}`)} ${num(o.qty)} ${t(`units.${o.unit}`)} · ${t(`log.${o.disposition === 'fed_back' ? 'fedBack' : o.disposition}`)}`, amt: o.disposition === 'sold' ? money(o.qty * (o.pricePerUnit ?? 0)) : undefined })
+  for (const h of s.healthLogs) if (h.targetType === type && h.targetId === id)
+    ev.push({ key: h.id, date: h.date, text: `${h.name}`, amt: money(-h.cost) })
+  for (const e of s.expenses) if (e.targetType === type && e.targetId === id)
+    ev.push({ key: e.id, date: e.periodStart, text: t(`expenses.${e.category}`), amt: money(-e.amount) })
+  if (type === 'animal') {
+    const a = s.animals.find((x) => x.id === id)
+    if (a && a.status !== 'active' && a.exitDate) {
+      const w = a.exitWeightKg ? ` · ${num(a.exitWeightKg)} kg${a.exitWeightBasis === 'carcass' ? ` (${t('exit.carcass')})` : ''}` : ''
+      ev.push({ key: 'exit', date: a.exitDate, text: `${t(`exit.${a.exitType ?? 'live'}`)}${w}`, amt: a.exitPrice ? money(a.exitPrice) : undefined })
+    }
+    ev.push({ key: 'entry', date: a?.entryDate ?? '', text: t(`animals.${a?.entryType ?? 'purchased'}`), amt: a?.purchasePrice ? money(-a.purchasePrice) : undefined })
+  }
+  if (type === 'batch') {
+    const b = s.batches.find((x) => x.id === id)
+    if (b) ev.push({ key: 'entry', date: b.entryDate, text: `${t('animals.purchased')} · ${b.initialCount} ${t('common.count')}`, amt: b.purchasePrice ? money(-b.purchasePrice) : undefined })
+  }
+  if (type === 'batch') for (const b of s.batchEvents) if (b.batchId === id)
+    ev.push({ key: b.id, date: b.date, text: `${t(`batchEvent.${b.type}`)} ${b.count}${b.totalWeightKg ? ` · ${num(b.totalWeightKg)} kg` : ''}`, amt: b.price ? money(b.price) : undefined })
+  ev.sort((a, b) => b.date.localeCompare(a.date))
+  if (!ev.length) return <Empty text={t('detail.noData')} />
+  return (
+    <ul className="timeline">
+      {ev.map((e) => <li key={e.key}><span className="d">{dateShort(e.date)}</span><span>{e.text}</span><span className="right">{e.amt}</span></li>)}
+    </ul>
+  )
+}
