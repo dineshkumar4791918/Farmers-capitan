@@ -10,7 +10,11 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 | Platform | Mobile-first installable web app (PWA). Confirmed. Wrap with Capacitor later if a Play Store listing is wanted. | One codebase, runs on any phone, can be installed to the home screen, and can be built and tested without an emulator. |
 | Offline | Required from day one. Confirmed. All data lives on the phone; cloud sync is a later phase. | Sheds rarely have a signal. |
 | Species | Goats **and** chickens in phase 1. Confirmed. Individually tagged animals (goat, sheep, cow, buffalo) and count-based batches (chicken, duck, quail) ship together. | Goats need individual tracking; chickens need batch tracking. Both record types are built from the start. |
-| Users | One owner, many farms, on one phone. A farm switcher on the More tab; every record carries a `farmId`. No login in phase 1. Cloud accounts and sync in phase 3. | Supports an owner with more than one shed or site without a backend. Adding `farmId` now avoids a migration when sync arrives. |
+| Users | One farmer, one farm, one phone. Confirmed. No login in phase 1. Every record still carries a `farmId` so cloud accounts and sync in phase 3 need no migration. | No backend needed to ship something useful. |
+| Hosting | Vercel, deployed from this repository. | HTTPS address needed for install; free tier is enough. |
+| Languages | English and Tamil from phase 1. English is the default; switchable in Settings. | All text lives in one translation file per language. |
+| App name | Farmers Captain. | Shown on the phone home screen; can change later. |
+| Stack | React + TypeScript, Vite, Dexie over IndexedDB, Vite PWA plugin. No backend in phase 1. | See section 8. |
 | Shared cost rule | Weighted head-days (see section 7). An expense can instead be tagged to one pen, animal or batch, in which case it is charged there directly. Species weights are a farm setting with defaults. | Plain head-days would charge a chick the same as a goat. Weights fix that while staying explainable. |
 | Units and money | kg, litres, and a currency chosen at farm setup (default INR). | Indian small-farm context. UI strings kept in one file so Tamil and other languages can be added. |
 
@@ -25,7 +29,7 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 
 ### Phase 1 – the ledger
 
-1. **Farm setup**: name, currency, species weight factors. Farm switcher for owners with more than one farm.
+1. **Farm setup**: name, currency, language, species weight factors.
 2. **Pens**: create, rename, move animals between pens.
 3. **Animal registry**: tag, species, breed, sex, date of birth, entry date, entry type (purchased / born on farm / transferred), purchase price, source, mother, pen, photo, notes.
 4. **Batch registry**: name, species, entry date, initial count, total purchase price, pen. Count events: died, sold, added.
@@ -35,19 +39,20 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 8. **Exit**: sold live, sold for meat, died, transferred. Meat sale records live weight and rate per kg, or carcass weight and rate. Death writes the animal off.
 9. **Expenses**: labour, electricity, rent, water, other. Entered per period. Either tagged to a pen, animal or batch (charged directly) or left farm-wide (spread by weighted head-days).
 10. **Animal and batch summary**: days on farm, total feed given and feed cost, weight gained, average daily gain, feed conversion ratio, revenue, cost, profit so far.
-11. **Farm dashboard**: head count, today's feed entered or not, profit to date, best and worst animals.
+11. **Output log**: milk per session, eggs per day, manure, other. Quantity, unit, price, whether sold, used at home or fed back.
+12. **Farm dashboard**: head count, today's feed entered or not, profit to date, best and worst animals.
+13. **Backup**: export the whole database to a file and restore from it. Weekly reminder if no backup has been taken.
 
-### Phase 2 – outputs and health
+### Phase 2 – health and breeding
 
-12. **Output log**: milk per session, eggs per day, manure, other. Quantity, unit, price, whether sold or consumed at home.
-13. **Health log**: vaccination, deworming, treatment. Cost and next due date, with a due-today list on the dashboard.
-14. **Breeding**: kidding / calving records that create new animals linked to the mother.
+14. **Health log**: vaccination, deworming, treatment. Cost and next due date, with a due-today list on the dashboard.
+15. **Breeding**: kidding / calving records that create new animals linked to the mother.
 
 ### Phase 3 – insight and sharing
 
-15. Reports and charts: weight curves, profit per animal ranking, monthly cash flow.
-16. Export to CSV / spreadsheet.
-17. Cloud backup and sync, accounts, multiple farms, farm workers with limited access.
+16. Reports and charts: weight curves, profit per animal ranking, monthly cash flow.
+17. Export to CSV / spreadsheet.
+18. Cloud backup and sync, accounts, multiple farms, farm workers with limited access.
 
 ## 4. Formulas
 
@@ -77,6 +82,7 @@ Born-on-farm animals start with purchase price 0. Their mother's feed during pre
 - Shared cost allocation is a policy, not a fact. The app shows it separately from direct costs so a farmer can see both.
 - Weights may be estimates. The method is stored so estimated and measured weights can be told apart.
 - Every daily action (feed, milk) must be doable in three taps or fewer from the home screen, or the app will not be used.
+- Every log form defaults to today but accepts any past date. Feed stock and costs are recomputed from the logs, never adjusted incrementally, so back-dated entries stay correct.
 - Deleting an animal is never allowed once it has logs; it is exited instead, so history stays intact.
 
 ## 6. Non-functional
@@ -146,3 +152,28 @@ Every animal and batch summary shows two profit lines:
 
 A farmer who disagrees with the split can change the weights, and every number
 recalculates because shares are computed on demand, never stored.
+
+## 8. Storage and stack
+
+**Database: IndexedDB in the phone's browser, accessed through Dexie.**
+
+- IndexedDB is the only real database a web app can use offline. It ships in
+  every browser, stores hundreds of megabytes, survives app restarts and phone
+  reboots, and needs no install or server.
+- Dexie is a thin library over it that gives typed tables, indexes, schema
+  versions with migrations, transactions and live queries that re-render the
+  screen when data changes.
+- Nothing leaves the phone in phase 1. Backup is a JSON file of every table,
+  exported through the share sheet and restored by picking the file.
+- Data is deleted if the user clears site data in the browser. The app asks
+  for persistent storage on first run, which stops the browser evicting it
+  under storage pressure, and the weekly backup reminder covers the rest.
+
+**Phase 3 sync** adds a hosted Postgres (Supabase or similar) with the same
+table shapes. Every row already has a UUID and a `farmId`, and every write is
+append-only or a status change, so sync is a matter of pushing changed rows
+rather than redesigning the model.
+
+**Stack**: React + TypeScript, Vite, Dexie, Vite PWA plugin (service worker,
+manifest, install prompt), react-i18next for English and Tamil, deployed on
+Vercel from this repository.

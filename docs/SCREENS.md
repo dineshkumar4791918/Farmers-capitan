@@ -6,7 +6,7 @@ Tabs: **Home · Animals · Log · Feed · More**
 - Head count by species, active batches with current count.
 - "Today" strip: feed logged for morning / evening yes or no, health items due (phase 2).
 - Profit to date for the farm, and a two-item list: best and worst animal by profit.
-- Large quick action button: **Log feed**.
+- Large quick action buttons: **Log feed** and **Log milk / eggs**.
 
 ## Animals
 - Search by tag. Filter chips: pen, species, status.
@@ -18,7 +18,7 @@ Tabs: **Home · Animals · Log · Feed · More**
 - Header card: tag, species, sex, pen, days on farm.
 - Four stat tiles: last weight, ADG, FCR, profit so far (before and after shared costs).
 - Cost breakdown bar: purchase · feed · health · shared.
-- Tabs: Timeline · Feed · Weight · Outputs · Health.
+- Tabs: Timeline · Feed · Weight · Outputs · Health (phase 2).
 - Actions: log weight, move pen, **Exit animal** (sell / died / transfer).
 
 ## Batch detail
@@ -36,5 +36,4 @@ Tabs: **Home · Animals · Log · Feed · More**
 - Add purchase: item, quantity, total paid.
 
 ## More
-- Farm switcher (current farm name at the top; tap to switch or add a farm).
 - Pens, Expenses (tag to a pen / animal / batch, or leave farm-wide), Reports (phase 3), Backup and restore, Settings (farm name, currency, species weights, language).

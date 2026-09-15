@@ -33,12 +33,13 @@ erDiagram
 | id | string | |
 | name | string | |
 | currency | string | ISO code, default `INR` |
+| language | `'en' \| 'ta'` | default `en` |
 | speciesWeights | `Record<species, number>` | defaults: cow/buffalo 5, goat/sheep 1, chicken/duck/quail 0.05 |
 | createdAt | datetime | |
 
-One phone can hold many farms. Every other table below carries a `farmId`
-(omitted from the field lists for brevity) and every query is scoped to the
-selected farm.
+Phase 1 has exactly one farm per phone. Every other table below still carries
+a `farmId` (omitted from the field lists for brevity) so that phase 3 sync and
+multi-farm need no migration.
 
 ### Pen
 | field | type | notes |
@@ -142,7 +143,7 @@ Current count is derived: `initialCount + Σ added − Σ died − Σ sold`.
 | method | `'scale' \| 'estimate'` | |
 | sampleSize | int? | batches only |
 
-### OutputLog (phase 2)
+### OutputLog
 | field | type | notes |
 |---|---|---|
 | id | string | |
