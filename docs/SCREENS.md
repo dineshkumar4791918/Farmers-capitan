@@ -16,7 +16,7 @@ Tabs: **Home · Animals · Log · Feed · More**
 
 ## Animal detail
 - Header card: tag, species, sex, pen, days on farm.
-- Four stat tiles: last weight, ADG, FCR, profit so far.
+- Four stat tiles: last weight, ADG, FCR, profit so far (before and after shared costs).
 - Cost breakdown bar: purchase · feed · health · shared.
 - Tabs: Timeline · Feed · Weight · Outputs · Health.
 - Actions: log weight, move pen, **Exit animal** (sell / died / transfer).
@@ -36,4 +36,5 @@ Tabs: **Home · Animals · Log · Feed · More**
 - Add purchase: item, quantity, total paid.
 
 ## More
-- Pens, Expenses, Reports (phase 3), Backup and restore, Settings (farm name, currency, language).
+- Farm switcher (current farm name at the top; tap to switch or add a farm).
+- Pens, Expenses (tag to a pen / animal / batch, or leave farm-wide), Reports (phase 3), Backup and restore, Settings (farm name, currency, species weights, language).

@@ -7,11 +7,11 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 
 | Topic | Decision | Why |
 |---|---|---|
-| Platform | Mobile-first installable web app (PWA). Wrap with Capacitor later if a Play Store listing is wanted. | One codebase, runs on any phone, can be installed to the home screen, and can be built and tested without an emulator. |
-| Offline | Required from day one. All data lives on the phone; cloud sync is a later phase. | Sheds rarely have a signal. |
-| First species | Goats first, with the batch model built in so chickens are an easy second. | Goats need individual tracking; chickens need batch tracking. Building both record types now avoids a rewrite. |
-| Users | One farm per install in phase 1. Accounts and multi-farm sync in a later phase. | No backend needed to ship something useful. |
-| Shared cost rule | Per head per day by default. Configurable per farm. | Simple, explainable to a farmer, and fair across species when combined with a species weight factor later. |
+| Platform | Mobile-first installable web app (PWA). Confirmed. Wrap with Capacitor later if a Play Store listing is wanted. | One codebase, runs on any phone, can be installed to the home screen, and can be built and tested without an emulator. |
+| Offline | Required from day one. Confirmed. All data lives on the phone; cloud sync is a later phase. | Sheds rarely have a signal. |
+| Species | Goats **and** chickens in phase 1. Confirmed. Individually tagged animals (goat, sheep, cow, buffalo) and count-based batches (chicken, duck, quail) ship together. | Goats need individual tracking; chickens need batch tracking. Both record types are built from the start. |
+| Users | One owner, many farms, on one phone. A farm switcher on the More tab; every record carries a `farmId`. No login in phase 1. Cloud accounts and sync in phase 3. | Supports an owner with more than one shed or site without a backend. Adding `farmId` now avoids a migration when sync arrives. |
+| Shared cost rule | Weighted head-days (see section 7). An expense can instead be tagged to one pen, animal or batch, in which case it is charged there directly. Species weights are a farm setting with defaults. | Plain head-days would charge a chick the same as a goat. Weights fix that while staying explainable. |
 | Units and money | kg, litres, and a currency chosen at farm setup (default INR). | Indian small-farm context. UI strings kept in one file so Tamil and other languages can be added. |
 
 ## 2. Core concepts
@@ -25,7 +25,7 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 
 ### Phase 1 – the ledger
 
-1. **Farm setup**: name, currency, shared-cost rule.
+1. **Farm setup**: name, currency, species weight factors. Farm switcher for owners with more than one farm.
 2. **Pens**: create, rename, move animals between pens.
 3. **Animal registry**: tag, species, breed, sex, date of birth, entry date, entry type (purchased / born on farm / transferred), purchase price, source, mother, pen, photo, notes.
 4. **Batch registry**: name, species, entry date, initial count, total purchase price, pen. Count events: died, sold, added.
@@ -33,7 +33,7 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 6. **Feed log**: date, session (morning / noon / evening), feed item, quantity, target. Cost is captured at logging time from the current cost per unit. "Repeat yesterday" shortcut.
 7. **Weight log**: date, weight, method (scale / girth estimate). Batches record an average sample weight.
 8. **Exit**: sold live, sold for meat, died, transferred. Meat sale records live weight and rate per kg, or carcass weight and rate. Death writes the animal off.
-9. **Shared expenses**: labour, electricity, rent, other. Entered per period and spread across head-days.
+9. **Expenses**: labour, electricity, rent, water, other. Entered per period. Either tagged to a pen, animal or batch (charged directly) or left farm-wide (spread by weighted head-days).
 10. **Animal and batch summary**: days on farm, total feed given and feed cost, weight gained, average daily gain, feed conversion ratio, revenue, cost, profit so far.
 11. **Farm dashboard**: head count, today's feed entered or not, profit to date, best and worst animals.
 
@@ -60,9 +60,10 @@ Notation: `today` is replaced by `exitDate` once the animal has left.
 - **Weight gained** = last weight − first weight
 - **Average daily gain (ADG)** = weight gained ÷ days between first and last weighing
 - **Feed conversion ratio (FCR)** = total feed kg ÷ weight gained (lower is better)
-- **Shared cost share** = Σ over expense periods of `expense.amount × (this target's head-days in the period ÷ farm head-days in the period)`
+- **Direct expense cost** = Σ expenses tagged to this target, plus a head-count share of expenses tagged to its pen
+- **Shared cost share** = Σ over farm-wide expenses of `expense.amount × (this target's weighted head-days in the period ÷ farm weighted head-days in the period)`
 - **Health cost** = Σ health logs pointing at this target
-- **Cost to date** = purchase price + feed cost + health cost + shared cost share
+- **Cost to date** = purchase price + feed cost + health cost + direct expense cost + shared cost share
 - **Revenue to date** = Σ sold outputs + exit sale price
 - **Profit to date** = revenue to date − cost to date
 - **Batch extras**: mortality % = deaths ÷ initial count; cost per head = cost to date ÷ current count; live weight estimate = current count × average sample weight
@@ -85,3 +86,63 @@ Born-on-farm animals start with purchase price 0. Their mother's feed during pre
 - Touch targets at least 44 px; usable one-handed on a 360 px wide screen.
 - All user-facing text in one translation file.
 - Export/backup of the whole database to a file from day one, so no farmer loses data when changing phones.
+
+## 7. Shared cost allocation, explained
+
+Feed, medicine and purchase price belong to one animal, so they are easy. Labour,
+electricity, rent and water belong to the whole farm. To show profit per animal
+we have to split them, and any split is a policy choice. The app makes that
+policy visible instead of hiding it.
+
+### Step 1: is the expense really shared?
+
+When entering an expense the farmer can tag it to a pen, an animal or a batch.
+Electricity for the brooder lamps goes to the chick batch. A vet visit for one
+goat goes to that goat. Tagged expenses are charged directly and never split.
+Only untagged expenses are shared.
+
+### Step 2: split shared expenses by weighted head-days
+
+A head-day is one head on the farm for one day. Plain head-days would give a
+200-bird chick batch 20 times the labour cost of 10 goats, which no farmer would
+accept. So each species has a weight factor, editable in farm settings:
+
+| Species | Default weight | Meaning |
+|---|---|---|
+| Cow, buffalo | 5.0 | one cow takes the labour of about five goats |
+| Goat, sheep | 1.0 | the reference unit |
+| Chicken, duck, quail | 0.05 | twenty birds take about the labour of one goat |
+
+Weighted head-days = head-days × species weight. Each target's share of a
+farm-wide expense = its weighted head-days ÷ farm weighted head-days.
+
+### Worked example
+
+Farm in one 30-day month: 10 goats all month, one batch of 200 chicks all month,
+labour bill ₹6,000 untagged.
+
+| Target | Head-days | Weight | Weighted head-days | Share | Cost |
+|---|---|---|---|---|---|
+| Each goat | 30 | 1.0 | 30 | 30 ÷ 600 = 5 % | ₹300 |
+| All 10 goats | 300 | 1.0 | 300 | 50 % | ₹3,000 |
+| Chick batch | 6,000 | 0.05 | 300 | 50 % | ₹3,000 |
+| Farm total | 6,300 | | 600 | 100 % | ₹6,000 |
+
+With plain head-days the same bill would charge each goat ₹29 and the chick
+batch ₹5,714. The weighted version matches how the work is actually spread.
+
+If a goat is sold on day 15 it earns only 15 head-days that month, so it takes
+half a goat's share. If 20 chicks die on day 10, the batch counts 200 birds for
+10 days and 180 for the remaining 20.
+
+### Step 3: show it separately
+
+Every animal and batch summary shows two profit lines:
+
+- **Profit before shared costs** – purchase, feed, health and directly tagged
+  expenses only. This is hard fact.
+- **Profit after shared costs** – the above minus the allocated share. This is
+  the honest number but it depends on the weights.
+
+A farmer who disagrees with the split can change the weights, and every number
+recalculates because shares are computed on demand, never stored.

@@ -27,14 +27,18 @@ erDiagram
 
 ## Tables
 
-### Farm (single row in phase 1)
+### Farm
 | field | type | notes |
 |---|---|---|
 | id | string | |
 | name | string | |
 | currency | string | ISO code, default `INR` |
-| sharedCostRule | `'headDays'` | only rule in phase 1; enum so more can be added |
+| speciesWeights | `Record<species, number>` | defaults: cow/buffalo 5, goat/sheep 1, chicken/duck/quail 0.05 |
 | createdAt | datetime | |
+
+One phone can hold many farms. Every other table below carries a `farmId`
+(omitted from the field lists for brevity) and every query is scoped to the
+selected farm.
 
 ### Pen
 | field | type | notes |
@@ -165,10 +169,12 @@ Current count is derived: `initialCount + Σ added − Σ died − Σ sold`.
 | nextDueDate | date? | |
 | notes | string? | |
 
-### Expense (shared farm costs)
+### Expense
 | field | type | notes |
 |---|---|---|
 | id | string | |
+| targetType | `'farm' \| 'pen' \| 'animal' \| 'batch'` | `farm` means shared and split by weighted head-days; anything else is charged directly |
+| targetId | string? | empty when `farm` |
 | category | `'labour' \| 'electricity' \| 'rent' \| 'water' \| 'other'` | |
 | amount | int | |
 | periodStart | date | |
@@ -179,8 +185,9 @@ Current count is derived: `initialCount + Σ added − Σ died − Σ sold`.
 
 Head-days for a target over a period = number of days the target was on the
 farm in that period × head count (1 for an animal, current count for a batch on
-each day). Farm head-days is the sum across all active targets. Shared expenses
-are split in proportion to head-days. This is computed on demand, not stored.
+each day). Weighted head-days = head-days × `Farm.speciesWeights[species]`.
+Farm-wide expenses are split in proportion to weighted head-days. See
+REQUIREMENTS.md section 7 for a worked example. Computed on demand, not stored.
 
 ## Pen feed allocation
 
@@ -195,4 +202,5 @@ example one cow ≈ 6 goats) as a farm setting.
 - Batch: `status`, `penId`
 - FeedLog / WeightLog / OutputLog / HealthLog: `[targetType+targetId]`, `date`
 - FeedPurchase: `feedItemId`
-- Expense: `periodStart`
+- Expense: `periodStart`, `[targetType+targetId]`
+- Every table: `farmId`
