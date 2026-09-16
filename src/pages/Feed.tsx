@@ -5,6 +5,8 @@ import { Empty, Field, Input, NumberInput, PageHead, Pill, Select, Sheet } from 
 import { db, newId } from '../db/db'
 import type { FeedItem, FeedUnit } from '../db/types'
 import { feedStocks } from '../calc/feed'
+import { dryPerUnit, isRation } from '../calc/ration'
+import { RationSheet } from '../components/RationSheet'
 import { dateShort, money, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { useBusy } from '../hooks/useBusy'
@@ -17,6 +19,8 @@ export default function Feed({ s }: PageProps) {
   const isOwner = useIsOwner()
   const stocks = useMemo(() => feedStocks(s), [s])
   const [addItem, setAddItem] = useState(false)
+  /** The ration sheet: 'new' to create one, an item to edit it, null when closed. */
+  const [ration, setRation] = useState<FeedItem | 'new' | null>(null)
   const [buyFor, setBuyFor] = useState<FeedItem | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [name, setName] = useState('')
@@ -39,9 +43,25 @@ export default function Feed({ s }: PageProps) {
 
   return (
     <div className="page stack">
-      <PageHead title={t('feed.title')} right={<OwnerOnly><button className="btn" onClick={() => setAddItem(true)}>{t('feed.addItem')}</button></OwnerOnly>} />
+      <PageHead title={t('feed.title')} right={<OwnerOnly><div className="row"><button className="btn" onClick={() => setRation('new')}>{t('ration.add')}</button><button className="btn" onClick={() => setAddItem(true)}>{t('feed.addItem')}</button></div></OwnerOnly>} />
       {stocks.length === 0 && <Empty text={t('feed.noItems')} />}
       {stocks.map((st) => {
+        if (isRation(st.item)) {
+          // A ration is made to order: no stock or purchases, just what one trough unit is worth. Owners tap to edit.
+          const u = t(`units.${st.item.unit}`)
+          const parts = (st.item.recipe ?? []).map((r) => `${s.feedItems.find((f) => f.id === r.feedItemId)?.name ?? '?'} ${num(r.dryKg)} kg`)
+          return (
+            <div className={'card' + (isOwner ? ' clickable' : '')} key={st.item.id} onClick={isOwner ? () => setRation(st.item) : undefined}>
+              <div style={{ fontWeight: 700 }}>{st.item.name}</div>
+              <div className="muted small">
+                {t('ration.row', { dry: num(dryPerUnit(st.item), 2), unit: u })}
+                {isOwner && st.costPerUnit > 0 && <> · {money(st.costPerUnit)} / {u}</>}
+                {' · '}{t('sync.used')}: {num(st.usedQty)} {u}
+              </div>
+              <div className="muted small">{t('ration.ingredientsLine', { list: parts.join(' + '), wet: num(st.item.yieldWetKg ?? 0) })}</div>
+            </div>
+          )
+        }
         const low = st.daysLeft !== null && st.daysLeft < 3
         const purchases = s.feedPurchases.filter((p) => p.feedItemId === st.item.id).sort((a, b) => b.date.localeCompare(a.date))
         return (
@@ -80,6 +100,11 @@ export default function Feed({ s }: PageProps) {
         <Field label={t('feed.unit')}><Select value={unit} onChange={(e) => setUnit(e.target.value as FeedUnit)} options={(['kg', 'bundle', 'litre'] as FeedUnit[]).map((u) => ({ value: u, label: t(`units.${u}`) }))} /></Field>
         <div className="btn-row"><button className="btn" onClick={() => setAddItem(false)}>{t('common.cancel')}</button><button className="btn primary" disabled={busy || !name.trim()} onClick={saveItem}>{t('common.save')}</button></div>
       </Sheet>
+
+      {ration !== null && (
+        <RationSheet key={ration === 'new' ? 'new' : ration.id} s={s} existing={ration === 'new' ? undefined : ration}
+          onClose={() => setRation(null)} onSaved={() => { setRation(null); toast(t('log.saved')) }} />
+      )}
 
       <Sheet open={!!buyFor} onClose={() => setBuyFor(null)} title={`${t('feed.addPurchase')} · ${buyFor?.name ?? ''}`}>
         <Field label={t('common.date')}><Input type="date" value={date} max={s.today} onChange={(e) => setDate(e.target.value)} /></Field>

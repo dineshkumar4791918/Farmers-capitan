@@ -5,6 +5,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import schemaSql from '../../supabase/schema.sql?raw'
 import functionsSql from '../../supabase/functions.sql?raw'
+import rationsMigrationSql from '../../supabase/migrations/0002_rations.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -244,6 +245,27 @@ describe('owner push and pull', () => {
     const after = await pull(FARM, before.server_time)
     expect(after.tables.pens!.map((p) => p.id)).toEqual(['pen-2'])
     expect(after.tables.animals).toEqual([])
+  })
+
+  it('a ration feed item round-trips with its recipe jsonb, and migration 0002 is idempotent (item 9)', async () => {
+    await signIn(OWNER)
+    // schema.sql already declares the columns; the migration must be a no-op on top of it.
+    await db.exec(rationsMigrationSql)
+    const recipe = [{ feedItemId: FEED_ITEM, dryKg: 10 }, { feedItemId: 'feed-millet', dryKg: 5 }]
+    const r = await push(FARM, {
+      feed_items: [
+        { id: 'feed-millet', client_updated_at: iso(0), name: 'Millet', unit: 'kg', kind: null, recipe: null, yield_wet_kg: null, unit_wet_kg: null },
+        { id: 'feed-ration', client_updated_at: iso(0), name: 'Sprouted grain', unit: 'bucket', kind: 'ration', recipe, yield_wet_kg: 27, unit_wet_kg: 3 },
+      ],
+    })
+    expect(r.rejected).toEqual([])
+    expect(r.applied).toBe(2)
+    const ration = (await pull(FARM)).tables.feed_items!.find((f) => f.id === 'feed-ration')!
+    expect(ration).toMatchObject({ kind: 'ration', unit: 'bucket', yield_wet_kg: 27, unit_wet_kg: 3 })
+    expect(ration.recipe).toEqual(recipe)
+    // Editing the recipe replaces the whole array.
+    await push(FARM, { feed_items: [{ id: 'feed-ration', client_updated_at: iso(HOUR), recipe: [{ feedItemId: FEED_ITEM, dryKg: 12 }] }] })
+    expect((await pull(FARM)).tables.feed_items!.find((f) => f.id === 'feed-ration')!.recipe).toEqual([{ feedItemId: FEED_ITEM, dryKg: 12 }])
   })
 
   it('rejects rows with unknown columns, a missing id or a farm id mismatch without aborting the push', async () => {

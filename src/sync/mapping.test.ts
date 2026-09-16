@@ -84,6 +84,16 @@ describe('mapping.ts mirrors schema.sql and contract.ts', () => {
     expect('farmId' in farm).toBe(false)
   })
 
+  it('round-trips a ration feed item with its recipe (item 9); a plain item sends the ration columns as null', () => {
+    const row = { id: 'r1', farmId: 'farm', name: 'Sprouted grain', unit: 'bucket', kind: 'ration', recipe: [{ feedItemId: 'corn', dryKg: 10 }, { feedItemId: 'millet', dryKg: 5 }], yieldWetKg: 27, unitWetKg: 3, updatedAt: 'a' }
+    const remote = toRemote('feed_items', row, 'owner')!
+    expect(remote).toMatchObject({ kind: 'ration', recipe: row.recipe, yield_wet_kg: 27, unit_wet_kg: 3 })
+    expect(toLocal('feed_items', { ...remote, created_by: null, updated_at: 'b', deleted_at: null } as never, 'farm', 'a')).toEqual(row)
+    const plain = toRemote('feed_items', { id: 'p1', name: 'Hay', unit: 'bundle', updatedAt: 'a' }, 'owner')!
+    expect(plain).toMatchObject({ kind: null, recipe: null, yield_wet_kg: null, unit_wet_kg: null })
+    expect(localMoneyFields('feed_items')).toEqual([])
+  })
+
   it('round-trips a full row unchanged', () => {
     const row = { id: 'h1', farmId: 'farm', date: '2026-09-16', targetType: 'pen', targetId: 'p1', type: 'vaccine', name: 'PPR', cost: 2500, nextDueDate: '2026-12-16', updatedAt: 'a' }
     const remote = toRemote('health_logs', row, 'owner')!

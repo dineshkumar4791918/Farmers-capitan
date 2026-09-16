@@ -198,3 +198,7 @@ h3 { font-size: 0.95rem; }
 .sched-card .sched-row .meta { overflow-wrap: anywhere; }
 .plan-card h2 { font-size: 1rem; }
 .plan-src { font-size: 0.7rem; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; margin-left: 6px; white-space: nowrap; }
+/* Rations (item 9): one ingredient row of the ration sheet. */
+.ration-row { display: grid; grid-template-columns: 1fr 88px 44px; gap: 8px; align-items: start; }
+.ration-row .btn { min-height: 46px; padding: 0; margin-top: 20px; }
+.card.clickable { cursor: pointer; }
