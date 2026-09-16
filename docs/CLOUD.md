@@ -1,5 +1,20 @@
 # Cloud sync setup
 
+**Status (2026-09-16): configured.** The production app is wired to the Supabase
+project `farmers-captain` (ref `evzclzpdpyeydxjzylnq`, region ap-south-1) through
+`.env.production`, which Vite reads at build time. The three SQL files below were
+applied as migrations and verified live: a worker's pull carries no money column
+and no expenses or purchases table, a worker's push of a price is refused, and
+direct table reads by a worker return no rows under row-level security.
+
+One dashboard step remains, because it cannot be done from the API:
+**Authentication → Email Templates → Magic Link** must contain `{{ .Token }}`
+so the 6-digit code is emailed (the default template only carries a link). The
+built-in email service is rate-limited to a few messages per hour; for real use
+with several farmers, configure a custom SMTP sender under
+Authentication → SMTP Settings.
+
+
 Cloud sync is optional. Without it the app works fully offline and backs up to a
 file. With it, the owner and the farm's workers use the same farm from several
 phones: every phone keeps its full local database, works offline, and exchanges
