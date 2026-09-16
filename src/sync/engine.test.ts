@@ -279,12 +279,10 @@ describe('sync engine against the in-memory server', () => {
       await sleep(5)
       // The owner's other phone, on a correct clock, edits the same pen later and syncs first.
       const correctNow = new Date(Date.now() - 2 * HOUR).toISOString()
-      await s
-        .as(OWNER)
-        .rpc(RPC.pushChanges, {
-          p_farm_id: 'f',
-          p_changes: { pens: [{ id: 'pen', client_updated_at: correctNow, name: 'newer edit, correct clock' }] },
-        })
+      await s.as(OWNER).rpc(RPC.pushChanges, {
+        p_farm_id: 'f',
+        p_changes: { pens: [{ id: 'pen', client_updated_at: correctNow, name: 'newer edit, correct clock' }] },
+      })
       await sleep(5)
       const r = await p1.sync('f')
       expect(r.rejected).toEqual([{ table: 'pens', id: 'pen', reason: 'stale' }])

@@ -71,14 +71,12 @@ describe('importBackup', () => {
     const file = await exportBackup()
     await sleep(3)
     // The owner's other phone renames the pen after the backup was taken.
-    await s
-      .as(OWNER)
-      .rpc(RPC.pushChanges, {
-        p_farm_id: 'f',
-        p_changes: {
-          pens: [{ id: 'pen', client_updated_at: new Date().toISOString(), name: 'renamed later on another phone' }],
-        },
-      })
+    await s.as(OWNER).rpc(RPC.pushChanges, {
+      p_farm_id: 'f',
+      p_changes: {
+        pens: [{ id: 'pen', client_updated_at: new Date().toISOString(), name: 'renamed later on another phone' }],
+      },
+    })
     await sleep(3)
     await importBackup(file)
     expect(await db.syncState.count()).toBe(0) // nothing is pushed until the farm is linked again
