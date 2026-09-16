@@ -90,12 +90,14 @@ jobs:
           fi
           for url in "${candidates[@]}"; do
             echo "::add-mask::$url"
-            if [ "$(PGCONNECT_TIMEOUT=15 psql "$url" -v ON_ERROR_STOP=1 -Atc 'select 1' 2>/dev/null || true)" = "1" ]; then
-              h=$(sed -E 's#.*@([^:/]+).*#\1#' <<< "$url")
+            h=$(sed -E 's#.*@([^:/]+).*#\1#' <<< "$url")
+            if [ "$(PGCONNECT_TIMEOUT=15 psql "$url" -v ON_ERROR_STOP=1 -Atc 'select 1' 2>/tmp/psql.err || true)" = "1" ]; then
               echo "connected via $h"
               echo "DB_URL=$url" >> "$GITHUB_ENV"
               exit 0
             fi
+            echo "$h: $(tail -n 1 /tmp/psql.err | sed -E 's#password=[^ ]*#password=***#')"
+
           done
           echo "::error::Could not connect with the secret as given nor via the session poolers. Check the password and use the Session pooler string: docs/CLOUD.md"; exit 1
 
