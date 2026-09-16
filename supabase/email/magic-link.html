@@ -1,5 +1,6 @@
-<!-- Supabase → Authentication → Email Templates → Magic Link.
-     Subject: {{ .Token }} is your Farmers Captain sign-in code
+<!-- Supabase → Authentication → Email Templates: paste into BOTH "Magic Link" (returning users)
+     and "Confirm signup" (first sign-in of a new address; the app's code entry verifies either).
+     Subject for both: {{ .Token }} is your Farmers Captain sign-in code
      Table layout and inline styles only: this renders in Gmail, Outlook and Apple Mail on phones. -->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f6f4ee;margin:0;padding:0;">
   <tr>

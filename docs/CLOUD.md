@@ -10,9 +10,12 @@ direct table reads by a worker return no rows under row-level security.
 Email: a custom SMTP sender is configured (Supabase only allows template edits
 with custom SMTP). The sign-in email template lives in
 `supabase/email/magic-link.html`; paste it into **Authentication → Email
-Templates → Magic Link** with the subject
+Templates**, into BOTH **Magic Link** and **Confirm signup** (a new address gets
+the signup template on its first sign-in), with the subject
 `{{ .Token }} is your Farmers Captain sign-in code`. It carries the 6-digit code
-in English and Tamil; the app never uses the link.
+in English and Tamil; the app never uses the link. Brevo note: keep Brevo's
+"Authorized IPs" security setting off, or sends fail with `525 Unauthorized IP
+address` because Supabase's outbound addresses change.
 
 
 Cloud sync is optional. Without it the app works fully offline and backs up to a
