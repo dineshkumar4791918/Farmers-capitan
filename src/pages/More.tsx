@@ -6,10 +6,12 @@ import { PageHead } from '../components/ui'
 export default function More({ s }: PageProps) {
   const { t } = useTranslation()
   const items = [
+    { to: '/more/reports', label: t('reports.title'), sub: '' },
     { to: '/more/pens', label: t('more.pens'), sub: `${s.pens.length}` },
     { to: '/more/expenses', label: t('more.expenses'), sub: `${s.expenses.length}` },
     { to: '/more/settings', label: t('more.settings'), sub: s.farm.name },
     { to: '/more/backup', label: t('more.backup'), sub: '' },
+    { to: '/more/cloud', label: t('cloud.title'), sub: '' },
   ]
   return (
     <div className="page stack">

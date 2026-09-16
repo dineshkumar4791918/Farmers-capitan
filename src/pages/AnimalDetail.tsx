@@ -8,6 +8,7 @@ import { BirthSheet, MatingSheet } from '../components/BreedingSheets'
 import { offspringOf } from '../calc/breeding'
 import { Link } from 'react-router-dom'
 import { Timeline } from '../components/Timeline'
+import { LineChart } from '../components/charts'
 import { db } from '../db/db'
 import type { Animal, ExitType } from '../db/types'
 import { dateShort, num, toPaise } from '../lib/format'
@@ -23,6 +24,7 @@ export default function AnimalDetail({ s, f }: PageProps) {
   if (!a || !sum) return <div className="page"><PageHead title="?" back /></div>
   const pen = s.pens.find((p) => p.id === a.penId)
   const close = () => setSheet(null)
+  const weights = s.weightLogs.filter((w) => w.targetType === 'animal' && w.targetId === id).sort((a, b) => a.date.localeCompare(b.date))
   const mother = a.motherId ? s.animals.find((x) => x.id === a.motherId) : undefined
   const kids = offspringOf(s, id)
   const pregnancy = s.breedings.find((b) => b.motherId === id && b.status === 'expecting')
@@ -99,6 +101,13 @@ export default function AnimalDetail({ s, f }: PageProps) {
               )
             })}
           </ul>
+        </div>
+      )}
+
+      {weights.length > 1 && (
+        <div className="card">
+          <h2>{t('reports.weightCurve')}</h2>
+          <LineChart points={weights.map((w) => ({ date: w.date, value: w.weightKg }))} unit="kg" labelOf={(p) => dateShort(p.date)} />
         </div>
       )}
 

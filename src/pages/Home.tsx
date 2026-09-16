@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { Money, Tile } from '../components/ui'
 import { backupOverdue } from '../db/backup'
+import { cloudConflict } from '../hooks/useCloud'
 import type { TargetSummary } from '../calc/summary'
 import { dateShort, money } from '../lib/format'
 import { dueHealthItems, type DueItem } from '../calc/health'
@@ -25,6 +26,12 @@ export default function Home({ s, f }: PageProps) {
     <div className="page stack">
       <div className="page-head"><h1>{s.farm.name}</h1></div>
 
+      {cloudConflict() && (
+        <div className="banner warn">
+          <span className="grow">{t('cloud.conflictBanner')}</span>
+          <Link to="/more/cloud" className="btn">{t('cloud.title')}</Link>
+        </div>
+      )}
       {hasAny && backupOverdue() && (
         <div className="banner warn">
           <span className="grow">{t('home.backupDue')}</span>

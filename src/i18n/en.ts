@@ -100,6 +100,26 @@ export const en = {
     createNote: 'Each newborn is added as an animal born here, linked to the mother.', pregnant: 'Pregnant',
   },
   penMove: { date: 'Move date', from: 'From', to: 'To' },
+  reports: {
+    title: 'Reports', period: 'Period', m3: '3 months', m6: '6 months', m12: '12 months', all: 'All time',
+    cashflow: 'Monthly cash flow', revenue: 'Revenue', cost: 'Cost', profit: 'Profit', ranking: 'Profit by animal',
+    feedUsage: 'Feed used', outputs: 'Milk and eggs', mortality: 'Batch mortality', weightCurve: 'Weight',
+    export: 'Export CSV', exportAnimals: 'Animals and batches', exportFeed: 'Feed logs', exportOutputs: 'Milk / egg logs',
+    exportMoney: 'Purchases, expenses and health', exported: 'File ready.', noData: 'No data for this period.',
+    cashHint: 'Cash basis: purchases, feed bought, health and expenses on the day paid; sales on the day sold.',
+  },
+  cloud: {
+    title: 'Cloud backup', notConfigured: 'Cloud backup is not set up for this build. See docs/CLOUD.md.',
+    intro: 'Sign in with your email to keep a copy of this farm online and open it on another phone.',
+    email: 'Email', sendCode: 'Send code', code: '6-digit code', verify: 'Sign in', signedInAs: 'Signed in as', signOut: 'Sign out',
+    codeSent: 'Code sent. Check your email.', upload: 'Upload now', download: 'Download from cloud', lastUpload: 'Last upload',
+    auto: 'Upload automatically after changes', never: 'Never', uploading: 'Uploading…', uploaded: 'Uploaded.',
+    conflictTitle: 'Another phone changed this farm', conflictBody: "The cloud copy is newer than what this phone last saw. Download it to take the other phone's changes, or overwrite it with this phone's data.",
+    overwrite: 'Overwrite cloud', farms: 'Farms in this account', openFarm: 'Open on this phone', thisFarm: 'this phone',
+    openWarning: 'This replaces everything on this phone with the cloud copy of that farm. Upload first if you have unsaved changes.',
+    deleteFarm: 'Delete from cloud', offline: 'You are offline. Upload will run when you are back online.', failed: 'Cloud request failed. Check your connection.',
+    conflictBanner: 'Cloud backup needs attention.', invalidCode: 'That code is not valid.',
+  },
 }
 
 type DeepString<T> = { [K in keyof T]: T[K] extends string ? string : DeepString<T[K]> }

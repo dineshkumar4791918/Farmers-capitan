@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import { lastMonths, monthEnd, monthlyCashFlow } from './reports'
+import type { Snapshot } from './snapshot'
+import { DEFAULT_SPECIES_WEIGHTS } from '../db/types'
+import { toCsv } from '../lib/csv'
+
+const farmId = 'f1'
+function snap(over: Partial<Snapshot> = {}): Snapshot {
+  return {
+    farm: { id: farmId, name: 'T', currency: 'INR', language: 'en', speciesWeights: DEFAULT_SPECIES_WEIGHTS, createdAt: '' },
+    pens: [], animals: [], batches: [], batchEvents: [], feedItems: [], feedPurchases: [], feedLogs: [], weightLogs: [], outputLogs: [], healthLogs: [], expenses: [], breedings: [], penMoves: [],
+    today: '2026-03-15', ...over,
+  }
+}
+
+describe('monthly cash flow', () => {
+  it('lists the last n months oldest first across a year boundary', () => {
+    expect(lastMonths('2026-02-10', 3)).toEqual(['2025-12', '2026-01', '2026-02'])
+    expect(monthEnd('2026-02')).toBe('2026-02-28')
+  })
+  it('books purchases, sales and prorated expenses in the right month', () => {
+    const s = snap({
+      animals: [{ id: 'a', farmId, tagNo: 'a', species: 'goat', sex: 'male', entryDate: '2026-01-10', entryType: 'purchased', purchasePrice: 500000, status: 'sold', exitDate: '2026-03-01', exitType: 'meat', exitPrice: 900000 }],
+      feedPurchases: [{ id: 'p', farmId, feedItemId: 'x', date: '2026-02-05', qty: 10, totalCost: 40000 }],
+      outputLogs: [{ id: 'o', farmId, date: '2026-02-20', targetType: 'animal', targetId: 'a', type: 'milk', qty: 10, unit: 'litre', pricePerUnit: 6000, disposition: 'sold' }],
+      // 31 days Jan + 28 days Feb = 59 days, ₹5,900 → ₹3,100 Jan, ₹2,800 Feb
+      expenses: [{ id: 'e', farmId, targetType: 'farm', category: 'labour', amount: 590000, periodStart: '2026-01-01', periodEnd: '2026-02-28' }],
+    })
+    const rows = monthlyCashFlow(s, lastMonths(s.today, 3))
+    expect(rows.map((r) => r.month)).toEqual(['2026-01', '2026-02', '2026-03'])
+    expect(rows[0].cost).toBeCloseTo(500000 + 310000, 3)
+    expect(rows[1].cost).toBeCloseTo(40000 + 280000, 3)
+    expect(rows[1].revenue).toBe(60000)
+    expect(rows[2].revenue).toBe(900000)
+    expect(rows[2].profit).toBe(900000)
+  })
+})
+
+describe('csv', () => {
+  it('escapes commas, quotes and newlines and adds a BOM', () => {
+    const out = toCsv(['a', 'b'], [['x,y', 'say "hi"'], [1, 'two\nlines'], [undefined, null]])
+    expect(out.startsWith('﻿')).toBe(true)
+    expect(out).toContain('"x,y","say ""hi"""')
+    expect(out).toContain('1,"two\nlines"')
+    expect(out.trim().endsWith(',')).toBe(true)
+  })
+})

@@ -49,11 +49,16 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 15. **Breeding**: mating record with sire and an expected date suggested from species gestation (goat 150, sheep 147, cow 283, buffalo 310 days). Dashboard lists births expected within fourteen days. Birth record creates each newborn as an animal born on the farm, linked to the mother, with suggested tags. Mother shows her offspring; a kid links back to its mother.
 16. **Pen history**: every pen move is recorded with a date, so pen-level feed and pen-tagged expenses are shared by who was actually in the pen on each day.
 
-### Phase 3 – insight and sharing
+### Phase 3 – insight and sharing (built)
 
-17. Reports and charts: weight curves, profit per animal ranking, monthly cash flow.
-18. Export to CSV / spreadsheet.
-19. Cloud backup and sync, accounts, multiple farms, farm workers with limited access.
+17. **Reports**: period filter, revenue / cost / profit for the period, monthly cash-flow chart (cash basis), profit ranking across animals and batches, feed used, milk and eggs, batch mortality. Weight curve on each animal and batch.
+18. **Export to CSV**: animals and batches summary, feed logs, output logs, and a money file with purchases, expenses and health. UTF-8 with BOM so Tamil opens correctly in spreadsheets.
+19. **Cloud backup with accounts** (optional, see CLOUD.md): email code sign-in, one document per farm, automatic upload after changes, conflict detection between two phones, several farms per account with "open on this phone".
+
+### Later
+
+20. Farm workers with limited access (needs record-level sync and roles).
+21. Photos in cloud and file backups.
 
 ## 4. Formulas
 

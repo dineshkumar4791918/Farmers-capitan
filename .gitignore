@@ -3,3 +3,4 @@ dist
 dev-dist
 .vercel
 *.log
+.env.local

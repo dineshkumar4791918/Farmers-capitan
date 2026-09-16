@@ -1,0 +1,89 @@
+import type { Snapshot } from './snapshot'
+import { addDays, inclusiveDays, maxDate, minDate } from './dates'
+
+export interface MonthRow { month: string; revenue: number; cost: number; profit: number }
+
+export function monthKey(date: string): string { return date.slice(0, 7) }
+
+export function monthStart(month: string): string { return `${month}-01` }
+export function monthEnd(month: string): string {
+  const [y, m] = month.split('-').map(Number)
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  return `${month}-${String(last).padStart(2, '0')}`
+}
+
+/** Last `n` month keys ending at the snapshot's month, oldest first. */
+export function lastMonths(today: string, n: number): string[] {
+  const [y, m] = today.split('-').map(Number)
+  const out: string[] = []
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1))
+    out.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`)
+  }
+  return out
+}
+
+/** Cash-basis monthly revenue and cost. Expenses are prorated by day across their period. */
+export function monthlyCashFlow(s: Snapshot, months: string[]): MonthRow[] {
+  const rows = new Map<string, MonthRow>()
+  for (const m of months) rows.set(m, { month: m, revenue: 0, cost: 0, profit: 0 })
+  const add = (date: string, field: 'revenue' | 'cost', v: number) => { const r = rows.get(monthKey(date)); if (r) r[field] += v }
+
+  for (const a of s.animals) {
+    add(a.entryDate, 'cost', a.purchasePrice)
+    if (a.status === 'sold' && a.exitDate) add(a.exitDate, 'revenue', a.exitPrice ?? 0)
+  }
+  for (const b of s.batches) add(b.entryDate, 'cost', b.purchasePrice)
+  for (const e of s.batchEvents) if (e.type === 'sold') add(e.date, 'revenue', e.price ?? 0)
+  for (const o of s.outputLogs) if (o.disposition === 'sold') add(o.date, 'revenue', o.qty * (o.pricePerUnit ?? 0))
+  for (const p of s.feedPurchases) add(p.date, 'cost', p.totalCost)
+  for (const h of s.healthLogs) add(h.date, 'cost', h.cost)
+  for (const e of s.expenses) {
+    const total = inclusiveDays(e.periodStart, e.periodEnd)
+    if (total <= 0) continue
+    for (const m of months) {
+      const from = maxDate(e.periodStart, monthStart(m))
+      const to = minDate(e.periodEnd, monthEnd(m))
+      const d = inclusiveDays(from, to)
+      if (d > 0) rows.get(m)!.cost += e.amount * (d / total)
+    }
+  }
+  for (const r of rows.values()) r.profit = r.revenue - r.cost
+  return months.map((m) => rows.get(m)!)
+}
+
+export interface FeedUsageRow { itemId: string; name: string; unit: string; qty: number; cost: number }
+
+export function feedUsage(s: Snapshot, from: string, to: string): FeedUsageRow[] {
+  const map = new Map<string, FeedUsageRow>()
+  for (const l of s.feedLogs) {
+    if (l.date < from || l.date > to) continue
+    const item = s.feedItems.find((f) => f.id === l.feedItemId)
+    if (!item) continue
+    let r = map.get(item.id)
+    if (!r) { r = { itemId: item.id, name: item.name, unit: item.unit, qty: 0, cost: 0 }; map.set(item.id, r) }
+    r.qty += l.qty
+    r.cost += l.costAtLog
+  }
+  return [...map.values()].sort((a, b) => b.cost - a.cost)
+}
+
+export interface OutputTotal { type: string; unit: string; qty: number; revenue: number }
+
+export function outputTotals(s: Snapshot, from: string, to: string): OutputTotal[] {
+  const map = new Map<string, OutputTotal>()
+  for (const o of s.outputLogs) {
+    if (o.date < from || o.date > to) continue
+    const k = `${o.type}:${o.unit}`
+    let r = map.get(k)
+    if (!r) { r = { type: o.type, unit: o.unit, qty: 0, revenue: 0 }; map.set(k, r) }
+    r.qty += o.qty
+    if (o.disposition === 'sold') r.revenue += o.qty * (o.pricePerUnit ?? 0)
+  }
+  return [...map.values()]
+}
+
+export function periodFrom(today: string, months: number | null): string {
+  if (months === null) return '0000-01-01'
+  return addDays(monthStart(lastMonths(today, months)[0]), 0)
+}

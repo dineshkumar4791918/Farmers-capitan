@@ -27,6 +27,12 @@ Docs: [Requirements](docs/REQUIREMENTS.md) Â· [Data model](docs/DATA_MODEL.md) Â
 - Birth record creates each newborn as an animal born on the farm, linked to the mother; offspring list and mother link
 - Pen moves are dated, so feed and pen expenses are shared by who was actually in the pen each day
 
+## Phase 3
+
+- Reports: monthly cash-flow chart, profit ranking, feed used, milk and eggs, batch mortality, weight curves
+- CSV export of animals, feed logs, output logs and money records
+- Optional cloud backup with email sign-in, automatic upload, two-phone conflict detection and several farms per account. Setup in [docs/CLOUD.md](docs/CLOUD.md)
+
 ## Run locally
 
 ```
@@ -42,5 +48,6 @@ npm run build      # typecheck + production build to dist/
 2. Import the `Farmers-capitan` GitHub repository.
 3. Framework preset **Vite**. Build command `npm run build`, output directory `dist`. No environment variables.
 4. Deploy. Open the URL on a phone, then use the browser menu **Add to Home screen** to install.
+5. Optional: follow [docs/CLOUD.md](docs/CLOUD.md) to enable cloud backup.
 
 Routing for the single-page app is handled by `vercel.json`.

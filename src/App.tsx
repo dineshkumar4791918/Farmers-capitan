@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSnapshot, useSummary } from './hooks/useSnapshot'
 import { setMoneyFormat } from './lib/format'
@@ -18,6 +18,9 @@ import Pens from './pages/Pens'
 import Expenses from './pages/Expenses'
 import Settings from './pages/Settings'
 import Backup from './pages/Backup'
+import Reports from './pages/Reports'
+const Cloud = lazy(() => import('./pages/Cloud'))
+import { useAutoCloudBackup, useCloudSession } from './hooks/useCloud'
 import type { Snapshot } from './calc/snapshot'
 import type { FarmSummary } from './calc/summary'
 
@@ -27,6 +30,8 @@ export default function App() {
   const s = useSnapshot()
   const f = useSummary(s)
   const loc = useLocation()
+  const cloud = useCloudSession()
+  useAutoCloudBackup(s, cloud)
 
   useEffect(() => {
     if (s) {
@@ -59,6 +64,8 @@ export default function App() {
         <Route path="/more/expenses" element={<Expenses {...p} />} />
         <Route path="/more/settings" element={<Settings {...p} />} />
         <Route path="/more/backup" element={<Backup {...p} />} />
+        <Route path="/more/reports" element={<Reports {...p} />} />
+        <Route path="/more/cloud" element={<Suspense fallback={null}><Cloud {...p} cloud={cloud} /></Suspense>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {!hideTabs && <TabBar />}

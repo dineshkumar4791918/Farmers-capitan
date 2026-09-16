@@ -5,9 +5,10 @@ import type { PageProps } from '../App'
 import { CostBar, Field, Input, Money, NumberInput, PageHead, Pill, Sheet, Tile } from '../components/ui'
 import { HealthSheet, MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
 import { Timeline } from '../components/Timeline'
+import { LineChart } from '../components/charts'
 import { db, newId } from '../db/db'
 import type { BatchCountEvent } from '../db/types'
-import { num, toPaise } from '../lib/format'
+import { dateShort, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 
 export default function BatchDetail({ s, f }: PageProps) {
@@ -21,6 +22,7 @@ export default function BatchDetail({ s, f }: PageProps) {
   if (!b || !sum) return <div className="page"><PageHead title="?" back /></div>
   const pen = s.pens.find((p) => p.id === b.penId)
   const close = () => setSheet(null)
+  const weights = s.weightLogs.filter((w) => w.targetType === 'batch' && w.targetId === id).sort((a, b) => a.date.localeCompare(b.date))
   const toggleClose = async () => {
     if (b.status === 'active') { if (!confirm(t('common.confirm'))) return; await db.batches.update(id, { status: 'closed', closedDate: s.today }) }
     else await db.batches.update(id, { status: 'active', closedDate: undefined })
@@ -76,6 +78,13 @@ export default function BatchDetail({ s, f }: PageProps) {
         </div>
       )}
       <button className={'btn block ' + (b.status === 'active' ? 'danger' : '')} onClick={toggleClose}>{b.status === 'active' ? t('detail.closeBatch') : t('detail.reopen')}</button>
+
+      {weights.length > 1 && (
+        <div className="card">
+          <h2>{t('reports.weightCurve')}</h2>
+          <LineChart points={weights.map((w) => ({ date: w.date, value: w.weightKg }))} unit="kg" labelOf={(p) => dateShort(p.date)} />
+        </div>
+      )}
 
       <div className="card"><h2>{t('detail.timeline')}</h2><Timeline s={s} type="batch" id={id} /></div>
 
