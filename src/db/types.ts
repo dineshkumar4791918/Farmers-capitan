@@ -32,6 +32,8 @@ export interface Farm {
   deletedAt?: string
   /** Auth user id that first pushed the row; workers may only edit rows they created. */
   createdBy?: string
+  /** Per-species health schedules (see calc/healthSchedule.ts); undefined = the built-in defaults, [] = none. Not indexed. */
+  healthSchedules?: HealthScheduleRow[]
 }
 
 export interface Pen {
@@ -344,4 +346,21 @@ export interface SyncState {
   userId?: string
   /** True while there are local changes not yet pushed. */
   dirty?: boolean
+}
+
+export type HealthScheduleType = 'vaccine' | 'deworm' | 'treatment'
+/** What the first due day counts from: birth (dob, else entry), entry to the farm, or age (batches: days since entry plus age at arrival). */
+export type HealthScheduleBasis = 'birth' | 'entry' | 'age'
+
+/** One line of a species' health schedule, stored on the farm (see calc/healthSchedule.ts). */
+export interface HealthScheduleRow {
+  id: string
+  species: Species
+  type: HealthScheduleType
+  name: string
+  /** Days after the basis date when it is first due. */
+  firstDueDays: number
+  basis: HealthScheduleBasis
+  /** Repeat interval after the last matching log; missing or 0 = once only. */
+  repeatDays?: number
 }

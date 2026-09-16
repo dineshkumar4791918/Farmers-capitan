@@ -20,7 +20,7 @@ type Columns<T> = Readonly<Record<Synced<T>, string>>
 
 const FARMS: Columns<Farm> = {
   id: 'id', name: 'name', currency: 'currency', language: 'language', speciesWeights: 'species_weights',
-  createdAt: 'created_at', growthCurves: 'growth_curves', marketRates: 'market_rates',
+  createdAt: 'created_at', growthCurves: 'growth_curves', marketRates: 'market_rates', healthSchedules: 'health_schedules',
 }
 const PENS: Columns<Pen> = { id: 'id', name: 'name', notes: 'notes' }
 const ANIMALS: Columns<Animal> = {

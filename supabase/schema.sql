@@ -32,6 +32,7 @@ create table if not exists public.farms (
   species_weights jsonb       not null default '{}'::jsonb,
   growth_curves   jsonb,
   market_rates    jsonb,                       -- money: stripped for workers
+  health_schedules jsonb,                      -- per-species health schedule rows (migration 0003)
   created_at      timestamptz not null default now(),
   created_by      uuid        references auth.users (id) on delete set null,
   updated_at      timestamptz not null default now(),

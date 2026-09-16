@@ -95,7 +95,7 @@ begin
     raise exception 'create_farm: farm % already exists', v_id using errcode = 'unique_violation';
   end if;
 
-  insert into public.farms (id, name, currency, language, species_weights, growth_curves, market_rates, created_at, created_by)
+  insert into public.farms (id, name, currency, language, species_weights, growth_curves, market_rates, health_schedules, created_at, created_by)
   values (
     v_id,
     coalesce(nullif(p_farm->>'name', ''), 'My farm'),
@@ -104,6 +104,7 @@ begin
     coalesce(p_farm->'species_weights', '{}'::jsonb),
     nullif(p_farm->'growth_curves', 'null'::jsonb),
     nullif(p_farm->'market_rates', 'null'::jsonb),
+    nullif(p_farm->'health_schedules', 'null'::jsonb),
     coalesce((p_farm->>'created_at')::timestamptz, now()),
     v_uid);
   insert into public.farm_members (farm_id, user_id, role) values (v_id, v_uid, 'owner');

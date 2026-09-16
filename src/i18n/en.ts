@@ -228,6 +228,16 @@ export const en = {
     pensReadOnly: 'Only the owner can add or change pens.',
     settingsWorker: 'Only the owner can change the farm name, currency and rates. You can pick the language.',
   },
+  schedule: {
+    title: 'Health schedules', hint: "Starting points, edit to match your vet's advice.",
+    plan: 'Health plan', planHint: 'Next 60 days', planEmpty: 'Nothing due in the next 60 days.', log: 'Log',
+    add: 'Add schedule', edit: 'Edit schedule', delete: 'Delete schedule', reset: 'Reset to defaults',
+    resetConfirm: 'Replace all schedules with the built-in defaults?', noRows: 'No schedules. Add one or reset to the defaults.',
+    species: 'Species', type: 'Type', name: 'Vaccine / medicine', firstDue: 'First due (days)', basis: 'Counted from', repeat: 'Repeat every (days)',
+    birth: 'Birth (entry date if unknown)', entry: 'Entry to the farm', age: 'Age (days since hatch)',
+    firstAt: 'first at day {{n}}', fromBirth: 'from birth', fromEntry: 'from entry', fromAge: 'of age', every: 'every {{n}} days', once: 'once',
+    needName: 'Enter a name and the first due day.', fromSchedule: 'Schedule', reminder: 'Reminder',
+  },
 }
 
 type DeepString<T> = { [K in keyof T]: T[K] extends string ? string : DeepString<T[K]> }
