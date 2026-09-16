@@ -6,6 +6,7 @@ import { db } from '../db/db'
 import { DEFAULT_SPECIES_WEIGHTS, type Language } from '../db/types'
 import { setLanguage } from '../i18n'
 import { useToast } from '../hooks/useToast'
+import { GrowthCurvesCard } from '../components/GrowthCurves'
 
 const SPECIES = Object.keys(DEFAULT_SPECIES_WEIGHTS)
 
@@ -41,6 +42,7 @@ export default function Settings({ s }: PageProps) {
         </div>
       </div>
       <button className="btn primary block" onClick={save}>{t('common.save')}</button>
+      <GrowthCurvesCard s={s} />
     </div>
   )
 }

@@ -55,10 +55,14 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 18. **Export to CSV**: animals and batches summary, feed logs, output logs, and a money file with purchases, expenses and health. UTF-8 with BOM so Tamil opens correctly in spreadsheets.
 19. **Cloud backup with accounts** (optional, see CLOUD.md): email code sign-in, one document per farm, automatic upload after changes, conflict detection between two phones, several farms per account with "open on this phone".
 
+### Phase 4 – decisions (see PRODUCT_PLAN.md)
+
+20. **Batch on track** (built): a reference growth curve per batch (Cobb 500 built in, a generic broiler curve, or one the farmer types in Settings), a batch age that allows for the age at arrival, and three verdicts on the batch page for today: weight of the last sample against the curve at that age, cumulative mortality, and cumulative FCR. Each is green within 5 %, amber 5–15 % behind and red beyond, with the numbers beside it; the weight chart draws the curve beside the samples, and Home shows one line per active batch ("Lot 3 · day 24 · weight 8 % behind").
+
 ### Later
 
-20. Farm workers with limited access (needs record-level sync and roles).
-21. Photos in cloud and file backups.
+21. Farm workers with limited access (needs record-level sync and roles).
+22. Photos in cloud and file backups.
 
 ## 4. Formulas
 

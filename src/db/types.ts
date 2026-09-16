@@ -15,6 +15,8 @@ export interface Farm {
   language: Language
   speciesWeights: Record<string, number>
   createdAt: string
+  /** Custom or edited growth curves (see calc/growthCurve.ts); built-ins are overridden by id. */
+  growthCurves?: GrowthCurve[]
 }
 
 export interface Pen {
@@ -65,6 +67,10 @@ export interface Batch {
   status: 'active' | 'closed'
   closedDate?: string
   notes?: string
+  /** Age of the birds on the entry date (day-old chicks arrive at 0 or 1). Default 0. */
+  ageAtArrivalDays?: number
+  /** Reference growth curve id; 'none' switches the comparison off. Chicken batches default to Cobb 500. */
+  growthCurveId?: string
 }
 
 export interface BatchCountEvent {
@@ -211,3 +217,20 @@ export const DEFAULT_SPECIES_WEIGHTS: Record<string, number> = {
 
 export const ANIMAL_SPECIES: AnimalSpecies[] = ['goat', 'sheep', 'cow', 'buffalo', 'other']
 export const BATCH_SPECIES: BatchSpecies[] = ['chicken', 'duck', 'quail', 'other']
+
+/** One row of a reference growth curve: expected values at a given age in days. */
+export interface GrowthCurvePoint {
+  day: number
+  weightKg: number
+  /** Cumulative feed conversion ratio to this day. */
+  fcr: number
+  /** Cumulative mortality to this day, in percent. */
+  mortalityPct: number
+}
+
+/** A reference growth curve, built in or typed by the farmer. Stored on the farm, not in its own table. */
+export interface GrowthCurve {
+  id: string
+  name: string
+  points: GrowthCurvePoint[]
+}
