@@ -9,6 +9,7 @@ import rationsMigrationSql from '../../supabase/migrations/0002_rations.sql?raw'
 import schedulesMigrationSql from '../../supabase/migrations/0003_health_schedules.sql?raw'
 import healthSchedulesMigrationSql from '../../supabase/migrations/0003_health_schedules.sql?raw'
 import deleteWinsMigrationSql from '../../supabase/migrations/0004_delete_wins.sql?raw'
+import pingMigrationSql from '../../supabase/migrations/0005_ping.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -596,6 +597,18 @@ describe('a soft delete is final (tombstone)', () => {
     await signIn(OWNER)
     const again = await push(FARM, { feed_logs: [{ id: WORKER_FEED_LOG, client_updated_at: iso(7 * HOUR), qty: 9 }] })
     expect(again.rejected).toEqual([{ table: 'feed_logs', id: WORKER_FEED_LOG, reason: 'deleted' }])
+  })
+})
+
+describe('keep-alive ping (migration 0005)', () => {
+  it('ping() answers ok for a signed-out caller and the migration is idempotent', async () => {
+    await db.query(`select set_config('app.user_id', '', false)`)
+    const r = await db.query<{ r: string }>('select public.ping() as r')
+    expect(r.rows[0].r).toBe('ok')
+    // grants.sql lines need the Supabase roles; PGlite has none, so only the function part runs here.
+    await db.exec(pingMigrationSql.split('\n').filter((l) => !l.startsWith('grant ')).join('\n'))
+    const again = await db.query<{ r: string }>('select public.ping() as r')
+    expect(again.rows[0].r).toBe('ok')
   })
 })
 

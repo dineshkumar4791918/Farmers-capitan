@@ -19,3 +19,7 @@ grant execute on all functions in schema public to authenticated;
 alter default privileges in schema public revoke execute on functions from anon, public;
 alter default privileges in schema public grant execute on functions to authenticated;
 alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+
+-- The one exception for signed-out clients: the keep-alive job's liveness check.
+grant usage on schema public to anon;
+grant execute on function public.ping() to anon;

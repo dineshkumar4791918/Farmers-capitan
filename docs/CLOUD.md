@@ -76,7 +76,8 @@ The design is in `docs/SYNC_DESIGN.md`.
    adds the four ration columns to `feed_items` (a phone with a ration gets
    "unknown columns" rejections on push until then); `0003_health_schedules`
    adds `farms.health_schedules`; `0004_delete_wins` makes a soft delete final
-   in `push_changes` (re-running `functions.sql` is equivalent). The
+   in `push_changes`; `0005_ping` adds the keep-alive job's `ping()` and its
+   anon grant (re-running `functions.sql` and `grants.sql` is equivalent). The
    `farmers-captain` project has all of them applied.
 3. **Authentication → Providers → Email**: enabled. Turn off "Confirm email"
    if you want first sign-in to be a single step.
@@ -138,7 +139,8 @@ activity**, **no managed backups**. Two GitHub Actions workflows (**Actions**
 tab) cover both; a red run is GitHub's email to the owner that something is wrong.
 
 - **Keep Supabase awake** (`.github/workflows/keepalive.yml`): daily, sends
-  one request to `/rest/v1/` and one to `/auth/v1/health` with the publishable
+  one call to `public.ping()` (`/rest/v1/rpc/ping`, the only function a
+  signed-out client may run) and one to `/auth/v1/health` with the publishable
   key from `.env.production` (no secret needed); fails unless both answer 200.
 - **Nightly database backup** (`.github/workflows/backup.yml`): at 02:30 IST,
   installs `pg_dump` 17 (the project's Postgres major), dumps the `public`

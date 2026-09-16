@@ -33,15 +33,16 @@ jobs:
           if [ -z "$url" ] || [ -z "$key" ]; then
             echo "::error::.env.production lacks VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY"; exit 1
           fi
-          # The publishable key goes in the apikey header only; it is not a JWT, so
-          # sending it as a bearer token makes the gateway answer 401.
-          rest=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
-            -H "apikey: $key" "$url/rest/v1/" || true)
+          # Signed-out clients may call only public.ping() (supabase/grants.sql); the
+          # publishable key goes in the apikey header, it is not a bearer token.
+          rest=$(curl -sS -o /tmp/ping.out -w '%{http_code}' --max-time 30 -X POST \
+            -H "apikey: $key" -H "Content-Type: application/json" -d '{}' "$url/rest/v1/rpc/ping" || true)
+          body=$(cat /tmp/ping.out 2>/dev/null || true)
           auth=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
             -H "apikey: $key" "$url/auth/v1/health" || true)
-          echo "$url/rest/v1/ -> HTTP $rest; /auth/v1/health -> HTTP $auth"
-          if [ "$rest" != "200" ]; then
-            echo "::error::REST answered $rest, not 200. The project may be paused: docs/CLOUD.md"; exit 1
+          echo "$url/rest/v1/rpc/ping -> HTTP $rest $body; /auth/v1/health -> HTTP $auth"
+          if [ "$rest" != "200" ] || [ "$body" != '"ok"' ]; then
+            echo "::error::ping answered $rest $body, not 200 \"ok\". The project may be paused: docs/CLOUD.md"; exit 1
           fi
           if [ "$auth" != "200" ]; then
             echo "::error::Auth health answered $auth, not 200. Sign-in may be down: docs/CLOUD.md"; exit 1
