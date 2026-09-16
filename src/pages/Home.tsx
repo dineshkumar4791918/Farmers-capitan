@@ -14,6 +14,7 @@ import { HealthSheet } from '../components/sheets'
 import { OnTrackHome } from '../components/OnTrack'
 import { SellSignalHome } from '../components/SellSignal'
 import { DemoBanner } from '../components/Demo'
+import { InstallCard } from '../components/InstallCard'
 import { useMemo, useState } from 'react'
 
 export default function Home({ s, f }: PageProps) {
@@ -33,6 +34,7 @@ export default function Home({ s, f }: PageProps) {
 
       <DemoBanner s={s} />
       <SyncStatusLine />
+      <InstallCard />
       {hasAny && backupOverdue() && (
         <div className="banner warn">
           <span className="grow">{t('home.backupDue')}</span>

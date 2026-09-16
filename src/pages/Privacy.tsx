@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { Field, Input, PageHead } from '../components/ui'
 import { deleteFarmEverywhere } from '../sync'
@@ -8,6 +8,14 @@ import { clearLocalPrefs, wipeAllTables } from '../db/wipe'
 import type { CloudState } from '../hooks/useCloud'
 import { useToast } from '../hooks/useToast'
 import { savedLanguage, setLanguage } from '../i18n'
+import { FEEDBACK_EMAIL } from '../lib/feedback'
+
+/** In-page link to one of the delete cards below (a hash href alone would fight the router's scroll reset). */
+function Jump({ to, children }: { to: string; children: string }) {
+  return (
+    <a href={`#${to}`} onClick={(e) => { e.preventDefault(); document.getElementById(to)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>{children}</a>
+  )
+}
 
 export default function Privacy({ cloud }: PageProps & { cloud: CloudState }) {
   const { t } = useTranslation()
@@ -42,16 +50,46 @@ export default function Privacy({ cloud }: PageProps & { cloud: CloudState }) {
   }
 
   return (
-    <div className="page stack">
+    <div className="page stack privacy">
       <PageHead title={t('onboard.privacy')} back />
+
       <div className="card prose">
-        <p>{t('onboard.p1')}</p>
-        <p>{t('onboard.p2')}</p>
+        <h2>{t('ready.onPhoneTitle')}</h2>
+        <p>{t('ready.onPhone')}</p>
         <p>{t('onboard.p3')}</p>
         <p>{t('onboard.p4')}</p>
       </div>
 
-      <div className="card">
+      <div className="card prose">
+        <h2>{t('ready.cloudTitle')}</h2>
+        <p>{t('ready.cloud')}</p>
+      </div>
+
+      <div className="card prose">
+        <h2>{t('ready.workerTitle')}</h2>
+        <p>{t('ready.worker')}</p>
+      </div>
+
+      <div className="card prose">
+        <h2>{t('ready.reportTitle')}</h2>
+        <p>{t('ready.report', { email: FEEDBACK_EMAIL })}</p>
+      </div>
+
+      <div className="card prose">
+        <h2>{t('ready.deleteTitle')}</h2>
+        <p>{t('ready.deleteText')}</p>
+        <ul className="prose-links">
+          <li><Jump to="delete-phone">{t('onboard.deleteAll')}</Jump></li>
+          <li>{signedIn ? <Jump to="delete-cloud">{t('onboard.deleteCloud')}</Jump> : <span>{t('onboard.deleteCloud')}: {t('ready.cloudSignIn')} <Link to="/more/cloud">{t('sync.title')}</Link></span>}</li>
+        </ul>
+      </div>
+
+      <div className="card prose">
+        <h2>{t('ready.contactTitle')}</h2>
+        <p>{t('ready.contact')} <a href={`mailto:${FEEDBACK_EMAIL}`}>{FEEDBACK_EMAIL}</a></p>
+      </div>
+
+      <div className="card" id="delete-phone">
         <h2>{t('onboard.deleteAll')}</h2>
         <p className="muted small" style={{ marginTop: 0 }}>{t('onboard.deleteAllHint')}</p>
         {!confirming ? (
@@ -70,7 +108,7 @@ export default function Privacy({ cloud }: PageProps & { cloud: CloudState }) {
       </div>
 
       {signedIn && (
-        <div className="card">
+        <div className="card" id="delete-cloud">
           <h2>{t('onboard.deleteCloud')}</h2>
           <p className="muted small" style={{ marginTop: 0 }}>{t('onboard.deleteCloudHint')}</p>
           <button type="button" className="btn danger block" disabled={busy} onClick={deleteCloud}>{t('onboard.deleteCloud')}</button>

@@ -256,6 +256,25 @@ export const en = {
     none: 'No errors recorded on this phone.', notUntil: 'Nothing is sent until you tap Send.',
     sendEmail: 'Send by email', copy: 'Copy', copied: 'Copied.', copyFailed: 'Could not copy. Select the text and copy it yourself.',
   },
+  ready: {
+    newVersion: 'New version ready', update: 'Update', updating: 'Updating…', offlineReady: 'Ready to work offline.',
+    installTitle: 'Install this app', install: 'Install', dismiss: 'Hide',
+    installHint: 'Installed, it opens from your home screen and keeps its data safe.',
+    iosHint: 'On iPhone, tap Share, then Add to Home Screen. Only an installed app keeps its data if the phone is not used for a week.',
+    onPhoneTitle: 'On this phone',
+    onPhone: 'Your farm, pens, animals, batches, feed items and purchases, every log, expenses, settings and any photo you attach are stored in this phone\'s browser database. Nothing leaves the phone unless you turn on cloud sync, save a backup file, or send a report yourself.',
+    cloudTitle: 'In the cloud',
+    cloud: 'If you turn on cloud sync (More → Cloud) and sign in with your email, your farm is stored in a Supabase database in the Mumbai region (ap-south-1, India). Only the members of your farm, you and the workers you invite, can reach it. Nothing is uploaded until you sign in.',
+    workerTitle: 'What a worker sees',
+    worker: 'A worker you invite sees pens, animals, feed and logs, and can add feed, weight, output and health entries. A worker never sees a price, cost, profit, purchase or expense. The server removes those before answering a worker\'s phone and refuses any entry that contains them, so this holds even if a phone is tampered with.',
+    reportTitle: 'Problem reports',
+    report: 'A problem report contains only the last error messages, the app version, the phone\'s browser and the language. It never contains a farm, animal, price or email address. Nothing is sent by itself: you see what will be sent, and it goes only when you tap Send, as an email from your own mail app to {{email}}.',
+    deleteTitle: 'Deleting everything',
+    deleteText: 'Delete all data on this phone removes every farm and record from this phone. Delete my farm from the cloud removes the farm, its records, members and invites from the cloud account; it appears once you are signed in. Doing both leaves nothing of your farm anywhere.',
+    cloudSignIn: 'sign in first under',
+    contactTitle: 'Questions',
+    contact: 'Questions about your data: write to',
+  },
 }
 
 type DeepString<T> = { [K in keyof T]: T[K] extends string ? string : DeepString<T[K]> }

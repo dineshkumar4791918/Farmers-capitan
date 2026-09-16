@@ -210,3 +210,14 @@ h3 { font-size: 0.95rem; }
 .crash-card .btn-row { flex-wrap: wrap; }
 .crash-card .btn-row .btn { flex: 1 1 140px; }
 .report-pre { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 8px 0 12px; max-height: 40vh; overflow: auto; font-size: 0.72rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+/* Item 10: update and install */
+.update-bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 15; padding: 8px 16px 0; max-width: 640px; margin: 0 auto; }
+.update-bar .banner { box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+.update-bar .btn.primary { min-height: 36px; padding: 6px 14px; white-space: nowrap; }
+.install-card h2 { font-size: 1rem; margin: 0; }
+.install-card .btn.ghost { min-height: 32px; padding: 4px 8px; color: var(--muted); }
+.install-card p { margin: 6px 0 0; line-height: 1.5; }
+.install-card .btn.block { margin-top: 10px; }
+.privacy .prose h2 { font-size: 1rem; margin: 0 0 6px; }
+.privacy .prose-links { margin: 0; padding-left: 18px; font-size: 0.95rem; line-height: 1.6; }
+.privacy .prose a { color: var(--green); font-weight: 600; overflow-wrap: anywhere; }
