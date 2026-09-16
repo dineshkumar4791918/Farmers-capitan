@@ -33,6 +33,21 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    // Vendor chunks change rarely, so an app update re-downloads the small app chunk only.
+    chunkSizeWarningLimit: 600,
+    rolldownOptions: {
+      output: {
+        advancedChunks: {
+          groups: [
+            { name: 'react', test: /node_modules\/(react|react-dom|react-router|scheduler|use-sync-external-store)\// },
+            { name: 'i18n', test: /node_modules\/(i18next|react-i18next)\// },
+            { name: 'dexie', test: /node_modules\/dexie/ },
+          ],
+        },
+      },
+    },
+  },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
