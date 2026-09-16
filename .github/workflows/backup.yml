@@ -56,7 +56,9 @@ jobs:
             | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-client-17
-          pg_dump --version
+          # Ubuntu's own client 16 stays first on PATH otherwise; 16 cannot dump a 17 server.
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+          /usr/lib/postgresql/17/bin/pg_dump --version
 
       # Two files. The schema "public" is the app's data, complete with row
       # policies, triggers and functions. From "auth" only the rows of
@@ -64,6 +66,39 @@ jobs:
       # Supabase and must never be restored over a project, but the user ids in
       # it are what farm_members and created_by point at. --column-inserts so
       # the rows load into a newer auth.users that has gained columns.
+      - name: Pick a reachable connection (GitHub runners have no IPv6)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The "Direct connection" host db.<ref>.supabase.co is IPv6 only. If that is what the
+          # secret holds, try the IPv4 session poolers of the project's region instead.
+          re='^(postgres(ql)?://)([^:/@]+):([^@]*)@([^:/]+)(:[0-9]+)?/(.*)$'
+          if [[ ! "$SUPABASE_DB_URL" =~ $re ]]; then
+            echo "::error::SUPABASE_DB_URL is not a postgresql:// URI"; exit 1
+          fi
+          scheme="${BASH_REMATCH[1]}"; user="${BASH_REMATCH[3]}"; pass="${BASH_REMATCH[4]}"
+          host="${BASH_REMATCH[5]}"; port="${BASH_REMATCH[6]#:}"; rest="${BASH_REMATCH[7]}"
+          echo "::add-mask::$pass"
+          candidates=("$SUPABASE_DB_URL")
+          if [[ "$host" =~ ^db\.([a-z0-9]+)\.supabase\.co$ ]]; then
+            ref="${BASH_REMATCH[1]}"
+            echo "::notice::The secret holds the Direct connection string; trying the session pooler instead. Store the Session pooler string to skip this (docs/CLOUD.md)."
+            candidates=()
+            for h in aws-0-ap-south-1.pooler.supabase.com aws-1-ap-south-1.pooler.supabase.com; do
+              candidates+=("${scheme}postgres.${ref}:${pass}@${h}:5432/${rest}")
+            done
+          fi
+          for url in "${candidates[@]}"; do
+            echo "::add-mask::$url"
+            if [ "$(PGCONNECT_TIMEOUT=15 psql "$url" -v ON_ERROR_STOP=1 -Atc 'select 1' 2>/dev/null || true)" = "1" ]; then
+              h=$(sed -E 's#.*@([^:/]+).*#\1#' <<< "$url")
+              echo "connected via $h"
+              echo "DB_URL=$url" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          echo "::error::Could not connect with the secret as given nor via the session poolers. Check the password and use the Session pooler string: docs/CLOUD.md"; exit 1
+
       - name: Dump public schema and auth.users
         shell: bash
         run: |
@@ -71,9 +106,9 @@ jobs:
           stamp=$(date -u +%Y-%m-%d)
           mkdir -p backup
           pg_dump --schema=public --no-owner --no-privileges --format=custom \
-            --file="backup/farmers-captain-$stamp.dump" "$SUPABASE_DB_URL"
+            --file="backup/farmers-captain-$stamp.dump" "$DB_URL"
           if pg_dump --data-only --table=auth.users --column-inserts --no-owner --no-privileges \
-               --format=custom --file="backup/farmers-captain-$stamp-auth-users.dump" "$SUPABASE_DB_URL"; then
+               --format=custom --file="backup/farmers-captain-$stamp-auth-users.dump" "$DB_URL"; then
             echo "auth.users rows dumped"
           else
             rm -f "backup/farmers-captain-$stamp-auth-users.dump"
