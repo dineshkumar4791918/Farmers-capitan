@@ -32,6 +32,12 @@ export default defineConfig([
     languageOptions: {
       globals: { ...globals.browser, __APP_VERSION__: 'readonly' },
     },
+    rules: {
+      // Phone forms: opening the keyboard on the first field is the point of the sheet.
+      'jsx-a11y/no-autofocus': 'off',
+      // Files that export a component next to its helpers only lose hot reload for that file.
+      'react-refresh/only-export-components': 'warn',
+    },
   },
 
   // Unit tests, browser tests and Node scripts.
@@ -45,10 +51,6 @@ export default defineConfig([
     rules: {
       // `catch { /* ignore */ }` and `_unused` parameters are the codebase's convention.
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
-      // Phone forms: opening the keyboard on the first field is the point of the sheet.
-      'jsx-a11y/no-autofocus': 'off',
-      // Files that export a component next to its helpers only lose hot reload for that file.
-      'react-refresh/only-export-components': 'warn',
     },
   },
 
