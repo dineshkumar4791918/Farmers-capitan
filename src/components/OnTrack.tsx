@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import type { Translate } from '../i18n'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { Snapshot } from '../calc/snapshot'
@@ -9,7 +10,7 @@ import type { Batch } from '../db/types'
 import { num } from '../lib/format'
 import { LineChart } from './charts'
 
-type T = (key: string, opts?: Record<string, unknown>) => string
+type T = Translate
 
 /** "8 % behind" (weight) or "12 % worse" (deaths, FCR) when amber or red; "On track" when green. */
 function verdictText(t: T, c: Check): string {

@@ -48,7 +48,7 @@ export default function AnimalDetail({ s, f }: PageProps) {
           <div>
             <div>{t(`species.${a.species}`)} · {t(`sex.${a.sex}`)}{a.breed ? ` · ${a.breed}` : ''}</div>
             <div className="muted">{pen?.name ?? t('common.none')} · {t('animals.daysOnFarm')}: {sum.daysOnFarm}</div>
-            {a.status !== 'active' && <div className="muted">{t('detail.exitedOn')} {dateShort(a.exitDate ?? '')} · {t(`exit.${a.exitType}`)}</div>}
+            {a.status !== 'active' && <div className="muted">{t('detail.exitedOn')} {dateShort(a.exitDate ?? '')} · {a.exitType ? t(`exit.${a.exitType}`) : ''}</div>}
             {mother && <div className="muted">{t('breeding.mother')}: <Link to={`/animals/${mother.id}`} style={{ textDecoration: 'underline' }}>{mother.tagNo}</Link></div>}
             {pregnancy && <div className="muted"><Pill tone="warn">{t('breeding.pregnant')}</Pill> {t('breeding.expectedShort')} {dateShort(pregnancy.expectedDate ?? '')}</div>}
           </div>

@@ -1,4 +1,5 @@
 import type { Snapshot } from './snapshot'
+import type { FeedUnit, OutputType, OutputUnit } from '../db/types'
 import { addDays, inclusiveDays, maxDate, minDate } from './dates'
 import { feedCoster } from './feed'
 import { feedLogDryKg, isRation } from './ration'
@@ -57,7 +58,7 @@ export function monthlyCashFlow(s: Snapshot, months: string[]): MonthRow[] {
 export interface FeedUsageRow {
   itemId: string
   name: string
-  unit: string
+  unit: FeedUnit
   /** Quantity logged, in the item's unit (trough units for a ration). */
   qty: number
   cost: number
@@ -82,7 +83,7 @@ export function feedUsage(s: Snapshot, from: string, to: string): FeedUsageRow[]
   return [...map.values()].sort((a, b) => b.cost - a.cost)
 }
 
-export interface OutputTotal { type: string; unit: string; qty: number; revenue: number }
+export interface OutputTotal { type: OutputType; unit: OutputUnit; qty: number; revenue: number }
 
 export function outputTotals(s: Snapshot, from: string, to: string): OutputTotal[] {
   const map = new Map<string, OutputTotal>()

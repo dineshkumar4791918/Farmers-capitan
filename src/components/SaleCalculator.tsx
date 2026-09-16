@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import type { Translate } from '../i18n'
 import { useTranslation } from 'react-i18next'
 import type { Snapshot } from '../calc/snapshot'
 import type { TargetSummary } from '../calc/summary'
@@ -25,7 +26,7 @@ export function saveSaleRate(farmId: string, paise: number): void {
 }
 
 /** "₹68.38/kg" */
-function perKg(t: (k: string) => string, paise: number | undefined): string {
+function perKg(t: Translate, paise: number | undefined): string {
   return paise === undefined ? '–' : `${money(paise, { decimals: 2 })}${t('breakeven.perKgUnit')}`
 }
 

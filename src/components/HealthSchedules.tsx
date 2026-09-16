@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { Translate } from '../i18n'
 import { useTranslation } from 'react-i18next'
 import type { Snapshot } from '../calc/snapshot'
 import { DEFAULT_HEALTH_SCHEDULES, schedulesBySpecies, schedulesFor } from '../calc/healthSchedule'
@@ -15,7 +16,7 @@ const TYPES: HealthScheduleType[] = ['vaccine', 'deworm', 'treatment']
 const BASES: HealthScheduleBasis[] = ['birth', 'entry', 'age']
 
 /** One-line description of a row: "Vaccine · first at day 120 from birth · every 365 days". */
-export function describeRow(r: HealthScheduleRow, t: (k: string, o?: Record<string, unknown>) => string): string {
+export function describeRow(r: HealthScheduleRow, t: Translate): string {
   const from = r.basis === 'birth' ? t('schedule.fromBirth') : r.basis === 'entry' ? t('schedule.fromEntry') : t('schedule.fromAge')
   const rep = r.repeatDays && r.repeatDays > 0 ? t('schedule.every', { n: r.repeatDays }) : t('schedule.once')
   return `${t(`health.${r.type}`)} · ${t('schedule.firstAt', { n: r.firstDueDays })} ${from} · ${rep}`

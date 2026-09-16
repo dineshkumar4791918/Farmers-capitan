@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { PageProps } from '../App'
 import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { db } from '../db/db'
-import { DEFAULT_SPECIES_WEIGHTS, type Language } from '../db/types'
+import { DEFAULT_SPECIES_WEIGHTS, type Language, type Species } from '../db/types'
 import { setLanguage } from '../i18n'
 import { useToast } from '../hooks/useToast'
 import { GrowthCurvesCard } from '../components/GrowthCurves'
@@ -14,7 +14,7 @@ import { OwnerOnly } from '../components/OwnerOnly'
 import { saveFarmSettings } from '../db/farm'
 import { useRole } from '../sync/role'
 
-const SPECIES = Object.keys(DEFAULT_SPECIES_WEIGHTS)
+const SPECIES = Object.keys(DEFAULT_SPECIES_WEIGHTS) as Species[]
 
 export default function Settings({ s }: PageProps) {
   const { t } = useTranslation()

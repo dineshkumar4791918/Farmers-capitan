@@ -100,6 +100,7 @@ export function Walkthrough({ open, onClose }: { open: boolean; onClose: () => v
   const finish = useCallback(() => { write(SEEN_KEY, '1'); write(PENDING_KEY, null); onClose() }, [onClose])
   if (!open) return null
   const last = i === STEPS - 1
+  const step = (i + 1) as 1 | 2 | 3 | 4
   const next = () => (last ? finish() : setI(i + 1))
   const prev = () => setI(Math.max(0, i - 1))
   const onTouchEnd = (e: React.TouchEvent) => {
@@ -110,15 +111,15 @@ export function Walkthrough({ open, onClose }: { open: boolean; onClose: () => v
     else if (dx > 40) prev()
   }
   return (
-    <div className="walk" role="dialog" aria-modal="true" aria-label={t(`onboard.s${i + 1}Title`)}>
+    <div className="walk" role="dialog" aria-modal="true" aria-label={t(`onboard.s${step}Title`)}>
       <div className="walk-top">
         <span className="muted small">{t('onboard.stepOf', { n: i + 1, total: STEPS })}</span>
         <button type="button" className="btn ghost" onClick={finish}>{t('onboard.skip')}</button>
       </div>
       <div className="walk-body" onTouchStart={(e) => { touchX.current = e.touches[0].clientX }} onTouchEnd={onTouchEnd}>
         {ART[i]}
-        <h2>{t(`onboard.s${i + 1}Title`)}</h2>
-        <p>{t(`onboard.s${i + 1}Body`)}</p>
+        <h2>{t(`onboard.s${step}Title`)}</h2>
+        <p>{t(`onboard.s${step}Body`)}</p>
       </div>
       <div className="walk-dots" aria-hidden="true">{Array.from({ length: STEPS }, (_, k) => <i key={k} className={k === i ? 'on' : ''} />)}</div>
       <div className="btn-row">
