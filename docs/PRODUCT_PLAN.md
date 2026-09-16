@@ -166,7 +166,7 @@ not an option, so this item also hardens the scheduler.
   as waiting, and syncs by itself when the network returns without any tap
   (engine test with a fake offline flag plus a render check).
 
-### 7. Daily-use fixes
+### 7. Daily-use fixes — built, on main
 
 Reason: rough edges found in the first live day; each is small and hit daily.
 
@@ -183,7 +183,7 @@ Reason: rough edges found in the first live day; each is small and hit daily.
   check); a worker's phone offers no pen or farm-name editing (render check);
   the day-filter helper has unit tests including a back-dated entry.
 
-### 8. Health schedules per species
+### 8. Health schedules per species — built, on main; cloud column applied
 
 Reason: reminders today start only after a first manual entry; a farmer wants
 a new goat's vaccinations and deworming planned from the day it arrives.
@@ -207,7 +207,7 @@ a new goat's vaccinations and deworming planned from the day it arrives.
   ND Lasota, a schedule row edited in Settings changes the dates; Home
   renders schedule items and marking one done clears it (render check).
 
-### 9. Rations for soaked and sprouted feed
+### 9. Rations for soaked and sprouted feed — built, on main; cloud columns applied
 
 Reason: the owner's farm feeds soaked and sprouted grain; logging wet weight
 overstates feed cost and FCR, which feeds the goat sell signal (item 3).
@@ -243,7 +243,9 @@ overstates feed cost and FCR, which feeds the goat sell signal (item 3).
 ## Status (2026-09-16)
 
 Items 1–5 are merged to `main`; item 4's live round trip was verified on the
-real server (owner and worker, both directions). Item 6 passed its live offline check. Items 7–9 are in build. Done lines verified by tests and browser
+real server (owner and worker, both directions). Item 6 passed its live offline check. Items 7–9 are built and merged to `main`;
+their two cloud columns (`farms.health_schedules`, ration columns on
+`feed_items`) are applied on the Supabase project. Done lines verified by tests and browser
 checks in the build environment. Two done lines need the owner:
 
 - Item 4: run `supabase/schema.sql`, `functions.sql`, `grants.sql` on the
