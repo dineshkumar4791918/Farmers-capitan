@@ -7,6 +7,10 @@ dev-dist
 tsconfig.*.tsbuildinfo
 .claude/worktrees/
 
+# Playwright (npm run test:e2e)
+playwright-report/
+test-results/
+
 # Capacitor Android build outputs (android/.gitignore covers these too)
 android/.gradle/
 android/build/
