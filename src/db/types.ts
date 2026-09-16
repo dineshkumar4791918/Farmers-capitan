@@ -17,6 +17,8 @@ export interface Farm {
   createdAt: string
   /** Custom or edited growth curves (see calc/growthCurve.ts); built-ins are overridden by id. */
   growthCurves?: GrowthCurve[]
+  /** Market rate per kg live weight by species (paise), with the date it was entered. Not indexed. */
+  marketRates?: Record<string, { perKgLive: number; enteredOn: string }>
 }
 
 export interface Pen {

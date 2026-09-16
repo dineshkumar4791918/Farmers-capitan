@@ -130,6 +130,23 @@ export const en = {
     dayCol: 'Day', weightCol: 'kg / bird', fcrCol: 'FCR', mortCol: 'Deaths %', addRow: 'Add row', reset: 'Reset to default',
     deleteCurve: 'Delete curve', rows: 'rows', behindShort: 'Behind', farBehind: 'Far behind', needRow: 'Enter at least one row with a day and a weight.',
   },
+  sell: {
+    title: 'Sell signal', window: 'Last 30 days',
+    paying: 'Paying', breakeven: 'Break-even', costing: 'Costing', noData: 'No verdict',
+    payingText: 'Keeping it is paying.', breakevenText: 'Break-even.', costingText: 'Costing more than it gains.',
+    noRateText: 'Set the market rate to get a verdict.', needWeighingsText: 'Weigh it twice, at least 7 days apart, to get a verdict.',
+    gain: 'Weight gain', feedCost: 'Feed cost', costPerKg: 'Feed cost per kg gained', gainValue: 'Value of the gain', valueOnHand: 'Value on hand',
+    lastWeight: 'Last weight', noWeight: 'No weight yet', between: 'between', and: 'and',
+    rate: 'Market rate', ratePerKg: 'Rate per kg live weight', entered: 'entered', daysOld: 'days old',
+    stale: 'Over 30 days old. Update it.', updateRate: 'Update rate', setRate: 'Set market rate',
+    ratePrompt: 'What are buyers paying per kg live weight today?', rateSaved: 'Rate saved.',
+    settingsTitle: 'Market rates', settingsHint: 'What buyers pay per kg live weight. Drives the sell signal on each goat and sheep. The date is set when you change a rate.',
+    notSet: 'Not set',
+    sortBy: 'Sort', sortName: 'Name', sortVerdict: 'Verdict', sortValue: 'Value on hand',
+    costingGoats_one: '{{count}} goat costing more than it gains', costingGoats_other: '{{count}} goats costing more than they gain',
+    costingSheep_one: '{{count}} sheep costing more than it gains', costingSheep_other: '{{count}} sheep costing more than they gain',
+    homeNoRate: 'Set the goat market rate to see which goats to sell.', homeStale: 'Goat market rate is {{days}} days old.',
+  },
 }
 
 type DeepString<T> = { [K in keyof T]: T[K] extends string ? string : DeepString<T[K]> }

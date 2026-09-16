@@ -9,6 +9,7 @@ import { offspringOf } from '../calc/breeding'
 import { Link } from 'react-router-dom'
 import { Timeline } from '../components/Timeline'
 import { LineChart } from '../components/charts'
+import { SellSignalCard, useSellSignals } from '../components/SellSignal'
 import { db } from '../db/db'
 import type { Animal, ExitType } from '../db/types'
 import { dateShort, num, toPaise } from '../lib/format'
@@ -21,6 +22,7 @@ export default function AnimalDetail({ s, f }: PageProps) {
   const a = s.animals.find((x) => x.id === id)
   const sum = f.targets.get(`animal:${id}`)
   const [sheet, setSheet] = useState<'weight' | 'output' | 'pen' | 'exit' | 'health' | 'mating' | 'birth' | null>(null)
+  const sellSignals = useSellSignals(s)
   if (!a || !sum) return <div className="page"><PageHead title="?" back /></div>
   const pen = s.pens.find((p) => p.id === a.penId)
   const close = () => setSheet(null)
@@ -52,6 +54,8 @@ export default function AnimalDetail({ s, f }: PageProps) {
         <Tile label={t('detail.fcr')} value={sum.fcr !== undefined ? num(sum.fcr, 2) : '–'} sub={t('detail.fcrHint')} />
         <Tile label={t('animals.profit')} value={<Money v={sum.profitAfter} sign />} sub={<>{t('detail.profitBefore')}: <Money v={sum.profitBefore} sign /></>} />
       </div>
+
+      {a.status === 'active' && <SellSignalCard s={s} animal={a} signal={sellSignals.get(id)} />}
 
       <div className="card">
         <h2>{t('detail.costs')}</h2>

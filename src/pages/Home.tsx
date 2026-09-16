@@ -10,6 +10,7 @@ import { dueHealthItems, type DueItem } from '../calc/health'
 import { expectedBirths } from '../calc/breeding'
 import { HealthSheet } from '../components/sheets'
 import { OnTrackHome } from '../components/OnTrack'
+import { SellSignalHome } from '../components/SellSignal'
 import { useMemo, useState } from 'react'
 
 export default function Home({ s, f }: PageProps) {
@@ -76,6 +77,7 @@ export default function Home({ s, f }: PageProps) {
       )}
 
       <OnTrackHome s={s} f={f} />
+      {hasAny && <SellSignalHome s={s} />}
 
       {due.length > 0 && (
         <div className="card pad0">

@@ -58,11 +58,12 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 ### Phase 4 – decisions (see PRODUCT_PLAN.md)
 
 20. **Batch on track** (built): a reference growth curve per batch (Cobb 500 built in, a generic broiler curve, or one the farmer types in Settings), a batch age that allows for the age at arrival, and three verdicts on the batch page for today: weight of the last sample against the curve at that age, cumulative mortality, and cumulative FCR. Each is green within 5 %, amber 5–15 % behind and red beyond, with the numbers beside it; the weight chart draws the curve beside the samples, and Home shows one line per active batch ("Lot 3 · day 24 · weight 8 % behind").
+21. **Sell signal for meat goats** (D3): a farm setting holds the buyer's rate per kg live weight for goats and sheep with the date it was entered (grey with an "update" prompt after 30 days; editable in Settings or through a quick "Update rate" sheet from Home and the animal page). For every active goat or sheep the app looks at the last 30 days: weight gain between a baseline weighing (the closest one on or before the window start, else the earliest inside it) and the latest weighing, at least 7 days apart; feed cost from direct and pen-shared feed logs dated inside the window; feed cost per kg gained; value of the gain at the rate; and value on hand (last weight × rate). Verdict: **paying** when gain value > 1.2 × feed cost, **break-even** when gain value ≥ feed cost, **costing** otherwise; no verdict (with a prompt) when the rate is missing or there are fewer than two usable weighings. The animal page shows the card, the animals list sorts by verdict (costing first) or by value on hand, and Home counts the goats costing more than they gain with a link to that sorted list. Log feed as dry weight or the cost per kg gained will be overstated (see PRODUCT_PLAN.md, deferred rations).
 
 ### Later
 
-21. Farm workers with limited access (needs record-level sync and roles).
-22. Photos in cloud and file backups.
+22. Farm workers with limited access (needs record-level sync and roles).
+23. Photos in cloud and file backups.
 
 ## 4. Formulas
 
