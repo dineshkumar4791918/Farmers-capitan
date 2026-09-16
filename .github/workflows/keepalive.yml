@@ -1,0 +1,46 @@
+# Keeps the free-tier Supabase project awake: Supabase pauses a free project
+# after seven days without API activity, and a paused project answers nothing
+# until someone restores it by hand. One authenticated REST request a day
+# counts as activity. See docs/CLOUD.md, "Keeping the free project alive and
+# backed up".
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # daily, 03:17 UTC (08:47 IST)
+  workflow_dispatch:
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ping REST and Auth with the public client settings
+        shell: bash
+        run: |
+          set -uo pipefail
+          url=$(sed -n 's/^VITE_SUPABASE_URL=//p' .env.production)
+          key=$(sed -n 's/^VITE_SUPABASE_ANON_KEY=//p' .env.production)
+          if [ -z "$url" ] || [ -z "$key" ]; then
+            echo "::error::.env.production lacks VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY"; exit 1
+          fi
+          rest=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
+            -H "apikey: $key" -H "Authorization: Bearer $key" "$url/rest/v1/" || true)
+          auth=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
+            -H "apikey: $key" "$url/auth/v1/health" || true)
+          echo "$url/rest/v1/ -> HTTP $rest; /auth/v1/health -> HTTP $auth"
+          if [ "$rest" != "200" ]; then
+            echo "::error::REST answered $rest, not 200. The project may be paused: docs/CLOUD.md"; exit 1
+          fi
+          if [ "$auth" != "200" ]; then
+            echo "::error::Auth health answered $auth, not 200. Sign-in may be down: docs/CLOUD.md"; exit 1
+          fi

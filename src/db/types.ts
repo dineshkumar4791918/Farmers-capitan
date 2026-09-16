@@ -362,6 +362,12 @@ export interface SyncState {
   userId?: string
   /** True while there are local changes not yet pushed. */
   dirty?: boolean
+  /**
+   * Server clock minus phone clock, measured around the last pull. Added to a row's updatedAt
+   * to form client_updated_at, so a phone whose clock lags or runs ahead still orders correctly
+   * against the server's last-writer-wins stamp.
+   */
+  clockOffsetMs?: number
 }
 
 export type HealthScheduleType = 'vaccine' | 'deworm' | 'treatment'

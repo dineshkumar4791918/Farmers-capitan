@@ -176,3 +176,29 @@ describe('allHealthDue: merge with manual reminders', () => {
     expect(healthPlanFor(s, { type: 'batch', id: 'b1' }).map((d) => d.log.name)).toEqual(['ND Lasota', 'IBD', 'ND booster'])
   })
 })
+
+describe('harden review: pen logs and exits', () => {
+  it('a pen-level log from before the animal was on the farm does not count as done', () => {
+    // Pen A had PPR on 1 Sep; G-2 (138 days old) arrived in Pen A on 10 Sep and was never vaccinated.
+    const bought = goat({ id: 'g2', tagNo: 'G-2', dob: '2026-05-01', entryDate: '2026-09-10', entryType: 'purchased', penId: 'p1' })
+    const s = snap({ pens: [{ id: 'p1', farmId, name: 'Pen A' }], animals: [bought], healthLogs: [log({ targetType: 'pen', targetId: 'p1', date: '2026-09-01' })] })
+    const ppr = byName(scheduledHealthItems(s, 60), 'PPR')
+    expect(ppr?.dueDate).toBe('2026-08-29')
+    expect(ppr?.status).toBe('overdue')
+    // A pen-level log while it was there still counts.
+    const there = snap({ ...s, healthLogs: [log({ targetType: 'pen', targetId: 'p1', date: '2026-09-12' })] })
+    expect(byName(scheduledHealthItems(there, 60), 'PPR')).toBeUndefined()
+    expect(byName(scheduledHealthItems(there, 400), 'PPR')!.dueDate).toBe('2027-09-12')
+  })
+  it('an animal sold today and a batch closed today are no longer scheduled', () => {
+    const s = snap({
+      animals: [goat({ status: 'sold', exitDate: TODAY, exitType: 'live' })],
+      batches: [chicks({ status: 'closed', closedDate: TODAY })],
+      // A manual reminder on the sold goat must not offer "Done" either.
+      healthLogs: [log({ id: 'h9', type: 'treatment', name: 'Hoof trim', date: '2026-09-10', nextDueDate: '2026-09-17' })],
+    })
+    expect(scheduledHealthItems(s, 60)).toEqual([])
+    expect(dueHealthItems(s, 60)).toEqual([])
+    expect(allHealthDue(s, 60)).toEqual([])
+  })
+})

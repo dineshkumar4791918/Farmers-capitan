@@ -94,6 +94,21 @@ describe('mapping.ts mirrors schema.sql and contract.ts', () => {
     expect(localMoneyFields('feed_items')).toEqual([])
   })
 
+  it('health schedules: undefined pushes null (defaults) and comes back absent; [] (none) and rows round-trip (item 8)', () => {
+    const base = { id: 'farm', name: 'F', currency: 'INR', language: 'en', speciesWeights: {}, createdAt: 'c', updatedAt: 'a' }
+    const pulled = (remote: Record<string, unknown>) => toLocal('farms', { ...remote, created_by: null, updated_at: 'b', deleted_at: null } as never, 'farm', 'a')
+    const reset = toRemote('farms', base, 'owner')!
+    expect(reset.health_schedules).toBeNull()
+    expect('healthSchedules' in pulled(reset)).toBe(false)
+    const none = toRemote('farms', { ...base, healthSchedules: [] }, 'owner')!
+    expect(none.health_schedules).toEqual([])
+    expect(pulled(none).healthSchedules).toEqual([])
+    const rows = [{ id: 'x', species: 'goat', type: 'vaccine', name: 'PPR', firstDueDays: 120, basis: 'birth', repeatDays: 365 }]
+    expect(pulled(toRemote('farms', { ...base, healthSchedules: rows }, 'owner')!).healthSchedules).toEqual(rows)
+    // Not money: a worker receives it.
+    expect(localMoneyFields('farms')).toEqual(['marketRates'])
+  })
+
   it('round-trips a full row unchanged', () => {
     const row = { id: 'h1', farmId: 'farm', date: '2026-09-16', targetType: 'pen', targetId: 'p1', type: 'vaccine', name: 'PPR', cost: 2500, nextDueDate: '2026-12-16', updatedAt: 'a' }
     const remote = toRemote('health_logs', row, 'owner')!

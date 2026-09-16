@@ -280,12 +280,22 @@ export async function runCorrectionScenario(apiFor: (u: User) => SyncApi) {
   await owner.sync(FARM)
   expect(await ownerDb.feedLogs.get(ownerRow)).toMatchObject({ qty: 2 })
 
-  // 5. The owner deletes the worker's corrected row; the worker's phone follows.
+  // 5. The owner deletes the worker's corrected row while the worker, offline and still holding
+  //    the live row, edits it once more. The delete wins: the server refuses the edit ('deleted')
+  //    and the worker's phone takes the tombstone; the row is not resurrected on the owner's phone.
   await sleep(5)
   await deleteLog(ownerDb, { kind: 'feed', row: (await ownerDb.feedLogs.get(id))! })
   await owner.sync(FARM)
-  await worker.sync(FARM)
+  await sleep(5)
+  await saveFeedLog(workerDb, { ...input, qty: 2.5 }, { replaceId: id })
+  const w4 = await worker.sync(FARM)
+  expect(w4.rejected).toEqual([{ table: 'feed_logs', id, reason: 'deleted' }])
   expect((await workerDb.feedLogs.get(id))!.deletedAt).toBeTruthy()
+  await owner.sync(FARM)
+  expect((await ownerDb.feedLogs.get(id))).toMatchObject({ qty: 1.5 })
+  expect((await ownerDb.feedLogs.get(id))!.deletedAt).toBeTruthy()
+  await sleep(5)
+  expect((await worker.sync(FARM)).pushed).toBe(0) // the refused edit is no longer pending
   await assertNoMoney(workerDb)
   return { ownerDb, workerDb, FARM, id, ownerRow }
 }

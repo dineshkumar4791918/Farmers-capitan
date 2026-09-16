@@ -110,6 +110,7 @@ export class FakeServer {
     tables.get('farms')!.set(id, {
       id, name: (p.name as string) || 'My farm', currency: (p.currency as string) || 'INR', language: (p.language as string) || 'en',
       species_weights: p.species_weights ?? {}, growth_curves: p.growth_curves ?? null, market_rates: p.market_rates ?? null,
+      health_schedules: p.health_schedules ?? null, // functions.sql create_farm inserts it like growth_curves (item 8)
       created_at: (p.created_at as string) ?? now, created_by: user.id, updated_at: now, deleted_at: null,
     })
     this.farms.set(id, { members: new Map([[user.id, 'owner']]), invites: [], tables })
@@ -220,6 +221,7 @@ export class FakeServer {
         const existing = store.get(id)
         if (existing) {
           if (role === 'worker' && existing.created_by !== user.id) { reject(t, id, 'not created by caller'); continue }
+          if (existing.deleted_at && !row.deleted_at) { reject(t, id, 'deleted'); continue } // a soft delete is final
           if (!row.client_updated_at) { reject(t, id, 'missing client_updated_at'); continue }
           if (ms(row.client_updated_at) <= ms(existing.updated_at)) { reject(t, id, 'stale'); continue }
         }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { CostBar, Field, Input, Money, NumberInput, PageHead, Pill, Select, Sheet, Tile } from '../components/ui'
 import { HealthSheet, MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
@@ -22,11 +22,14 @@ export default function AnimalDetail({ s, f }: PageProps) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const { id = '' } = useParams()
+  const loc = useLocation()
   const a = s.animals.find((x) => x.id === id)
   const sum = f.targets.get(`animal:${id}`)
   const [sheet, setSheet] = useState<'weight' | 'output' | 'pen' | 'exit' | 'health' | 'mating' | 'birth' | null>(null)
   const sellSignals = useSellSignals(s)
   if (!a || !sum) return <div className="page"><PageHead title="?" back /></div>
+  // Dev-only crash switch for checking the error boundary (item 10); compiled out of production builds.
+  if (import.meta.env.DEV && new URLSearchParams(loc.search).get('crash') === '1') throw new Error(`Crash test on ${a.tagNo} at ${s.farm.name}`)
   const pen = s.pens.find((p) => p.id === a.penId)
   const close = () => setSheet(null)
   const weights = s.weightLogs.filter((w) => w.targetType === 'animal' && w.targetId === id).sort((a, b) => a.date.localeCompare(b.date))

@@ -218,6 +218,32 @@ and why:
   that mirrors `functions.sql` (`fakeServer.ts`); `e2e.test.ts` runs the very
   same scenario (`testScenario.ts`) against the real SQL in PGlite through the
   same `SyncApi` interface.
+- **A soft delete is final** (migration `0004_delete_wins.sql`). `push_changes` rejects a row
+  without `deleted_at` on top of a soft-deleted one with reason `deleted`, whatever its
+  `client_updated_at`, so an edit made on a phone that had not yet received the delete cannot
+  resurrect the row; the engine treats `deleted` like `stale` and the phone takes the
+  tombstone from the pull. A row that keeps its tombstone still follows last-writer-wins.
+- **Clock offset.** `client_updated_at` is the row's `updatedAt` shifted by
+  `syncState.clockOffsetMs` (server clock minus phone clock, measured around every pull, so
+  its error is at most half the round trip). Without it a phone whose clock lagged the server
+  had every edit of an existing row refused as `stale` and silently reverted, and a phone
+  running ahead beat newer edits made on correct clocks. "Pending" is still decided on the
+  phone's clock alone. A pull never overwrites a row stamped after the run's push cursor
+  (`lastPushedAt`, the newest stamp the push carried): that write is still unpushed and the
+  server rules on it in the next run.
+- **Chunked push.** Pending rows go oldest first in chunks of `PUSH_CHUNK_ROWS` (500), one
+  `push_changes` call each; after each chunk `lastPushedAt` moves to its newest stamp (rows
+  sharing a stamp are never split), so a run that dies on the wire resumes with the rest and
+  no row is sent twice. Rejections returned before the failure are kept in memory and
+  reverted by the next run that completes (they are lost if the app is closed in between;
+  the row then stays as the phone has it until its next remote change). Pulls are not
+  chunked: a full pull of a farm is one response.
+- **Wipe and restore forget the link.** "Delete all data on this phone" and a file restore
+  clear `syncState` and reset the role to owner, so the next farm on the phone is its own
+  (it is not pushed into the old cloud farm, and its prices are not dropped by a stale worker
+  role) and a restored file keeps its prices. Relinking a restored farm to a cloud farm that
+  still exists would push the file's rows over newer cloud rows; the Cloud page only offers
+  "Open on this phone" (wipe and pull) for such a farm, so that path is not reachable today.
 - **Health schedules** (backlog item 8) travel on the farm row as `farms.health_schedules`
   jsonb (`Farm.healthSchedules`, not money, so workers receive them; null = built-in
   defaults); `supabase/migrations/0003_health_schedules.sql` adds the column to an

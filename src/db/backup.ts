@@ -1,9 +1,12 @@
 import { db, TABLE_NAMES } from './db'
+import { setRole } from '../sync/role'
 
 export interface BackupFile {
   app: 'farmers-captain'
   version: 1
   exportedAt: string
+  /** App version that wrote the file (item 10). Restore ignores it. */
+  appVersion?: string
   tables: Record<string, unknown[]>
 }
 
@@ -20,16 +23,18 @@ export async function exportBackup(): Promise<BackupFile> {
       return rest
     })
   }
-  return { app: 'farmers-captain', version: 1, exportedAt: new Date().toISOString(), tables }
+  return { app: 'farmers-captain', version: 1, exportedAt: new Date().toISOString(), appVersion: __APP_VERSION__, tables }
 }
 
 /**
  * Replaces everything on this phone with the file. The phone is unlinked from the cloud
- * (syncState cleared): the restored rows are re-stamped as local changes, so linking the
- * farm again uploads them in full.
+ * (syncState cleared) and is its own owner again, so the file's rows are stored as they are
+ * (the worker hooks would otherwise drop the prices in the file); the restored rows are
+ * re-stamped as local changes, so linking the farm again uploads them in full.
  */
 export async function importBackup(file: BackupFile): Promise<void> {
   if (file.app !== 'farmers-captain' || !file.tables) throw new Error('bad-backup')
+  setRole('owner')
   await db.transaction('rw', [...TABLE_NAMES.map((n) => db.table(n)), db.syncState], async () => {
     await db.syncState.clear()
     for (const name of TABLE_NAMES) {

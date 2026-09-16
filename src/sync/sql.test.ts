@@ -6,6 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import schemaSql from '../../supabase/schema.sql?raw'
 import functionsSql from '../../supabase/functions.sql?raw'
 import rationsMigrationSql from '../../supabase/migrations/0002_rations.sql?raw'
+import schedulesMigrationSql from '../../supabase/migrations/0003_health_schedules.sql?raw'
+import healthSchedulesMigrationSql from '../../supabase/migrations/0003_health_schedules.sql?raw'
+import deleteWinsMigrationSql from '../../supabase/migrations/0004_delete_wins.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -268,6 +271,29 @@ describe('owner push and pull', () => {
     expect((await pull(FARM)).tables.feed_items!.find((f) => f.id === 'feed-ration')!.recipe).toEqual([{ feedItemId: FEED_ITEM, dryKg: 12 }])
   })
 
+  it('health_schedules: create_farm keeps it, [] and rows round-trip, null clears it, a worker receives it; migration 0003 is idempotent (item 8)', async () => {
+    await signIn(OWNER)
+    await db.exec(schedulesMigrationSql)
+    const rows = [{ id: 'x', species: 'goat', type: 'vaccine', name: 'PPR', firstDueDays: 150, basis: 'birth', repeatDays: 365 }]
+    // create_farm inserts the column from the uploaded row (uploadFarm sends the whole farm row).
+    await db.query('select public.create_farm($1::jsonb)', [asJson({ id: 'farm-hs', name: 'Sched', health_schedules: rows })])
+    expect((await pull('farm-hs')).tables.farms![0].health_schedules).toEqual(rows)
+    await db.query('select public.create_farm($1::jsonb)', [asJson({ id: 'farm-hs-none', name: 'None', health_schedules: null })])
+    expect((await pull('farm-hs-none')).tables.farms![0].health_schedules).toBeNull()
+    // On the shared farm: saved rows reach the worker (not money), [] means "none", null means "defaults" (Reset on a phone).
+    const farmRow = async () => (await pull(FARM)).tables.farms!.find((f) => f.id === FARM)!
+    expect((await push(FARM, { farms: [{ id: FARM, client_updated_at: iso(HOUR), health_schedules: rows }] })).rejected).toEqual([])
+    expect((await farmRow()).health_schedules).toEqual(rows)
+    await signIn(WORKER)
+    expect((await farmRow()).health_schedules).toEqual(rows)
+    await signIn(OWNER)
+    expect((await push(FARM, { farms: [{ id: FARM, client_updated_at: iso(2 * HOUR), health_schedules: [] }] })).rejected).toEqual([])
+    expect((await farmRow()).health_schedules).toEqual([])
+    expect((await push(FARM, { farms: [{ id: FARM, client_updated_at: iso(3 * HOUR), health_schedules: null }] })).rejected).toEqual([])
+    expect((await farmRow()).health_schedules).toBeNull()
+    for (const id of ['farm-hs', 'farm-hs-none']) await db.query('select public.delete_farm($1)', [id])
+  })
+
   it('rejects rows with unknown columns, a missing id or a farm id mismatch without aborting the push', async () => {
     await signIn(OWNER)
     const r = await push(FARM, {
@@ -330,6 +356,50 @@ describe('worker pull', () => {
     expect(res.tables.health_logs![0]).toMatchObject({ id: 'hl-1', name: 'Albendazole' })
     expect(res.tables.output_logs![0]).toMatchObject({ id: 'ol-1', qty: 1.5, disposition: 'sold' })
     expect(res.tables.weight_logs![0]).toMatchObject({ id: OWNER_WEIGHT_LOG, weight_kg: 18.5 })
+  })
+})
+
+describe('columns added by migrations 0002 and 0003 (rations, health schedules)', () => {
+  it('farms.health_schedules: [] (none) and null (defaults) round-trip distinctly; migration 0003 is idempotent', async () => {
+    await db.exec(healthSchedulesMigrationSql)
+    await signIn(OWNER)
+    const rows = [{ id: 'hs-1', species: 'goat', type: 'deworm', name: 'Albendazole', firstDueDays: 30, basis: 'entry', repeatDays: 90 }]
+    expect((await push(FARM, { farms: [{ id: FARM, client_updated_at: iso(HOUR), health_schedules: rows }] })).rejected).toEqual([])
+    expect((await pull(FARM)).tables.farms![0].health_schedules).toEqual(rows)
+    expect((await push(FARM, { farms: [{ id: FARM, client_updated_at: iso(2 * HOUR), health_schedules: [] }] })).rejected).toEqual([])
+    expect((await pull(FARM)).tables.farms![0].health_schedules).toEqual([])
+    // A worker receives them: not money. The strip list for farms is still market_rates alone.
+    await signIn(WORKER)
+    const farm = (await pull(FARM)).tables.farms![0]
+    expect(farm.health_schedules).toEqual([])
+    expect(farm).not.toHaveProperty('market_rates')
+    expect(farm).toHaveProperty('species_weights')
+    await signIn(OWNER)
+    expect((await push(FARM, { farms: [{ id: FARM, client_updated_at: iso(3 * HOUR), health_schedules: null }] })).rejected).toEqual([])
+    expect((await pull(FARM)).tables.farms![0].health_schedules).toBeNull()
+    // A farm row pushed without the key leaves the stored value alone.
+    await push(FARM, { farms: [{ id: FARM, client_updated_at: iso(4 * HOUR), health_schedules: [] }] })
+    await push(FARM, { farms: [{ id: FARM, client_updated_at: iso(5 * HOUR), name: 'Hill farm (renamed)' }] })
+    expect((await pull(FARM)).tables.farms![0].health_schedules).toEqual([])
+    // create_farm keeps [] as [] and turns null into null.
+    expect((await db.query<{ id: string }>('select public.create_farm($1::jsonb) as id', [asJson({ id: 'farm-hs', name: 'HS', health_schedules: [] })])).rows[0].id).toBe('farm-hs')
+    expect((await pull('farm-hs')).tables.farms![0].health_schedules).toEqual([])
+    await db.query('select public.delete_farm($1)', ['farm-hs'])
+  })
+
+  it('the money strip list is unchanged by the new columns: nothing on feed_items, market_rates alone on farms', async () => {
+    const m = await db.query<{ t: string; cols: string[] }>(`select t, public.money_columns(t) as cols from unnest(public.sync_tables()) t`)
+    const byTable = Object.fromEntries(m.rows.map((r) => [r.t, r.cols]))
+    expect(byTable.farms).toEqual(['market_rates'])
+    expect(byTable.feed_items).toEqual([])
+    expect(byTable).toEqual(Object.fromEntries(Object.entries(MONEY_COLUMNS).map(([t, c]) => [t, [...c!]]).concat(
+      ['pens', 'feed_items', 'feed_purchases', 'weight_logs', 'expenses', 'breedings', 'pen_moves'].map((t) => [t, []]))))
+    await signIn(WORKER)
+    const ration = (await pull(FARM)).tables.feed_items!.find((f) => f.id === 'feed-ration')!
+    expect(ration).toMatchObject({ kind: 'ration', yield_wet_kg: 27, unit_wet_kg: 3 })
+    expect(ration.recipe).toEqual([{ feedItemId: FEED_ITEM, dryKg: 12 }])
+    const plain = (await pull(FARM)).tables.feed_items!.find((f) => f.id === FEED_ITEM)!
+    expect(plain).toMatchObject({ kind: null, recipe: null, yield_wet_kg: null, unit_wet_kg: null })
   })
 })
 
@@ -493,6 +563,83 @@ describe('last writer wins', () => {
     await signIn(OWNER)
     const r = await push(FARM, { pens: [{ id: 'pen-noclock', name: 'Loft' } as never] })
     expect(r).toEqual({ applied: 1, rejected: [] })
+  })
+})
+
+describe('a soft delete is final (tombstone)', () => {
+  it('an edit that lands after the delete, without deleted_at, is rejected as deleted on every phone', async () => {
+    // The owner's phone deletes the worker's feed log.
+    await signIn(OWNER)
+    const del = await push(FARM, { feed_logs: [{ id: WORKER_FEED_LOG, client_updated_at: iso(4 * HOUR), deleted_at: iso(4 * HOUR) }] })
+    expect(del).toEqual({ applied: 1, rejected: [] })
+    // The worker, offline all along, still holds the live row, edits it and pushes with a newer stamp.
+    await signIn(WORKER)
+    const byWorker = await push(FARM, { feed_logs: [{ id: WORKER_FEED_LOG, client_updated_at: iso(5 * HOUR), qty: 7, deleted_at: null }] })
+    expect(byWorker).toEqual({ applied: 0, rejected: [{ table: 'feed_logs', id: WORKER_FEED_LOG, reason: 'deleted' }] })
+    // The owner's second phone, same story, with the deleted_at key absent altogether.
+    await signIn(OWNER)
+    const byOwner = await push(FARM, { feed_logs: [{ id: WORKER_FEED_LOG, client_updated_at: iso(5 * HOUR), qty: 8 }] })
+    expect(byOwner).toEqual({ applied: 0, rejected: [{ table: 'feed_logs', id: WORKER_FEED_LOG, reason: 'deleted' }] })
+    const row = (await pull(FARM)).tables.feed_logs!.find((f) => f.id === WORKER_FEED_LOG)!
+    expect(row.deleted_at).not.toBeNull()
+    expect(row.qty).toBe(3)
+    // A row that keeps its tombstone still follows last-writer-wins.
+    const keep = await push(FARM, { feed_logs: [{ id: WORKER_FEED_LOG, client_updated_at: iso(6 * HOUR), qty: 4, deleted_at: iso(4 * HOUR) }] })
+    expect(keep).toEqual({ applied: 1, rejected: [] })
+    const after = (await pull(FARM)).tables.feed_logs!.find((f) => f.id === WORKER_FEED_LOG)!
+    expect(after).toMatchObject({ qty: 4 })
+    expect(after.deleted_at).not.toBeNull()
+  })
+
+  it('migration 0004 is idempotent and keeps the rule', async () => {
+    await db.exec(deleteWinsMigrationSql)
+    await signIn(OWNER)
+    const again = await push(FARM, { feed_logs: [{ id: WORKER_FEED_LOG, client_updated_at: iso(7 * HOUR), qty: 9 }] })
+    expect(again.rejected).toEqual([{ table: 'feed_logs', id: WORKER_FEED_LOG, reason: 'deleted' }])
+  })
+})
+
+describe('two owners, duplicate ids, repeated invites', () => {
+  it('create_farm with an id that already exists is refused for the owner and for anyone else (no hijack)', async () => {
+    await signIn(STRANGER)
+    await expect(db.query('select public.create_farm($1::jsonb)', [asJson({ id: FARM, name: 'mine now' })])).rejects.toThrow(/already exists/)
+    expect(await myFarms()).toEqual([])
+    await signIn(OWNER)
+    expect((await pull(FARM)).tables.farms![0].name).toBe('Hill farm (renamed)')
+  })
+
+  it('an invite with role owner makes a second owner who can write money; accept_invites again is a no-op', async () => {
+    await signIn(OWNER)
+    await db.query(`select public.invite_member($1, $2, 'owner')`, [FARM, STRANGER.email])
+    await signIn(STRANGER)
+    expect((await db.query<{ n: number }>('select public.accept_invites() as n')).rows[0].n).toBe(1)
+    expect((await db.query<{ n: number }>('select public.accept_invites() as n')).rows[0].n).toBe(0)
+    expect(await myFarms()).toEqual([expect.objectContaining({ farm_id: FARM, role: 'owner' })])
+    const r = await push(FARM, { expenses: [{ id: 'exp-2', client_updated_at: iso(0), target_type: 'farm', category: 'rent', amount: 100, period_start: '2026-09-01', period_end: '2026-09-30' }] })
+    expect(r).toEqual({ applied: 1, rejected: [] })
+    // Re-inviting the second owner as a worker does not downgrade them.
+    await signIn(OWNER)
+    await db.query(`select public.invite_member($1, $2, 'worker')`, [FARM, STRANGER.email])
+    await signIn(STRANGER)
+    await db.query('select public.accept_invites()')
+    expect((await db.query<{ r: string }>('select public.my_role($1) as r', [FARM])).rows[0].r).toBe('owner')
+  })
+
+  it('design gap: the second owner may remove the founding owner (no last-owner protection)', async () => {
+    await signIn(STRANGER)
+    await db.query('select public.remove_member($1, $2::uuid)', [FARM, OWNER.id])
+    await signIn(OWNER)
+    expect(await myFarms()).toEqual([])
+    await expect(pull(FARM)).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    // Put things back for the tests below: the second owner invites the founder back and leaves.
+    await signIn(STRANGER)
+    await db.query(`select public.invite_member($1, $2, 'owner')`, [FARM, OWNER.email])
+    await signIn(OWNER)
+    await db.query('select public.accept_invites()')
+    expect((await db.query<{ r: string }>('select public.my_role($1) as r', [FARM])).rows[0].r).toBe('owner')
+    await db.query('select public.remove_member($1, $2::uuid)', [FARM, STRANGER.id])
+    await signIn(STRANGER)
+    expect(await myFarms()).toEqual([])
   })
 })
 

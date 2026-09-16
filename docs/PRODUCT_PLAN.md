@@ -231,8 +231,88 @@ overstates feed cost and FCR, which feeds the goat sell signal (item 3).
   ingredient cost, and corn stock drops by 1.111 kg; FCR uses dry kg; a render
   check creates a ration and logs it in buckets with the right cost line.
 
+### 10. Production readiness — built, on main; owner adds the backup secret
+
+Reason: strangers will install this and trust it with a season of data. Nothing
+here adds a feature; each line removes a way to lose data, lose trust, or lose a
+user. Decisions taken 2026-09-16: Supabase stays on the free tier for now;
+error reports are sent only when the user chooses to send one.
+
+- **Error boundary.** A rendering crash on one screen shows "Something went
+  wrong. Your data is safe." with Go Home and Report a problem, instead of a
+  blank app. Errors, unhandled rejections and boundary catches go to a ring
+  buffer (last 20, in local storage) holding message, stack, screen, app
+  version and device; never a farm, animal, price or email.
+- **Report a problem.** On the More screen and in the boundary: shows what will
+  be sent, then opens the phone's email app to the feedback address with the
+  buffer in the body. Nothing is sent without the tap.
+- **Update prompt.** The service worker stops reloading on its own; a "New
+  version ready · Update" line appears and the reload happens on tap, or on
+  the next cold start. An entry being typed is never lost to an update.
+- **App version** shown on More and included in reports and backups.
+- **Keep the free project awake.** A GitHub Actions job pings the Supabase
+  REST endpoint daily with the publishable key, so the project never reaches
+  Supabase's seven-day inactivity pause. Documented in docs/CLOUD.md with what
+  to do if it pauses anyway.
+- **Nightly backup of the cloud database.** A GitHub Actions job runs `pg_dump`
+  against the project every night and keeps the dump as a repository artifact
+  for 30 days. Needs one repository secret (the database connection string)
+  that the owner adds; the job fails loudly if it is missing. Restore steps in
+  docs/CLOUD.md.
+- **iOS install hint.** On Safari, the install card explains Add to Home Screen
+  and that data is kept only for an installed app.
+- **Privacy page facts.** Where data lives (Supabase, Mumbai region), what a
+  worker can and cannot see, what a problem report contains, how to delete
+  everything (already possible), and the feedback address.
+- Not in scope: automatic crash upload, paid tier, analytics, custom domain,
+  Play Store build (decided against).
+- Done when: a thrown render error on the animal page shows the boundary and
+  Go Home works with data intact; the problem report opens an email whose body
+  contains the error and version and no farm data (test asserts the redaction);
+  a new deployment shows the update line and does not reload a half-filled
+  feed form; the two GitHub Actions jobs run green once (ping) and produce a
+  dump artifact (backup) on the owner's repository; the Privacy page states
+  the facts above; Tamil strings present.
+
+### Hardening pass (2026-09-16) — merged to main
+
+Three reviews ran against items 1–9 after the backlog emptied. What they fixed:
+
+- Health due: a pen-level treatment from before an animal arrived no longer
+  counts as that animal's; a goat sold today or a batch closed today no longer
+  shows in Health due.
+- Sync: phone clock skew is measured against the server on every pull and
+  corrected on push (before, a phone running behind had every edit refused and
+  reverted); a soft delete is final, so an edit from a phone that had not yet
+  seen the delete cannot resurrect the row (migration `0004_delete_wins.sql`,
+  applied live); pushes go in chunks of 500 rows and resume after a failed
+  chunk; "Delete all data on this phone" also clears the sync state, so the
+  next farm on that phone is not pushed into the old cloud farm; a backup
+  restored on a phone linked as worker keeps its prices.
+- Speed on a farm of 80 goats, 3 broiler lots and 6 months of logs, low-end
+  phone profile: cold open 757 → 464 ms, save-to-Today 412 → 159 ms, animals
+  list 149 → 53 ms. Vendor code is now in separate files, so an app update
+  downloads about 73 kB gzipped instead of 197 kB.
+- Test count 199 → 252.
+
 ### Deferred (not scheduled)
 
+- **Server-side referential checks** (hardening #1). A worker's log against a
+  pen, animal or feed item deleted meanwhile lands and shows as "?"; a log
+  against a deleted ration is priced 0 and left out of the feed-usage report.
+  Likely once pens get deleted while a worker is offline.
+- **Off-boarding a worker** (hardening #2). A removed worker's phone keeps the
+  herd data and retries sync every 5 minutes with a "No access" line. Needs a
+  "Leave this farm" action that stops the scheduler and wipes.
+- **Shared phone, second account** (hardening #3). Sign-out leaves the farm on
+  the phone, so another account signing in sees it, money included. Policy
+  decision: wipe on sign-out of a linked farm, or require Open on this phone.
+- **Ration cost rules** (review of item 9). Editing a recipe changes past logs'
+  dry kg and stock but not their cost; an owner's ration log before its grain
+  was bought stays at cost 0; an owner correcting a worker's log re-prices it
+  at today's average. Decide and document after real use.
+- Persist carried push rejections across app restarts; last-owner rule;
+  chunked pull for very large farms.
 - **Ration preparation batches and spoilage** (follow-on to item 9).
 - Cull / buy-again ranking by source and breed.
 - Ration comparison: gain per rupee across pens.
@@ -248,12 +328,16 @@ its live offline check; items 7–9's cloud columns (`farms.health_schedules`,
 ration columns on `feed_items`) are applied on the Supabase project. Done lines
 verified by tests and browser checks in the build environment.
 
-The ranked backlog is empty. Next step is a week of real use by the owner and
-the worker, with friction noted as it happens, before the Deferred list is
-re-ranked.
+Item 10 (production readiness) and the hardening pass are merged to `main`
+and live; migration 0004 is applied. The next step is a week of real use by
+the owner and the worker, with friction noted as it happens, before the
+Deferred list is re-ranked.
 
 Open on the owner's side:
 
+- Item 10: add the repository secret `SUPABASE_DB_URL` (docs/CLOUD.md,
+  "Keeping the free project alive and backed up"), then run the two GitHub
+  Actions jobs once by hand from the Actions tab.
 - Item 5: watch one person who has never seen the app set up a farm and log a
   feed session without asking a question.
 - Sending-domain authentication in Brevo (docs/CLOUD.md, Deliverability):

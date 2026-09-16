@@ -9,7 +9,8 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': a new worker waits; the page reloads only from the Update tap (src/lib/appUpdate.ts) or on the next cold start.
+      registerType: 'prompt',
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'Farmers Captain',
@@ -32,6 +33,21 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    // Vendor chunks change rarely, so an app update re-downloads the small app chunk only.
+    chunkSizeWarningLimit: 600,
+    rolldownOptions: {
+      output: {
+        advancedChunks: {
+          groups: [
+            { name: 'react', test: /node_modules\/(react|react-dom|react-router|scheduler|use-sync-external-store)\// },
+            { name: 'i18n', test: /node_modules\/(i18next|react-i18next)\// },
+            { name: 'dexie', test: /node_modules\/dexie/ },
+          ],
+        },
+      },
+    },
+  },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
