@@ -22,7 +22,7 @@ describe('HealthSheet', () => {
   it('starts empty for a new entry, dated today, and cannot save without a name', () => {
     render(<HealthSheet s={snapshot()} target={GOAT} open onClose={vi.fn()} />)
     expect(screen.getByRole('dialog')).toHaveTextContent('Log health')
-    expect(screen.getByLabelText('Date')).toHaveValue(TODAY)
+    expect(screen.getByLabelText(/^Date/)).toHaveValue(TODAY)
     expect(screen.getByLabelText('Type')).toHaveValue('deworm')
     expect(screen.getByLabelText('Medicine / vaccine')).toHaveValue('')
     expect(screen.getByLabelText('Repeat in')).toHaveValue('0')
@@ -35,7 +35,7 @@ describe('HealthSheet', () => {
     render(<HealthSheet s={snapshot()} target={GOAT} open onClose={vi.fn()} existing={existing} onDelete={onDelete} />)
     expect(screen.getByRole('dialog')).toHaveTextContent('Correct entry')
     expect(screen.getByLabelText('Type')).toHaveValue('vaccine')
-    expect(screen.getByLabelText('Date')).toHaveValue('2026-09-10')
+    expect(screen.getByLabelText(/^Date/)).toHaveValue('2026-09-10')
     expect(screen.getByLabelText('Medicine / vaccine')).toHaveValue('PPR')
     expect(screen.getByLabelText(`Cost (${FARM.currency})`)).toHaveValue(150)
     expect(screen.getByLabelText(/^Repeat in/)).toHaveValue('30')

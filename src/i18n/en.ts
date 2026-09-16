@@ -119,6 +119,8 @@ export const en = {
     targetBy: 'Reaches it about',
     targetNoGain: 'Log another weight to project the date.',
     targetReached: 'Target reached.',
+    photo: 'Photo',
+    batchNameEg: 'Broiler lot 1',
   },
   detail: {
     adg: 'Daily gain',
@@ -213,6 +215,7 @@ export const en = {
     count: 'How many',
     weight: 'Total weight',
     price: 'Amount received',
+    maxCount: 'max {{n}}',
   },
   feed: {
     title: 'Feed stock',
@@ -311,6 +314,7 @@ export const en = {
     dueOn: 'due',
     daysLate: 'days late',
     inDays: 'in',
+    nameEg: 'PPR, Albendazole…',
   },
   breeding: {
     title: 'Breeding',

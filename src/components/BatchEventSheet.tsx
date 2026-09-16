@@ -11,7 +11,7 @@ import { fromPaise, num, toPaise } from '../lib/format'
 import { OwnerOnly } from './OwnerOnly'
 import { loadSaleRate } from './SaleCalculator'
 import { SheetActions } from './sheets'
-import { Field, Input, NumberInput, Sheet } from './ui'
+import { DateField, Field, Input, NumberInput, Sheet } from './ui'
 
 /** Died / sold / added birds of a batch. With `existing` it edits that event. */
 export function BatchEventSheet({
@@ -93,16 +93,18 @@ export function BatchEventSheet({
     >
       <div className="field-row">
         <Field label={t('common.date')}>
-          <Input type="date" value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
+          <DateField value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
         </Field>
-        <Field label={`${t('batchEvent.count')}${type !== 'added' ? ` (max ${limit})` : ''}`}>
+        <Field
+          label={`${t('batchEvent.count')}${type !== 'added' ? ` (${t('batchEvent.maxCount', { n: limit })})` : ''}`}
+        >
           <NumberInput step="1" value={count} onChange={(e) => changeCount(e.target.value)} autoFocus />
         </Field>
       </div>
       {type === 'sold' && (
         <>
           <div className="field-row">
-            <Field label={`${t('batchEvent.weight')} (kg)`}>
+            <Field label={`${t('batchEvent.weight')} (${t('units.kg')})`}>
               <NumberInput value={kg} onChange={(e) => changeKg(e.target.value)} />
             </Field>
             <OwnerOnly fallback={<div />}>
