@@ -1,7 +1,7 @@
 import type { Snapshot, Target } from './snapshot'
 import { allTargets, targetKey } from './snapshot'
-import { countOn, currentCount, daysOnFarm, headDays, targetsInPenOn, weightedHeadDays, weightedHeadDaysInPen } from './headcount'
-import type { FeedLog, Session } from '../db/types'
+import { batchEventsOf, countOn, currentCount, daysOnFarm, headDays, targetsInPenOn, weightedHeadDays, weightedHeadDaysInPen } from './headcount'
+import type { FeedLog, OutputLog, Session, WeightLog } from '../db/types'
 import { feedCoster } from './feed'
 import { feedLogDryKg } from './ration'
 
@@ -79,19 +79,28 @@ export function allocateFeed(s: Snapshot, logs: FeedLog[], targets: Target[]): {
   for (const t of targets) byTarget.set(targetKey(t.type, t.row.id), { feedCost: 0, feedQtyKg: 0 })
   const costOf = feedCoster(s)
   let unallocatedCost = 0
+  // Who is in a pen on a date, and each one's share, is the same for every session logged on
+  // that pen that day, so it is worked out once per pen and day. Undefined = nobody there.
+  const penDay = new Map<string, { keys: string[]; shares: number[] } | undefined>()
   for (const log of logs) {
     // Kg for FCR: the quantity of a kg item, the dry-equivalent kg of a ration, 0 for the rest.
     const kg = feedLogDryKg(s, log)
     if (log.targetType === 'pen') {
-      const members = targetsInPenOn(s, log.targetId, log.date, targets)
-      const counts = members.map((m) => countOn(s, m, log.date))
-      const total = counts.reduce((a, b) => a + b, 0)
-      if (total === 0) { unallocatedCost += costOf(log); continue }
-      members.forEach((m, i) => {
-        const a = byTarget.get(targetKey(m.type, m.row.id))!
-        const share = counts[i] / total
-        a.feedCost += costOf(log) * share
-        a.feedQtyKg += kg * share
+      const k = `${log.targetId}|${log.date}`
+      let pd = penDay.get(k)
+      if (pd === undefined && !penDay.has(k)) {
+        const members = targetsInPenOn(s, log.targetId, log.date, targets)
+        const counts = members.map((m) => countOn(s, m, log.date))
+        const total = counts.reduce((a, b) => a + b, 0)
+        pd = total === 0 ? undefined : { keys: members.map((m) => targetKey(m.type, m.row.id)), shares: counts.map((c) => c / total) }
+        penDay.set(k, pd)
+      }
+      if (!pd) { unallocatedCost += costOf(log); continue }
+      const cost = costOf(log)
+      pd.keys.forEach((key, i) => {
+        const a = byTarget.get(key)!
+        a.feedCost += cost * pd.shares[i]
+        a.feedQtyKg += kg * pd.shares[i]
       })
     } else {
       const a = byTarget.get(targetKey(log.targetType, log.targetId))
@@ -155,8 +164,14 @@ export function computeFarm(s: Snapshot): FarmSummary {
     })
   }
 
+  // Weights and outputs grouped by target once, instead of a scan of both tables per target.
+  const weightsByTarget = groupByTarget(s.weightLogs)
+  const outputsByTarget = groupByTarget(s.outputLogs)
   const summaries = new Map<string, TargetSummary>()
-  for (const t of targets) summaries.set(targetKey(t.type, t.row.id), summarize(s, t, get(t.type, t.row.id)!))
+  for (const t of targets) {
+    const key = targetKey(t.type, t.row.id)
+    summaries.set(key, summarize(s, t, get(t.type, t.row.id)!, weightsByTarget.get(key) ?? [], outputsByTarget.get(key) ?? []))
+  }
 
   let totalRevenue = 0
   let totalCost = 0
@@ -190,17 +205,26 @@ export function computeFarm(s: Snapshot): FarmSummary {
   }
 }
 
-function summarize(s: Snapshot, t: Target, a: Acc): TargetSummary {
-  const weights = s.weightLogs
-    .filter((w) => w.targetType === t.type && w.targetId === t.row.id)
-    .sort((x, y) => x.date.localeCompare(y.date))
+function groupByTarget<T extends { targetType: string; targetId: string }>(rows: T[]): Map<string, T[]> {
+  const out = new Map<string, T[]>()
+  for (const r of rows) {
+    const k = targetKey(r.targetType, r.targetId)
+    const list = out.get(k)
+    if (list) list.push(r); else out.set(k, [r])
+  }
+  return out
+}
+
+/** `weightRows` and `outputRows` are the target's own logs, in snapshot order. */
+function summarize(s: Snapshot, t: Target, a: Acc, weightRows: WeightLog[], outputRows: OutputLog[]): TargetSummary {
+  const weights = [...weightRows].sort((x, y) => x.date.localeCompare(y.date))
   const firstWeight = weights[0] ? { date: weights[0].date, kg: weights[0].weightKg } : undefined
   const lastW = weights[weights.length - 1]
   const lastWeight = lastW ? { date: lastW.date, kg: lastW.weightKg } : undefined
 
   let outputRevenue = 0
-  for (const o of s.outputLogs) {
-    if (o.targetType !== t.type || o.targetId !== t.row.id || o.disposition !== 'sold') continue
+  for (const o of outputRows) {
+    if (o.disposition !== 'sold') continue
     outputRevenue += o.qty * (o.pricePerUnit ?? 0)
   }
 
@@ -241,8 +265,7 @@ function summarize(s: Snapshot, t: Target, a: Acc): TargetSummary {
 
   const row = t.row
   let deaths = 0, soldCount = 0, addedCount = 0, saleRevenue = 0
-  for (const e of s.batchEvents) {
-    if (e.batchId !== row.id) continue
+  for (const e of batchEventsOf(s, row.id)) {
     if (e.type === 'died') deaths += e.count
     else if (e.type === 'sold') { soldCount += e.count; saleRevenue += e.price ?? 0 }
     else addedCount += e.count
