@@ -411,3 +411,10 @@ begin
 
   return jsonb_build_object('applied', v_applied, 'rejected', v_rejected);
 end $$;
+
+-- Liveness check for the keep-alive job (docs/CLOUD.md). The only function an
+-- anonymous caller may run: it touches no table and returns a constant.
+create or replace function public.ping() returns text
+language sql stable set search_path = public as $$
+  select 'ok'::text
+$$;
