@@ -231,6 +231,49 @@ overstates feed cost and FCR, which feeds the goat sell signal (item 3).
   ingredient cost, and corn stock drops by 1.111 kg; FCR uses dry kg; a render
   check creates a ration and logs it in buckets with the right cost line.
 
+### 10. Production readiness
+
+Reason: strangers will install this and trust it with a season of data. Nothing
+here adds a feature; each line removes a way to lose data, lose trust, or lose a
+user. Decisions taken 2026-09-16: Supabase stays on the free tier for now;
+error reports are sent only when the user chooses to send one.
+
+- **Error boundary.** A rendering crash on one screen shows "Something went
+  wrong. Your data is safe." with Go Home and Report a problem, instead of a
+  blank app. Errors, unhandled rejections and boundary catches go to a ring
+  buffer (last 20, in local storage) holding message, stack, screen, app
+  version and device; never a farm, animal, price or email.
+- **Report a problem.** On the More screen and in the boundary: shows what will
+  be sent, then opens the phone's email app to the feedback address with the
+  buffer in the body. Nothing is sent without the tap.
+- **Update prompt.** The service worker stops reloading on its own; a "New
+  version ready · Update" line appears and the reload happens on tap, or on
+  the next cold start. An entry being typed is never lost to an update.
+- **App version** shown on More and included in reports and backups.
+- **Keep the free project awake.** A GitHub Actions job pings the Supabase
+  REST endpoint daily with the publishable key, so the project never reaches
+  Supabase's seven-day inactivity pause. Documented in docs/CLOUD.md with what
+  to do if it pauses anyway.
+- **Nightly backup of the cloud database.** A GitHub Actions job runs `pg_dump`
+  against the project every night and keeps the dump as a repository artifact
+  for 30 days. Needs one repository secret (the database connection string)
+  that the owner adds; the job fails loudly if it is missing. Restore steps in
+  docs/CLOUD.md.
+- **iOS install hint.** On Safari, the install card explains Add to Home Screen
+  and that data is kept only for an installed app.
+- **Privacy page facts.** Where data lives (Supabase, Mumbai region), what a
+  worker can and cannot see, what a problem report contains, how to delete
+  everything (already possible), and the feedback address.
+- Not in scope: automatic crash upload, paid tier, analytics, custom domain,
+  Play Store build (decided against).
+- Done when: a thrown render error on the animal page shows the boundary and
+  Go Home works with data intact; the problem report opens an email whose body
+  contains the error and version and no farm data (test asserts the redaction);
+  a new deployment shows the update line and does not reload a half-filled
+  feed form; the two GitHub Actions jobs run green once (ping) and produce a
+  dump artifact (backup) on the owner's repository; the Privacy page states
+  the facts above; Tamil strings present.
+
 ### Deferred (not scheduled)
 
 - **Ration preparation batches and spoilage** (follow-on to item 9).
@@ -248,9 +291,9 @@ its live offline check; items 7–9's cloud columns (`farms.health_schedules`,
 ration columns on `feed_items`) are applied on the Supabase project. Done lines
 verified by tests and browser checks in the build environment.
 
-The ranked backlog is empty. Next step is a week of real use by the owner and
-the worker, with friction noted as it happens, before the Deferred list is
-re-ranked.
+Item 10 (production readiness) is planned, not yet built. Alongside it, the
+next step is a week of real use by the owner and the worker, with friction
+noted as it happens, before the Deferred list is re-ranked.
 
 Open on the owner's side:
 
