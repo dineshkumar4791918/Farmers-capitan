@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSnapshot, useSummary } from './hooks/useSnapshot'
@@ -71,109 +71,115 @@ export default function App() {
     setRedactNames(redactNames)
   }, [redactNames])
 
+  // The document never scrolls (app shell); the main area does, so scroll resets there.
+  const mainRef = useRef<HTMLElement>(null)
   useEffect(() => {
-    window.scrollTo(0, 0)
+    mainRef.current?.scrollTo(0, 0)
   }, [loc.pathname])
 
   if (s === undefined) return null
   // A phone without a farm can still sign in to join a farm shared with it (worker onboarding).
   if (s === null) {
     return (
-      <>
+      <div className="shell">
         <UpdateBanner />
-        {loc.pathname === '/more/cloud' ? (
-          <Suspense fallback={null}>
-            <Cloud s={null} cloud={cloud} />
-          </Suspense>
-        ) : (
-          <Setup />
-        )}
-      </>
+        <main className="shell-main" ref={mainRef}>
+          {loc.pathname === '/more/cloud' ? (
+            <Suspense fallback={null}>
+              <Cloud s={null} cloud={cloud} />
+            </Suspense>
+          ) : (
+            <Setup />
+          )}
+        </main>
+      </div>
     )
   }
   const p: PageProps = { s, f: f! }
   const hideTabs = /^\/(animals|batches)\/(new|[^/]+\/edit)$/.test(loc.pathname)
   return (
-    <>
+    <div className="shell">
       <UpdateBanner />
-      <ErrorBoundary key={loc.pathname} screen={loc.pathname} names={redactNames}>
-        <Routes>
-          <Route path="/" element={<Home {...p} />} />
-          <Route path="/animals" element={<Animals {...p} />} />
-          <Route path="/animals/new" element={<AnimalForm {...p} />} />
-          <Route path="/animals/:id/edit" element={<AnimalForm {...p} />} />
-          <Route path="/animals/:id" element={<AnimalDetail {...p} />} />
-          <Route path="/batches/new" element={<BatchForm {...p} />} />
-          <Route path="/batches/:id/edit" element={<BatchForm {...p} />} />
-          <Route path="/batches/:id" element={<BatchDetail {...p} />} />
-          <Route path="/log" element={<Log {...p} />} />
-          <Route path="/feed" element={<Feed {...p} />} />
-          <Route path="/more" element={<More {...p} />} />
-          <Route
-            path="/more/pens"
-            element={
-              <Suspense fallback={null}>
-                <Pens {...p} />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/more/expenses"
-            element={
-              <OwnerOnly fallback={<Navigate to="/" replace />}>
+      <main className="shell-main" ref={mainRef}>
+        <ErrorBoundary key={loc.pathname} screen={loc.pathname} names={redactNames}>
+          <Routes>
+            <Route path="/" element={<Home {...p} />} />
+            <Route path="/animals" element={<Animals {...p} />} />
+            <Route path="/animals/new" element={<AnimalForm {...p} />} />
+            <Route path="/animals/:id/edit" element={<AnimalForm {...p} />} />
+            <Route path="/animals/:id" element={<AnimalDetail {...p} />} />
+            <Route path="/batches/new" element={<BatchForm {...p} />} />
+            <Route path="/batches/:id/edit" element={<BatchForm {...p} />} />
+            <Route path="/batches/:id" element={<BatchDetail {...p} />} />
+            <Route path="/log" element={<Log {...p} />} />
+            <Route path="/feed" element={<Feed {...p} />} />
+            <Route path="/more" element={<More {...p} />} />
+            <Route
+              path="/more/pens"
+              element={
                 <Suspense fallback={null}>
-                  <Expenses {...p} />
+                  <Pens {...p} />
                 </Suspense>
-              </OwnerOnly>
-            }
-          />
-          <Route
-            path="/more/settings"
-            element={
-              <Suspense fallback={null}>
-                <Settings {...p} />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/more/backup"
-            element={
-              <Suspense fallback={null}>
-                <Backup {...p} />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/more/reports"
-            element={
-              <OwnerOnly fallback={<Navigate to="/" replace />}>
+              }
+            />
+            <Route
+              path="/more/expenses"
+              element={
+                <OwnerOnly fallback={<Navigate to="/" replace />}>
+                  <Suspense fallback={null}>
+                    <Expenses {...p} />
+                  </Suspense>
+                </OwnerOnly>
+              }
+            />
+            <Route
+              path="/more/settings"
+              element={
                 <Suspense fallback={null}>
-                  <Reports {...p} />
+                  <Settings {...p} />
                 </Suspense>
-              </OwnerOnly>
-            }
-          />
-          <Route
-            path="/more/cloud"
-            element={
-              <Suspense fallback={null}>
-                <Cloud s={s} cloud={cloud} />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/more/privacy"
-            element={
-              <Suspense fallback={null}>
-                <Privacy {...p} cloud={cloud} />
-              </Suspense>
-            }
-          />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </ErrorBoundary>
+              }
+            />
+            <Route
+              path="/more/backup"
+              element={
+                <Suspense fallback={null}>
+                  <Backup {...p} />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/more/reports"
+              element={
+                <OwnerOnly fallback={<Navigate to="/" replace />}>
+                  <Suspense fallback={null}>
+                    <Reports {...p} />
+                  </Suspense>
+                </OwnerOnly>
+              }
+            />
+            <Route
+              path="/more/cloud"
+              element={
+                <Suspense fallback={null}>
+                  <Cloud s={s} cloud={cloud} />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/more/privacy"
+              element={
+                <Suspense fallback={null}>
+                  <Privacy {...p} cloud={cloud} />
+                </Suspense>
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </ErrorBoundary>
+      </main>
       {!hideTabs && <TabBar />}
       <WalkthroughHost />
-    </>
+    </div>
   )
 }

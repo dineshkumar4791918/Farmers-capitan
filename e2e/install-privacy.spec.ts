@@ -64,7 +64,9 @@ test('the Privacy page states the facts in English and Tamil', async ({ page }) 
   await expect(en).toContainText(/Questions about your data: write to \S+@\S+/)
   await noHorizontalOverflow(page)
   await page.locator('.prose-links a', { hasText: 'Delete all data on this phone' }).click()
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100) // jump link scrolls to the delete card
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('.shell-main')?.scrollTop ?? 0))
+    .toBeGreaterThan(100) // jump link scrolls the main area to the delete card
 
   await setLanguage(page, 'ta')
   await page.goto('/more/privacy')
