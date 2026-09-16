@@ -12,9 +12,16 @@ import { dateShort, fromPaise, money, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { Field, NumberInput, Pill, Select, Sheet } from './ui'
 
+/** One result per snapshot, shared by Home, the animal list and the animal page, so moving between them does not recompute it. */
+const signalsCache = new WeakMap<Snapshot, Map<string, SellSignal>>()
+
 /** Sell signals for every active goat and sheep, recomputed when the snapshot changes. */
 export function useSellSignals(s: Snapshot): Map<string, SellSignal> {
-  return useMemo(() => computeSellSignals(s), [s])
+  return useMemo(() => {
+    let m = signalsCache.get(s)
+    if (!m) { m = computeSellSignals(s); signalsCache.set(s, m) }
+    return m
+  }, [s])
 }
 
 const TONE: Record<SellVerdict, 'ok' | 'warn' | 'bad' | 'dim'> = { paying: 'ok', breakeven: 'warn', costing: 'bad', noData: 'dim' }

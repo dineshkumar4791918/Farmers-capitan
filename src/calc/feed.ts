@@ -23,6 +23,17 @@ export interface FeedStock {
  * stock, only its usage in trough units and its cost per unit today.
  */
 export function feedStocks(s: Snapshot): FeedStock[] {
+  const hit = stocksCache.get(s)
+  if (hit) return hit
+  const stocks = computeFeedStocks(s)
+  stocksCache.set(s, stocks)
+  return stocks
+}
+
+/** One result per snapshot: costPerUnitOf is asked for on every keystroke of the feed form. */
+const stocksCache = new WeakMap<Snapshot, FeedStock[]>()
+
+function computeFeedStocks(s: Snapshot): FeedStock[] {
   const since = addDays(s.today, -13)
   const byId = new Map(s.feedItems.map((f) => [f.id, f]))
   // Dry kg drawn from each ingredient by ration logs: total and within the last 14 days.

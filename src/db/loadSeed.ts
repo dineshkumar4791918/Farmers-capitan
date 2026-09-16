@@ -1,0 +1,238 @@
+// Load-test farm: the target-user farm from docs/PRODUCT_PLAN.md at full size, for the
+// performance checks (vitest timing in loadSeed.test.ts and the Playwright script that
+// injects this module into a preview build). Not imported by the app, so it never reaches
+// the production bundle. Same shape and conventions as demo.ts: deterministic `load-` ids,
+// every date relative to `today`, money in paise.
+//
+//   6 pens · 80 goats over 5 pens (entries spread over 18 months, 25 sold with weights)
+//   3 broiler batches of 500 (two closed, one at day 20) with weekly events and weights
+//   8 feed items (2 rations) · 30 purchases · 6 months of feed logs twice a day per pen
+//   weekly goat weights · monthly pen health · 40 expenses · 20 pen moves · a market rate
+
+import { db, TABLE_NAMES } from './db'
+import { addDays, todayISO } from '../calc/dates'
+import { COBB500_ID } from '../calc/growthCurve'
+import { rationCostWith } from '../calc/ration'
+import type { DemoData } from './demo'
+import {
+  DEFAULT_SPECIES_WEIGHTS, type Animal, type Batch, type BatchCountEvent, type Expense, type Farm, type FeedItem, type FeedLog,
+  type FeedPurchase, type HealthLog, type Pen, type PenMove, type Session, type WeightLog,
+} from './types'
+
+export const LOAD_FARM_ID = 'load-farm'
+export const LOAD_FARM_NAME = 'Load test farm'
+
+/** Small deterministic generator (mulberry32) so the dataset is the same on every run. */
+function rng(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const round1 = (x: number) => Math.round(x * 10) / 10
+const round2 = (x: number) => Math.round(x * 100) / 100
+
+/** Builds the load-test farm relative to `today`. */
+export function buildLoadFarm(today: string = todayISO()): DemoData {
+  const F = LOAD_FARM_ID
+  const d = (n: number) => addDays(today, -n)
+  const rs = (rupees: number) => Math.round(rupees * 100)
+  const rand = rng(20260916)
+  const between = (lo: number, hi: number) => lo + rand() * (hi - lo)
+
+  const farm: Farm = {
+    id: F, name: LOAD_FARM_NAME, currency: 'INR', language: 'en', speciesWeights: { ...DEFAULT_SPECIES_WEIGHTS },
+    createdAt: new Date(d(560) + 'T08:00:00Z').toISOString(), demo: true,
+    marketRates: { goat: { perKgLive: rs(480), enteredOn: d(5) } },
+  }
+
+  // Pens: five goat sheds and one broiler house.
+  const goatPens: Pen[] = ['A', 'B', 'C', 'D', 'E'].map((x, i) => ({ id: `load-pen-${i + 1}`, farmId: F, name: `Shed ${x}` }))
+  const broilerPen: Pen = { id: 'load-pen-broiler', farmId: F, name: 'Broiler house' }
+  const pens = [...goatPens, broilerPen]
+
+  // Goats: 80 spread over the last 18 months, 16 per shed. In each block of 16 the first 5 were sold.
+  const breeds = ['Boer', 'Tellicherry', 'Sirohi', 'Jamunapari', 'Kanni']
+  const animals: Animal[] = []
+  const weightLogs: WeightLog[] = []
+  const weigh = (targetType: 'animal' | 'batch', targetId: string, date: string, kg: number, sampleSize?: number) =>
+    weightLogs.push({ id: `load-w-${targetId}-${date}`, farmId: F, date, targetType, targetId, weightKg: round2(kg), method: 'scale', sampleSize })
+  const goatSpec: { id: string; entry: number; exit?: number; w0: number; gain: number; pen: number }[] = []
+  for (let i = 0; i < 80; i++) {
+    const id = `load-goat-${String(i + 1).padStart(2, '0')}`
+    const entry = 540 - Math.floor((i * 540) / 80)
+    const pen = i % 5
+    const ageAtEntry = Math.round(between(150, 300))
+    const w0 = round1(between(14, 22))
+    const gain = between(0.06, 0.12)
+    const sold = i % 16 < 5
+    const exit = sold ? Math.max(3, entry - 60 - Math.floor(rand() * 200)) : undefined
+    goatSpec.push({ id, entry, exit, w0, gain, pen })
+    const a: Animal = {
+      id, farmId: F, tagNo: `G-${String(i + 1).padStart(3, '0')}`, species: 'goat', breed: breeds[i % breeds.length], sex: i % 3 === 0 ? 'male' : 'female',
+      dob: d(entry + ageAtEntry), entryDate: d(entry), entryType: 'purchased', purchasePrice: rs(Math.round(between(5000, 9000))),
+      source: i % 2 ? 'Salem market' : 'Neighbour', penId: goatPens[pen].id, status: 'active',
+    }
+    if (exit !== undefined) {
+      const kg = round1(Math.min(48, w0 + gain * (entry - exit)))
+      const rate = Math.round(between(420, 480))
+      a.status = 'sold'; a.exitDate = d(exit); a.exitType = 'meat'; a.exitWeightKg = kg; a.exitWeightBasis = 'live'
+      a.exitRatePerKg = rs(rate); a.exitPrice = rs(Math.round(kg * rate))
+    }
+    animals.push(a)
+  }
+  // Weights: on arrival, every 4 weeks before that, weekly over the last 30 weeks, and at exit.
+  const weightOn = (g: (typeof goatSpec)[number], daysAgo: number) => Math.min(48, g.w0 + g.gain * (g.entry - daysAgo) * (1 - (g.entry - daysAgo) / 2000))
+  for (const g of goatSpec) {
+    const last = g.exit ?? 0
+    const dates = new Set<number>()
+    dates.add(g.entry)
+    for (let n = g.entry - 28; n > 210; n -= 28) if (n >= last) dates.add(n)
+    for (let n = 210; n >= last; n -= 7) if (n <= g.entry) dates.add(n)
+    if (g.exit !== undefined) dates.add(g.exit)
+    for (const n of dates) weigh('animal', g.id, d(n), weightOn(g, n))
+  }
+
+  // Pen moves: 20 active goats moved once to the next shed.
+  const penMoves: PenMove[] = []
+  for (let i = 0; i < 80; i++) {
+    if (![5, 7, 9, 11].includes(i % 16)) continue
+    const g = goatSpec[i]
+    const from = goatPens[g.pen], to = goatPens[(g.pen + 1) % 5]
+    const when = Math.min(g.entry - 5, 30 + ((i * 7) % 120))
+    penMoves.push({ id: `load-move-${g.id}`, farmId: F, targetType: 'animal', targetId: g.id, date: d(when), fromPenId: from.id, penId: to.id })
+    animals[i].penId = to.id
+  }
+
+  // Broilers: three lots of 500 Cobb 500 in the broiler house; two closed at day 42, one at day 20.
+  const batchSpec = [
+    { id: 'load-batch-1', name: 'Broiler lot 1', entry: 150, days: 42, closed: true },
+    { id: 'load-batch-2', name: 'Broiler lot 2', entry: 95, days: 42, closed: true },
+    { id: 'load-batch-3', name: 'Broiler lot 3', entry: 20, days: 20, closed: false },
+  ]
+  const cobb = [0.045, 0.19, 0.49, 0.95, 1.52, 2.16, 2.85]
+  const batches: Batch[] = []
+  const batchEvents: BatchCountEvent[] = []
+  const healthLogs: HealthLog[] = []
+  for (const b of batchSpec) {
+    const batch: Batch = {
+      id: b.id, farmId: F, name: b.name, species: 'chicken', entryDate: d(b.entry), initialCount: 500, purchasePrice: rs(500 * 45),
+      penId: broilerPen.id, status: b.closed ? 'closed' : 'active', closedDate: b.closed ? d(b.entry - b.days) : undefined,
+      ageAtArrivalDays: 0, growthCurveId: COBB500_ID,
+    }
+    batches.push(batch)
+    let alive = 500
+    weigh('batch', b.id, d(b.entry), cobb[0], 20)
+    for (let w = 1; w * 7 <= b.days; w++) {
+      const died = Math.round(between(2, 6))
+      alive -= died
+      batchEvents.push({ id: `load-be-${b.id}-w${w}`, farmId: F, batchId: b.id, date: d(b.entry - w * 7 + 1), type: 'died', count: died })
+      weigh('batch', b.id, d(b.entry - w * 7), cobb[w] * between(0.9, 1.0), 20)
+    }
+    if (b.closed) {
+      const kg = Math.round(alive * 2.7)
+      batchEvents.push({ id: `load-be-${b.id}-sold`, farmId: F, batchId: b.id, date: d(b.entry - b.days), type: 'sold', count: alive, totalWeightKg: kg, price: rs(kg * 95) })
+    }
+    const vaccines: [number, string][] = [[7, 'ND Lasota'], [14, 'IBD'], [21, 'ND booster']]
+    for (const [day, name] of vaccines) if (day <= b.days) healthLogs.push({ id: `load-h-${b.id}-${day}`, farmId: F, date: d(b.entry - day), targetType: 'batch', targetId: b.id, type: 'vaccine', name, cost: rs(600) })
+  }
+
+  // Feed: six bought items and two rations made from the grain.
+  const conc: FeedItem = { id: 'load-feed-conc', farmId: F, name: 'Goat concentrate', unit: 'kg' }
+  const green: FeedItem = { id: 'load-feed-green', farmId: F, name: 'Green fodder', unit: 'bundle' }
+  const corn: FeedItem = { id: 'load-feed-corn', farmId: F, name: 'Corn', unit: 'kg' }
+  const millet: FeedItem = { id: 'load-feed-millet', farmId: F, name: 'Millet', unit: 'kg' }
+  const starter: FeedItem = { id: 'load-feed-starter', farmId: F, name: 'Broiler starter', unit: 'kg' }
+  const finisher: FeedItem = { id: 'load-feed-finisher', farmId: F, name: 'Broiler finisher', unit: 'kg' }
+  const soaked: FeedItem = { id: 'load-feed-soaked', farmId: F, name: 'Soaked corn', unit: 'bucket', kind: 'ration', recipe: [{ feedItemId: corn.id, dryKg: 10 }, { feedItemId: millet.id, dryKg: 5 }], yieldWetKg: 27, unitWetKg: 3 }
+  const sprouted: FeedItem = { id: 'load-feed-sprout', farmId: F, name: 'Sprouted millet', unit: 'mug', kind: 'ration', recipe: [{ feedItemId: millet.id, dryKg: 8 }], yieldWetKg: 20, unitWetKg: 0.5 }
+  const feedItems = [conc, green, corn, millet, starter, finisher, soaked, sprouted]
+  const priceOf: Record<string, [number, number]> = { [conc.id]: [38, 40], [green.id]: [14, 16], [corn.id]: [24, 26], [millet.id]: [30, 32], [starter.id]: [46, 48], [finisher.id]: [44, 45] }
+  const qtyOf: Record<string, number> = { [conc.id]: 300, [green.id]: 400, [corn.id]: 500, [millet.id]: 250, [starter.id]: 400, [finisher.id]: 600 }
+  const feedPurchases: FeedPurchase[] = []
+  for (const item of [conc, green, corn, millet, starter, finisher]) {
+    for (let k = 0; k < 5; k++) {
+      const [lo, hi] = priceOf[item.id]
+      const qty = qtyOf[item.id]
+      feedPurchases.push({ id: `load-fp-${item.id}-${k}`, farmId: F, feedItemId: item.id, date: d(185 - k * 36 - Math.floor(rand() * 5)), qty, totalCost: rs(Math.round(qty * between(lo, hi))) })
+    }
+  }
+  const costPerUnit = (id: string) => {
+    const ps = feedPurchases.filter((p) => p.feedItemId === id)
+    return ps.length ? ps.reduce((a, p) => a + p.totalCost, 0) / ps.reduce((a, p) => a + p.qty, 0) : 0
+  }
+  const rationPerUnit = new Map(feedItems.filter((f) => f.kind === 'ration').map((f) => [f.id, rationCostWith(f, costPerUnit).perUnit]))
+  const feedLogs: FeedLog[] = []
+  const logFeed = (date: string, session: Session, item: FeedItem, qty: number, penId: string) => {
+    const cost = item.kind === 'ration' ? Math.round(qty * (rationPerUnit.get(item.id) ?? 0)) : Math.round(qty * costPerUnit(item.id))
+    feedLogs.push({ id: `load-fl-${penId}-${date}-${session}`, farmId: F, date, session, feedItemId: item.id, qty, costAtLog: cost, targetType: 'pen', targetId: penId })
+  }
+  // Goat sheds, six months: a ration or concentrate every morning, green fodder every evening (this evening not yet).
+  for (let n = 180; n >= 0; n--) {
+    for (let p = 0; p < 5; p++) {
+      const morning = p < 2 ? [soaked, 6] as const : p < 4 ? [conc, 8] as const : [sprouted, 20] as const
+      logFeed(d(n), 'morning', morning[0], morning[1], goatPens[p].id)
+      if (n > 0) logFeed(d(n), 'evening', green, 10, goatPens[p].id)
+    }
+  }
+  // Broiler house, three times a day while a lot is in (not on the day it is sold): starter to day 21, finisher after; the ration grows with age.
+  for (const b of batchSpec) {
+    for (let age = 0; age < b.days + (b.closed ? 0 : 1); age++) {
+      const n = b.entry - age
+      const alive = 500 - 4 * Math.floor(age / 7)
+      const perSession = round1((alive * (0.02 + 0.0045 * age)) / 3)
+      const item = age <= 21 ? starter : finisher
+      for (const session of ['morning', 'noon', 'evening'] as Session[]) {
+        if (n === 0 && session === 'evening') continue
+        logFeed(d(n), session, item, perSession, broilerPen.id)
+      }
+    }
+  }
+
+  // Health: one pen-wide item a month per goat shed, matching the default schedule names.
+  const monthly: [HealthLog['type'], string][] = [['deworm', 'Deworming'], ['vaccine', 'PPR'], ['vaccine', 'Enterotoxaemia'], ['deworm', 'Deworming'], ['treatment', 'Hoof trim'], ['deworm', 'Deworming']]
+  for (let m = 0; m < 6; m++) {
+    const [type, name] = monthly[m]
+    for (let p = 0; p < 5; p++) {
+      healthLogs.push({ id: `load-h-pen${p + 1}-m${m}`, farmId: F, date: d(15 + 30 * m), targetType: 'pen', targetId: goatPens[p].id, type, name, cost: rs(Math.round(between(150, 400))) })
+    }
+  }
+
+  // Expenses: four farm-wide bills a month for six months, ten shed repairs, six medicines for single goats.
+  const expenses: Expense[] = []
+  const bills: [Expense['category'], number][] = [['labour', 9000], ['electricity', 1200], ['water', 600], ['rent', 4000]]
+  for (let m = 0; m < 6; m++) {
+    const end = d(1 + 30 * m), start = d(30 + 30 * m)
+    for (const [category, amount] of bills) expenses.push({ id: `load-e-${category}-m${m}`, farmId: F, targetType: 'farm', category, amount: rs(amount), periodStart: start, periodEnd: end })
+  }
+  for (let k = 0; k < 10; k++) {
+    const p = k % 5
+    expenses.push({ id: `load-e-repair-${k}`, farmId: F, targetType: 'pen', targetId: goatPens[p].id, category: 'other', amount: rs(Math.round(between(500, 2500))), periodStart: d(170 - k * 15), periodEnd: d(170 - k * 15), notes: 'Shed repair' })
+  }
+  for (let k = 0; k < 6; k++) {
+    const g = goatSpec[10 + k * 11]
+    expenses.push({ id: `load-e-med-${k}`, farmId: F, targetType: 'animal', targetId: g.id, category: 'other', amount: rs(Math.round(between(200, 600))), periodStart: d(20 + k * 25), periodEnd: d(20 + k * 25), notes: 'Medicine' })
+  }
+
+  return {
+    farms: [farm], pens, animals, batches, batchEvents, feedItems, feedPurchases, feedLogs, weightLogs, outputLogs: [], healthLogs,
+    expenses, breedings: [], penMoves,
+  }
+}
+
+/** Replaces everything on this phone with the load-test farm. */
+export async function seedLoadFarm(today: string = todayISO()): Promise<void> {
+  const data = buildLoadFarm(today)
+  await db.transaction('rw', TABLE_NAMES.map((n) => db.table(n)), async () => {
+    for (const name of TABLE_NAMES) {
+      await db.table(name).clear()
+      const rows = data[name]
+      if (rows.length) await db.table(name).bulkAdd(rows as never[])
+    }
+  })
+}
