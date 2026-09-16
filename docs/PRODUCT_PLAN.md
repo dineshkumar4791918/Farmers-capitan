@@ -242,17 +242,25 @@ overstates feed cost and FCR, which feeds the goat sell signal (item 3).
 
 ## Status (2026-09-16)
 
-Items 1–5 are merged to `main`; item 4's live round trip was verified on the
-real server (owner and worker, both directions). Item 6 passed its live offline check. Items 7–9 are built and merged to `main`;
-their two cloud columns (`farms.health_schedules`, ration columns on
-`feed_items`) are applied on the Supabase project. Done lines verified by tests and browser
-checks in the build environment. Two done lines need the owner:
+Items 1–9 are built, merged to `main` and live. Item 4's live round trip was
+verified on the real server (owner and worker, both directions); item 6 passed
+its live offline check; items 7–9's cloud columns (`farms.health_schedules`,
+ration columns on `feed_items`) are applied on the Supabase project. Done lines
+verified by tests and browser checks in the build environment.
 
-- Item 4: run `supabase/schema.sql`, `functions.sql`, `grants.sql` on the
-  Supabase project (docs/CLOUD.md), set the two Vercel variables, then do one
-  owner upload, one worker invite and one feed log from each phone.
+The ranked backlog is empty. Next step is a week of real use by the owner and
+the worker, with friction noted as it happens, before the Deferred list is
+re-ranked.
+
+Open on the owner's side:
+
 - Item 5: watch one person who has never seen the app set up a farm and log a
   feed session without asking a question.
+- Sending-domain authentication in Brevo (docs/CLOUD.md, Deliverability):
+  skipped for now; sign-in codes may land in spam until it is done.
+
+Decided against for now: a Play Store build. The app is installed from the
+browser as a web app.
 
 ## Working agreement
 
