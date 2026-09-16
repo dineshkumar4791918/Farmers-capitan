@@ -15,30 +15,57 @@ export default function Pens({ s }: PageProps) {
   const owner = useIsOwner() // workers see the list only (item 7)
   const [edit, setEdit] = useState<Partial<Pen> | null>(null)
   const targets = allTargets(s)
-  const heads = (penId: string) => targets.filter((x) => x.row.penId === penId).reduce((a, x) => a + countOn(s, x, s.today), 0)
+  const heads = (penId: string) =>
+    targets.filter((x) => x.row.penId === penId).reduce((a, x) => a + countOn(s, x, s.today), 0)
   const [busy, run] = useBusy()
   const [err, setErr] = useState<string>()
-  const save = () => run(async () => {
-    if (!edit?.name?.trim()) return
-    const r = await savePen(db, { farmId: s.farm.id, name: edit.name }, { replaceId: edit.id })
-    if (!r.ok) { if (r.reason === 'duplicate') setErr(t('animals.tagExists')); return }
-    setEdit(null)
-  })
-  const remove = () => run(async () => {
-    if (!edit?.id || heads(edit.id) > 0 || !confirm(t('common.confirm'))) return
-    const r = await deletePen(db, edit.id)
-    if (r.ok) setEdit(null)
-  })
+  const save = () =>
+    run(async () => {
+      if (!edit?.name?.trim()) return
+      const r = await savePen(db, { farmId: s.farm.id, name: edit.name }, { replaceId: edit.id })
+      if (!r.ok) {
+        if (r.reason === 'duplicate') setErr(t('animals.tagExists'))
+        return
+      }
+      setEdit(null)
+    })
+  const remove = () =>
+    run(async () => {
+      if (!edit?.id || heads(edit.id) > 0 || !confirm(t('common.confirm'))) return
+      const r = await deletePen(db, edit.id)
+      if (r.ok) setEdit(null)
+    })
   return (
     <div className="page stack">
-      <PageHead title={t('pens.title')} back right={owner ? <button className="btn" onClick={() => setEdit({})}>{t('pens.add')}</button> : undefined} />
-      {!owner && <p className="muted small" style={{ margin: 0 }}>{t('fixes.pensReadOnly')}</p>}
-      {s.pens.length === 0 ? <Empty text={t('pens.empty')} /> : (
+      <PageHead
+        title={t('pens.title')}
+        back
+        right={
+          owner ? (
+            <button className="btn" onClick={() => setEdit({})}>
+              {t('pens.add')}
+            </button>
+          ) : undefined
+        }
+      />
+      {!owner && (
+        <p className="muted small" style={{ margin: 0 }}>
+          {t('fixes.pensReadOnly')}
+        </p>
+      )}
+      {s.pens.length === 0 ? (
+        <Empty text={t('pens.empty')} />
+      ) : (
         <div className="card pad0">
           <ul className="list">
             {s.pens.map((p) => (
               <li key={p.id} className={owner ? 'clickable' : undefined} onClick={owner ? () => setEdit(p) : undefined}>
-                <div className="grow"><div className="title">{p.name}</div><div className="meta">{heads(p.id)} {t('pens.occupants')}</div></div>
+                <div className="grow">
+                  <div className="title">{p.name}</div>
+                  <div className="meta">
+                    {heads(p.id)} {t('pens.occupants')}
+                  </div>
+                </div>
                 {owner && <span className="meta">›</span>}
               </li>
             ))}
@@ -46,11 +73,28 @@ export default function Pens({ s }: PageProps) {
         </div>
       )}
       <Sheet open={owner && !!edit} onClose={() => setEdit(null)} title={edit?.id ? t('common.edit') : t('pens.add')}>
-        <Field label={t('pens.name')} error={err}><Input value={edit?.name ?? ''} onChange={(e) => { setErr(undefined); setEdit({ ...edit, name: e.target.value }) }} autoFocus /></Field>
+        <Field label={t('pens.name')} error={err}>
+          <Input
+            value={edit?.name ?? ''}
+            onChange={(e) => {
+              setErr(undefined)
+              setEdit({ ...edit, name: e.target.value })
+            }}
+            autoFocus
+          />
+        </Field>
         <div className="btn-row">
-          {edit?.id && heads(edit.id) === 0 && <button className="btn danger" disabled={busy} onClick={remove}>{t('common.delete')}</button>}
-          <button className="btn" onClick={() => setEdit(null)}>{t('common.cancel')}</button>
-          <button className="btn primary" disabled={busy || !edit?.name?.trim()} onClick={save}>{t('common.save')}</button>
+          {edit?.id && heads(edit.id) === 0 && (
+            <button className="btn danger" disabled={busy} onClick={remove}>
+              {t('common.delete')}
+            </button>
+          )}
+          <button className="btn" onClick={() => setEdit(null)}>
+            {t('common.cancel')}
+          </button>
+          <button className="btn primary" disabled={busy || !edit?.name?.trim()} onClick={save}>
+            {t('common.save')}
+          </button>
         </div>
       </Sheet>
     </div>

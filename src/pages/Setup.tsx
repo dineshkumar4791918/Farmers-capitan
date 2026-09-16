@@ -34,16 +34,35 @@ export default function Setup() {
           <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </Field>
         <Field label={t('setup.language')}>
-          <Select value={language} onChange={(e) => { const l = e.target.value as Language; setLang(l); setLanguage(l) }}
-            options={[{ value: 'en', label: t('settings.english') }, { value: 'ta', label: t('settings.tamil') }]} />
+          <Select
+            value={language}
+            onChange={(e) => {
+              const l = e.target.value as Language
+              setLang(l)
+              setLanguage(l)
+            }}
+            options={[
+              { value: 'en', label: t('settings.english') },
+              { value: 'ta', label: t('settings.tamil') },
+            ]}
+          />
         </Field>
         <Field label={t('setup.currency')}>
-          <Select value={currency} onChange={(e) => setCurrency(e.target.value)}
-            options={['INR', 'LKR', 'USD', 'EUR', 'GBP', 'AED'].map((c) => ({ value: c, label: c }))} />
+          <Select
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value)}
+            options={['INR', 'LKR', 'USD', 'EUR', 'GBP', 'AED'].map((c) => ({ value: c, label: c }))}
+          />
         </Field>
-        <button className="btn primary block big" disabled={!name.trim() || busy} onClick={start}>{t('setup.start')}</button>
+        <button className="btn primary block big" disabled={!name.trim() || busy} onClick={start}>
+          {t('setup.start')}
+        </button>
         <DemoStart disabled={busy} />
-        {isCloudConfigured() && <Link to="/more/cloud" className="btn block">{t('sync.signInExisting')}</Link>}
+        {isCloudConfigured() && (
+          <Link to="/more/cloud" className="btn block">
+            {t('sync.signInExisting')}
+          </Link>
+        )}
       </div>
     </div>
   )

@@ -21,5 +21,7 @@ export function clearLocalPrefs(prefix = 'fc:'): void {
       if (k && k.startsWith(prefix)) keys.push(k)
     }
     for (const k of keys) localStorage.removeItem(k)
-  } catch { /* storage unavailable */ }
+  } catch {
+    /* storage unavailable */
+  }
 }

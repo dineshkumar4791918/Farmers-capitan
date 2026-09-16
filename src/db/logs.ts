@@ -8,9 +8,7 @@
 
 import type { FarmDB, TableName } from './db'
 import { newId } from './db'
-import type {
-  BatchCountEvent, FeedLog, HealthLog, OutputLog, PenMove, Role, SyncState, WeightLog,
-} from './types'
+import type { BatchCountEvent, FeedLog, HealthLog, OutputLog, PenMove, Role, SyncState, WeightLog } from './types'
 import type { Snapshot } from '../calc/snapshot'
 import { addDays } from '../calc/dates'
 
@@ -25,7 +23,12 @@ export type LogEntry =
   | { kind: 'penMove'; row: PenMove }
 
 export const LOG_TABLE: Record<LogKind, TableName> = {
-  feed: 'feedLogs', weight: 'weightLogs', output: 'outputLogs', health: 'healthLogs', batchEvent: 'batchEvents', penMove: 'penMoves',
+  feed: 'feedLogs',
+  weight: 'weightLogs',
+  output: 'outputLogs',
+  health: 'healthLogs',
+  batchEvent: 'batchEvents',
+  penMove: 'penMoves',
 }
 
 type SyncMeta = { updatedAt?: string; createdBy?: string }
@@ -70,7 +73,9 @@ export function entriesOn(s: Snapshot, date: string): LogEntry[] {
   for (const row of s.healthLogs) if (row.date === date) out.push({ kind: 'health', row })
   for (const row of s.batchEvents) if (row.date === date) out.push({ kind: 'batchEvent', row })
   for (const row of s.penMoves) if (row.date === date) out.push({ kind: 'penMove', row })
-  return out.sort((a, b) => (b.row.updatedAt ?? '').localeCompare(a.row.updatedAt ?? '') || b.row.id.localeCompare(a.row.id))
+  return out.sort(
+    (a, b) => (b.row.updatedAt ?? '').localeCompare(a.row.updatedAt ?? '') || b.row.id.localeCompare(a.row.id),
+  )
 }
 
 export type DayKind = 'today' | 'yesterday' | 'other'
@@ -90,12 +95,30 @@ export function pickDay(input: string, today: string): string {
 /** The entry for a row id of the given kind, from the snapshot. */
 export function entryOf(s: Snapshot, kind: LogKind, id: string): LogEntry | undefined {
   switch (kind) {
-    case 'feed': { const row = s.feedLogs.find((r) => r.id === id); return row && { kind, row } }
-    case 'weight': { const row = s.weightLogs.find((r) => r.id === id); return row && { kind, row } }
-    case 'output': { const row = s.outputLogs.find((r) => r.id === id); return row && { kind, row } }
-    case 'health': { const row = s.healthLogs.find((r) => r.id === id); return row && { kind, row } }
-    case 'batchEvent': { const row = s.batchEvents.find((r) => r.id === id); return row && { kind, row } }
-    case 'penMove': { const row = s.penMoves.find((r) => r.id === id); return row && { kind, row } }
+    case 'feed': {
+      const row = s.feedLogs.find((r) => r.id === id)
+      return row && { kind, row }
+    }
+    case 'weight': {
+      const row = s.weightLogs.find((r) => r.id === id)
+      return row && { kind, row }
+    }
+    case 'output': {
+      const row = s.outputLogs.find((r) => r.id === id)
+      return row && { kind, row }
+    }
+    case 'health': {
+      const row = s.healthLogs.find((r) => r.id === id)
+      return row && { kind, row }
+    }
+    case 'batchEvent': {
+      const row = s.batchEvents.find((r) => r.id === id)
+      return row && { kind, row }
+    }
+    case 'penMove': {
+      const row = s.penMoves.find((r) => r.id === id)
+      return row && { kind, row }
+    }
   }
 }
 
@@ -104,18 +127,48 @@ export function entryOf(s: Snapshot, kind: LogKind, id: string): LogEntry | unde
 const live = <T extends { deletedAt?: string }>(rows: T[]) => rows.filter((r) => !r.deletedAt)
 
 /** An existing feed log for the same target, session and date (ignoring `excludeId`). */
-export function findDuplicateFeed(logs: FeedLog[], input: Pick<FeedLog, 'targetType' | 'targetId' | 'date' | 'session'>, excludeId?: string): FeedLog | undefined {
-  return live(logs).find((l) => l.id !== excludeId && l.targetType === input.targetType && l.targetId === input.targetId && l.date === input.date && l.session === input.session)
+export function findDuplicateFeed(
+  logs: FeedLog[],
+  input: Pick<FeedLog, 'targetType' | 'targetId' | 'date' | 'session'>,
+  excludeId?: string,
+): FeedLog | undefined {
+  return live(logs).find(
+    (l) =>
+      l.id !== excludeId &&
+      l.targetType === input.targetType &&
+      l.targetId === input.targetId &&
+      l.date === input.date &&
+      l.session === input.session,
+  )
 }
 
 /** An existing output log for the same target, type, session and date. */
-export function findDuplicateOutput(logs: OutputLog[], input: Pick<OutputLog, 'targetType' | 'targetId' | 'date' | 'type' | 'session'>, excludeId?: string): OutputLog | undefined {
-  return live(logs).find((l) => l.id !== excludeId && l.targetType === input.targetType && l.targetId === input.targetId && l.date === input.date && l.type === input.type && (l.session ?? '') === (input.session ?? ''))
+export function findDuplicateOutput(
+  logs: OutputLog[],
+  input: Pick<OutputLog, 'targetType' | 'targetId' | 'date' | 'type' | 'session'>,
+  excludeId?: string,
+): OutputLog | undefined {
+  return live(logs).find(
+    (l) =>
+      l.id !== excludeId &&
+      l.targetType === input.targetType &&
+      l.targetId === input.targetId &&
+      l.date === input.date &&
+      l.type === input.type &&
+      (l.session ?? '') === (input.session ?? ''),
+  )
 }
 
 /** An existing weight log for the same target and date. */
-export function findDuplicateWeight(logs: WeightLog[], input: Pick<WeightLog, 'targetType' | 'targetId' | 'date'>, excludeId?: string): WeightLog | undefined {
-  return live(logs).find((l) => l.id !== excludeId && l.targetType === input.targetType && l.targetId === input.targetId && l.date === input.date)
+export function findDuplicateWeight(
+  logs: WeightLog[],
+  input: Pick<WeightLog, 'targetType' | 'targetId' | 'date'>,
+  excludeId?: string,
+): WeightLog | undefined {
+  return live(logs).find(
+    (l) =>
+      l.id !== excludeId && l.targetType === input.targetType && l.targetId === input.targetId && l.date === input.date,
+  )
 }
 
 // --- saving -------------------------------------------------------------------
@@ -131,7 +184,9 @@ const inFlight = new Map<string, Promise<string>>()
 function singleFlight(key: string, fn: () => Promise<string>): Promise<string> {
   const running = inFlight.get(key)
   if (running) return running
-  const p = fn().finally(() => { inFlight.delete(key) })
+  const p = fn().finally(() => {
+    inFlight.delete(key)
+  })
   inFlight.set(key, p)
   return p
 }
@@ -139,7 +194,11 @@ function singleFlight(key: string, fn: () => Promise<string>): Promise<string> {
 export type LogInput<T> = Omit<T, 'id' | 'updatedAt' | 'deletedAt' | 'createdBy'>
 type Input<T> = LogInput<T>
 
-async function upsert<T extends { id: string }>(table: { add(row: T): Promise<unknown>; update(id: string, changes: Partial<T>): Promise<unknown> }, input: Input<T>, opts: SaveOptions): Promise<string> {
+async function upsert<T extends { id: string }>(
+  table: { add(row: T): Promise<unknown>; update(id: string, changes: Partial<T>): Promise<unknown> },
+  input: Input<T>,
+  opts: SaveOptions,
+): Promise<string> {
   if (opts.replaceId) {
     const { farmId: _f, ...changes } = input as Input<T> & { farmId: string }
     await table.update(opts.replaceId, changes as unknown as Partial<T>)
@@ -150,27 +209,41 @@ async function upsert<T extends { id: string }>(table: { add(row: T): Promise<un
   return id
 }
 
-const keyOf = (kind: LogKind, parts: unknown[], opts: SaveOptions) => `${kind}|${parts.join('|')}|${opts.replaceId ?? 'new'}`
+const keyOf = (kind: LogKind, parts: unknown[], opts: SaveOptions) =>
+  `${kind}|${parts.join('|')}|${opts.replaceId ?? 'new'}`
 
 /** Feed log: `costAtLog` is what the caller computed (owner) or undefined (worker; the hook drops it anyway). */
 export function saveFeedLog(db: FarmDB, input: Input<FeedLog>, opts: SaveOptions = {}): Promise<string> {
-  return singleFlight(keyOf('feed', [input.targetType, input.targetId, input.date, input.session, input.feedItemId, input.qty], opts), () => upsert<FeedLog>(db.feedLogs, input, opts))
+  return singleFlight(
+    keyOf('feed', [input.targetType, input.targetId, input.date, input.session, input.feedItemId, input.qty], opts),
+    () => upsert<FeedLog>(db.feedLogs, input, opts),
+  )
 }
 
 export function saveWeightLog(db: FarmDB, input: Input<WeightLog>, opts: SaveOptions = {}): Promise<string> {
-  return singleFlight(keyOf('weight', [input.targetType, input.targetId, input.date, input.weightKg], opts), () => upsert<WeightLog>(db.weightLogs, input, opts))
+  return singleFlight(keyOf('weight', [input.targetType, input.targetId, input.date, input.weightKg], opts), () =>
+    upsert<WeightLog>(db.weightLogs, input, opts),
+  )
 }
 
 export function saveOutputLog(db: FarmDB, input: Input<OutputLog>, opts: SaveOptions = {}): Promise<string> {
-  return singleFlight(keyOf('output', [input.targetType, input.targetId, input.date, input.type, input.session, input.qty], opts), () => upsert<OutputLog>(db.outputLogs, input, opts))
+  return singleFlight(
+    keyOf('output', [input.targetType, input.targetId, input.date, input.type, input.session, input.qty], opts),
+    () => upsert<OutputLog>(db.outputLogs, input, opts),
+  )
 }
 
 export function saveHealthLog(db: FarmDB, input: Input<HealthLog>, opts: SaveOptions = {}): Promise<string> {
-  return singleFlight(keyOf('health', [input.targetType, input.targetId, input.date, input.type, input.name], opts), () => upsert<HealthLog>(db.healthLogs, input, opts))
+  return singleFlight(
+    keyOf('health', [input.targetType, input.targetId, input.date, input.type, input.name], opts),
+    () => upsert<HealthLog>(db.healthLogs, input, opts),
+  )
 }
 
 export function saveBatchEvent(db: FarmDB, input: Input<BatchCountEvent>, opts: SaveOptions = {}): Promise<string> {
-  return singleFlight(keyOf('batchEvent', [input.batchId, input.date, input.type, input.count], opts), () => upsert<BatchCountEvent>(db.batchEvents, input, opts))
+  return singleFlight(keyOf('batchEvent', [input.batchId, input.date, input.type, input.count], opts), () =>
+    upsert<BatchCountEvent>(db.batchEvents, input, opts),
+  )
 }
 
 /**
@@ -178,18 +251,31 @@ export function saveBatchEvent(db: FarmDB, input: Input<BatchCountEvent>, opts: 
  * so the animal list and pen occupancy follow the correction. `moves` are the target's live
  * pen moves as known to the caller (the snapshot).
  */
-export function savePenMove(db: FarmDB, input: Input<PenMove>, moves: PenMove[], opts: SaveOptions = {}): Promise<string> {
+export function savePenMove(
+  db: FarmDB,
+  input: Input<PenMove>,
+  moves: PenMove[],
+  opts: SaveOptions = {},
+): Promise<string> {
   return singleFlight(keyOf('penMove', [input.targetType, input.targetId, input.date, input.penId], opts), () =>
     db.transaction('rw', db.animals, db.batches, db.penMoves, async () => {
       const id = await upsert<PenMove>(db.penMoves, input, opts)
-      const others = moves.filter((m) => m.id !== id && !m.deletedAt && m.targetType === input.targetType && m.targetId === input.targetId)
+      const others = moves.filter(
+        (m) => m.id !== id && !m.deletedAt && m.targetType === input.targetType && m.targetId === input.targetId,
+      )
       const isLatest = others.every((m) => m.date <= input.date)
       if (isLatest) await setTargetPen(db, input.targetType, input.targetId, input.penId)
       return id
-    }))
+    }),
+  )
 }
 
-async function setTargetPen(db: FarmDB, targetType: 'animal' | 'batch', targetId: string, penId: string | undefined): Promise<void> {
+async function setTargetPen(
+  db: FarmDB,
+  targetType: 'animal' | 'batch',
+  targetId: string,
+  penId: string | undefined,
+): Promise<void> {
   if (targetType === 'animal') await db.animals.update(targetId, { penId })
   else await db.batches.update(targetId, { penId })
 }

@@ -49,7 +49,6 @@ If a code still does not arrive, check Brevo **Statistics → Email → Logs** f
 the address: "soft bounce" or "blocked" is the sender's problem; "delivered"
 means the mailbox filtered it and the user should search spam for the subject.
 
-
 Cloud sync is optional. Without it the app works fully offline and backs up to a
 file. With it, the owner and the farm's workers use the same farm from several
 phones: every phone keeps its full local database, works offline, and exchanges
@@ -88,6 +87,7 @@ The design is in `docs/SYNC_DESIGN.md`.
    records the `create_farm` body that `0003` asked to be applied by
    re-running `functions.sql`; applying it changes nothing if that was done,
    and it is safe to apply either way.
+
 3. **Authentication → Providers → Email**: enabled. Turn off "Confirm email"
    if you want first sign-in to be a single step.
 4. **Authentication → Email Templates → Magic Link**: make sure the body
@@ -96,9 +96,9 @@ The design is in `docs/SYNC_DESIGN.md`.
 5. **Project Settings → API**: copy the Project URL and the `anon` public key.
 6. In Vercel, **Project → Settings → Environment Variables**, add:
 
-   | Name | Value |
-   |---|---|
-   | `VITE_SUPABASE_URL` | the Project URL |
+   | Name                     | Value               |
+   | ------------------------ | ------------------- |
+   | `VITE_SUPABASE_URL`      | the Project URL     |
    | `VITE_SUPABASE_ANON_KEY` | the anon public key |
 
 7. Redeploy. The **More → Cloud** screen now shows the sign-in form.
@@ -185,9 +185,9 @@ for 90 days is deleted, which is what the nightly dump is for.
    string into `NEW_DB_URL`.
 2. Users first, so the ids that `farm_members.user_id` and `created_by` point
    at exist: `pg_restore --data-only --no-owner --dbname "$NEW_DB_URL"
-   farmers-captain-<date>-auth-users.dump`.
+farmers-captain-<date>-auth-users.dump`.
 3. Data: `pg_restore --clean --if-exists --no-owner --dbname "$NEW_DB_URL"
-   farmers-captain-<date>.dump`. "does not exist, skipping" notices are fine.
+farmers-captain-<date>.dump`. "does not exist, skipping" notices are fine.
 4. Re-run `supabase/functions.sql` and `supabase/grants.sql` (the readable
    snapshot; the dump carries no grants) in the SQL editor, then redo the
    dashboard settings in "One-time setup" and the email template above.

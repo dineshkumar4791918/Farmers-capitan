@@ -35,7 +35,9 @@ describe('load-test farm seed', () => {
     expect(a.pens).toHaveLength(6)
     expect(a.animals).toHaveLength(80)
     expect(a.animals.filter((x) => x.status === 'sold')).toHaveLength(25)
-    expect(a.animals.filter((x) => x.status === 'sold').every((x) => x.exitWeightKg! > 0 && x.exitPrice! > 0)).toBe(true)
+    expect(a.animals.filter((x) => x.status === 'sold').every((x) => x.exitWeightKg! > 0 && x.exitPrice! > 0)).toBe(
+      true,
+    )
     expect(a.batches).toHaveLength(3)
     expect(a.batches.filter((b) => b.status === 'closed')).toHaveLength(2)
     expect(a.feedItems).toHaveLength(8)
@@ -54,7 +56,8 @@ describe('load-test farm seed', () => {
     const ids = new Set<string>()
     for (const n of TABLE_NAMES) {
       for (const row of a[n] as { id: string; farmId?: string }[]) {
-        expect(ids.has(row.id)).toBe(false); ids.add(row.id)
+        expect(ids.has(row.id)).toBe(false)
+        ids.add(row.id)
         if (n !== 'farms') expect(row.farmId).toBe(LOAD_FARM_ID)
       }
     }
@@ -97,7 +100,9 @@ describe('load-test farm seed', () => {
     const due = timeIt(() => allHealthDue(s))
     const stocks = timeIt(() => feedStocks(s))
     if ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.PERF) {
-      console.log(`[perf] computeFarm ${farm.toFixed(1)} ms · computeSellSignals ${sell.toFixed(1)} ms · allHealthDue ${due.toFixed(1)} ms · feedStocks ${stocks.toFixed(1)} ms`)
+      console.log(
+        `[perf] computeFarm ${farm.toFixed(1)} ms · computeSellSignals ${sell.toFixed(1)} ms · allHealthDue ${due.toFixed(1)} ms · feedStocks ${stocks.toFixed(1)} ms`,
+      )
     }
     // Generous: the number to watch is the printed one; this only catches a blow-up.
     expect(farm).toBeLessThan(2000)

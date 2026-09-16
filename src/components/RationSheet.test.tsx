@@ -8,7 +8,14 @@ import { FARM, HAY, MAIZE, MAIZE_PURCHASE, snapshot } from '../test/fixtures'
 
 const MILLET: FeedItem = { id: 'feed-millet', farmId: FARM.id, name: 'Millet', unit: 'kg' }
 /** 50 kg for ₹1,500: ₹30 per kg. */
-const MILLET_PURCHASE: FeedPurchase = { id: 'buy-2', farmId: FARM.id, feedItemId: MILLET.id, date: '2026-09-01', qty: 50, totalCost: 150000 }
+const MILLET_PURCHASE: FeedPurchase = {
+  id: 'buy-2',
+  farmId: FARM.id,
+  feedItemId: MILLET.id,
+  date: '2026-09-01',
+  qty: 50,
+  totalCost: 150000,
+}
 const s = snapshot({ feedItems: [HAY, MAIZE, MILLET], feedPurchases: [MAIZE_PURCHASE, MILLET_PURCHASE] })
 
 describe('RationSheet', () => {
@@ -48,7 +55,15 @@ describe('RationSheet', () => {
   })
 
   it('prefills an existing ration and drops the wet-kg field for a ration logged in kg', () => {
-    const ration: FeedItem = { id: 'ration-1', farmId: FARM.id, name: 'Sprouted maize', unit: 'kg', kind: 'ration', recipe: [{ feedItemId: MAIZE.id, dryKg: 10 }], yieldWetKg: 25 }
+    const ration: FeedItem = {
+      id: 'ration-1',
+      farmId: FARM.id,
+      name: 'Sprouted maize',
+      unit: 'kg',
+      kind: 'ration',
+      recipe: [{ feedItemId: MAIZE.id, dryKg: 10 }],
+      yieldWetKg: 25,
+    }
     render(<RationSheet s={s} existing={ration} onClose={vi.fn()} onSaved={vi.fn()} />)
     expect(screen.getByRole('dialog')).toHaveTextContent('Edit ration')
     expect(screen.getByLabelText('Ration name')).toHaveValue('Sprouted maize')

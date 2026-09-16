@@ -28,17 +28,27 @@ function set(patch: Partial<AppUpdateState>): void {
 
 export function subscribeAppUpdate(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 /** Stable reference while nothing changed, as useSyncExternalStore requires. */
-export function getAppUpdate(): AppUpdateState { return state }
+export function getAppUpdate(): AppUpdateState {
+  return state
+}
 
-export function markNeedRefresh(): void { if (!state.needRefresh) set({ needRefresh: true }) }
-export function markOfflineReady(): void { if (!state.offlineReady) set({ offlineReady: true }) }
+export function markNeedRefresh(): void {
+  if (!state.needRefresh) set({ needRefresh: true })
+}
+export function markOfflineReady(): void {
+  if (!state.offlineReady) set({ offlineReady: true })
+}
 
 /** Called once at startup with the function registerSW() returned. */
-export function bindUpdater(fn: Updater): void { updater = fn }
+export function bindUpdater(fn: Updater): void {
+  updater = fn
+}
 
 /** The Update tap. Resolves once the skip-waiting message is sent; the page reloads when the new worker takes over. */
 export async function applyUpdate(): Promise<void> {

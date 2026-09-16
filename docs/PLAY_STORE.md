@@ -8,12 +8,12 @@ The web version on Vercel keeps deploying as before.
 
 Files that matter:
 
-| Path | What it is |
-|---|---|
-| `capacitor.config.ts` | App id `com.farmerscaptain.app`, name "Farmers Captain", web dir `dist`, `https` scheme |
-| `android/` | The generated Android Studio project (committed). Gradle build outputs and the copied web assets are ignored. |
-| `android/app/src/main/res/mipmap-*` | Launcher icons, made from `public/icon-512.png` |
-| `android/app/src/main/res/drawable*/splash.png` | Splash screens (cream background, icon centred) |
+| Path                                            | What it is                                                                                                    |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `capacitor.config.ts`                           | App id `com.farmerscaptain.app`, name "Farmers Captain", web dir `dist`, `https` scheme                       |
+| `android/`                                      | The generated Android Studio project (committed). Gradle build outputs and the copied web assets are ignored. |
+| `android/app/src/main/res/mipmap-*`             | Launcher icons, made from `public/icon-512.png`                                                               |
+| `android/app/src/main/res/drawable*/splash.png` | Splash screens (cream background, icon centred)                                                               |
 
 ## One-time setup
 

@@ -8,14 +8,48 @@ import { buildOffspring, expectedBirths, expectedDateFor, suggestKidTags } from 
 
 const farmId = 'f1'
 function goat(id: string, extra: Partial<Animal> = {}): Animal {
-  return { id, farmId, tagNo: id, species: 'goat', sex: 'female', entryDate: '2026-03-01', entryType: 'purchased', purchasePrice: 500000, status: 'active', penId: 'p1', ...extra }
+  return {
+    id,
+    farmId,
+    tagNo: id,
+    species: 'goat',
+    sex: 'female',
+    entryDate: '2026-03-01',
+    entryType: 'purchased',
+    purchasePrice: 500000,
+    status: 'active',
+    penId: 'p1',
+    ...extra,
+  }
 }
 function snap(over: Partial<Snapshot> = {}): Snapshot {
   return {
-    farm: { id: farmId, name: 'Test', currency: 'INR', language: 'en', speciesWeights: DEFAULT_SPECIES_WEIGHTS, createdAt: '' },
-    pens: [{ id: 'p1', farmId, name: 'A' }, { id: 'p2', farmId, name: 'B' }],
-    animals: [], batches: [], batchEvents: [], feedItems: [], feedPurchases: [], feedLogs: [], weightLogs: [], outputLogs: [], healthLogs: [], expenses: [], breedings: [], penMoves: [],
-    today: '2026-03-30', ...over,
+    farm: {
+      id: farmId,
+      name: 'Test',
+      currency: 'INR',
+      language: 'en',
+      speciesWeights: DEFAULT_SPECIES_WEIGHTS,
+      createdAt: '',
+    },
+    pens: [
+      { id: 'p1', farmId, name: 'A' },
+      { id: 'p2', farmId, name: 'B' },
+    ],
+    animals: [],
+    batches: [],
+    batchEvents: [],
+    feedItems: [],
+    feedPurchases: [],
+    feedLogs: [],
+    weightLogs: [],
+    outputLogs: [],
+    healthLogs: [],
+    expenses: [],
+    breedings: [],
+    penMoves: [],
+    today: '2026-03-30',
+    ...over,
   }
 }
 
@@ -23,7 +57,9 @@ describe('pen history', () => {
   it('reconstructs the pen an animal was in on a date', () => {
     const s = snap({
       animals: [goat('a1', { penId: 'p2' })],
-      penMoves: [{ id: 'm1', farmId, targetType: 'animal', targetId: 'a1', date: '2026-03-15', fromPenId: 'p1', penId: 'p2' }],
+      penMoves: [
+        { id: 'm1', farmId, targetType: 'animal', targetId: 'a1', date: '2026-03-15', fromPenId: 'p1', penId: 'p2' },
+      ],
     })
     const t = { type: 'animal' as const, row: s.animals[0] }
     expect(penOn(s, t, '2026-03-10')).toBe('p1')
@@ -34,10 +70,32 @@ describe('pen history', () => {
     const s = snap({
       feedItems: [{ id: 'fi', farmId, name: 'C', unit: 'kg' }],
       animals: [goat('a1', { penId: 'p2' }), goat('a2')],
-      penMoves: [{ id: 'm1', farmId, targetType: 'animal', targetId: 'a1', date: '2026-03-15', fromPenId: 'p1', penId: 'p2' }],
+      penMoves: [
+        { id: 'm1', farmId, targetType: 'animal', targetId: 'a1', date: '2026-03-15', fromPenId: 'p1', penId: 'p2' },
+      ],
       feedLogs: [
-        { id: 'l1', farmId, date: '2026-03-10', session: 'morning', feedItemId: 'fi', qty: 4, costAtLog: 1000, targetType: 'pen', targetId: 'p1' },
-        { id: 'l2', farmId, date: '2026-03-20', session: 'morning', feedItemId: 'fi', qty: 4, costAtLog: 1000, targetType: 'pen', targetId: 'p1' },
+        {
+          id: 'l1',
+          farmId,
+          date: '2026-03-10',
+          session: 'morning',
+          feedItemId: 'fi',
+          qty: 4,
+          costAtLog: 1000,
+          targetType: 'pen',
+          targetId: 'p1',
+        },
+        {
+          id: 'l2',
+          farmId,
+          date: '2026-03-20',
+          session: 'morning',
+          feedItemId: 'fi',
+          qty: 4,
+          costAtLog: 1000,
+          targetType: 'pen',
+          targetId: 'p1',
+        },
       ],
     })
     const f = computeFarm(s)
@@ -47,8 +105,21 @@ describe('pen history', () => {
   it('splits a pen-tagged expense by head-days spent in that pen', () => {
     const s = snap({
       animals: [goat('a1', { penId: 'p2' }), goat('a2')],
-      penMoves: [{ id: 'm1', farmId, targetType: 'animal', targetId: 'a1', date: '2026-03-16', fromPenId: 'p1', penId: 'p2' }],
-      expenses: [{ id: 'x', farmId, targetType: 'pen', targetId: 'p1', category: 'electricity', amount: 4500, periodStart: '2026-03-01', periodEnd: '2026-03-30' }],
+      penMoves: [
+        { id: 'm1', farmId, targetType: 'animal', targetId: 'a1', date: '2026-03-16', fromPenId: 'p1', penId: 'p2' },
+      ],
+      expenses: [
+        {
+          id: 'x',
+          farmId,
+          targetType: 'pen',
+          targetId: 'p1',
+          category: 'electricity',
+          amount: 4500,
+          periodStart: '2026-03-01',
+          periodEnd: '2026-03-30',
+        },
+      ],
     })
     const f = computeFarm(s)
     // a1: 15 days in p1, a2: 30 days → 1/3 and 2/3
@@ -62,10 +133,50 @@ describe('health reminders', () => {
     const s = snap({
       animals: [goat('a1'), goat('a2', { status: 'sold', exitDate: '2026-03-20', exitType: 'live' })],
       healthLogs: [
-        { id: 'h1', farmId, date: '2026-01-01', targetType: 'animal', targetId: 'a1', type: 'deworm', name: 'Albendazole', cost: 0, nextDueDate: '2026-03-01' },
-        { id: 'h2', farmId, date: '2026-03-01', targetType: 'animal', targetId: 'a1', type: 'deworm', name: 'albendazole', cost: 0, nextDueDate: '2026-03-28' },
-        { id: 'h3', farmId, date: '2026-03-01', targetType: 'animal', targetId: 'a1', type: 'vaccine', name: 'PPR', cost: 0, nextDueDate: '2026-06-01' },
-        { id: 'h4', farmId, date: '2026-03-01', targetType: 'animal', targetId: 'a2', type: 'deworm', name: 'X', cost: 0, nextDueDate: '2026-03-25' },
+        {
+          id: 'h1',
+          farmId,
+          date: '2026-01-01',
+          targetType: 'animal',
+          targetId: 'a1',
+          type: 'deworm',
+          name: 'Albendazole',
+          cost: 0,
+          nextDueDate: '2026-03-01',
+        },
+        {
+          id: 'h2',
+          farmId,
+          date: '2026-03-01',
+          targetType: 'animal',
+          targetId: 'a1',
+          type: 'deworm',
+          name: 'albendazole',
+          cost: 0,
+          nextDueDate: '2026-03-28',
+        },
+        {
+          id: 'h3',
+          farmId,
+          date: '2026-03-01',
+          targetType: 'animal',
+          targetId: 'a1',
+          type: 'vaccine',
+          name: 'PPR',
+          cost: 0,
+          nextDueDate: '2026-06-01',
+        },
+        {
+          id: 'h4',
+          farmId,
+          date: '2026-03-01',
+          targetType: 'animal',
+          targetId: 'a2',
+          type: 'deworm',
+          name: 'X',
+          cost: 0,
+          nextDueDate: '2026-03-25',
+        },
       ],
     })
     const due = dueHealthItems(s)
@@ -83,9 +194,27 @@ describe('breeding', () => {
   })
   it('builds offspring rows linked to the mother', () => {
     const m = goat('m1', { breed: 'Boer', penId: 'p2' })
-    const kids = buildOffspring(m, '2026-03-20', [{ tagNo: 'm1-K1', sex: 'female' }, { tagNo: 'm1-K2', sex: 'male' }], ['k1', 'k2'])
+    const kids = buildOffspring(
+      m,
+      '2026-03-20',
+      [
+        { tagNo: 'm1-K1', sex: 'female' },
+        { tagNo: 'm1-K2', sex: 'male' },
+      ],
+      ['k1', 'k2'],
+    )
     expect(kids).toHaveLength(2)
-    expect(kids[0]).toMatchObject({ id: 'k1', motherId: 'm1', entryType: 'born', purchasePrice: 0, dob: '2026-03-20', entryDate: '2026-03-20', breed: 'Boer', penId: 'p2', species: 'goat' })
+    expect(kids[0]).toMatchObject({
+      id: 'k1',
+      motherId: 'm1',
+      entryType: 'born',
+      purchasePrice: 0,
+      dob: '2026-03-20',
+      entryDate: '2026-03-20',
+      breed: 'Boer',
+      penId: 'p2',
+      species: 'goat',
+    })
   })
   it('skips taken tags when suggesting kid tags', () => {
     expect(suggestKidTags('G1', 2, new Set(['g1-k1']))).toEqual(['G1-K2', 'G1-K3'])

@@ -26,9 +26,9 @@ one-document-per-farm cloud backup from phase 3.
 
 ## Roles
 
-| Role | May read | May write |
-|---|---|---|
-| owner | everything | everything |
+| Role   | May read                                                                                                                                                                                                                                                                                                        | May write                                                                                                                                                        |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| owner  | everything                                                                                                                                                                                                                                                                                                      | everything                                                                                                                                                       |
 | worker | farm (name, currency, language, species weights, growth curves), pens, animals **without** purchase/exit money and source, batches without purchase price, batch events without price, feed items, feed logs (qty only), weight logs, output logs without price, health logs without cost, breedings, pen moves | feed logs, weight logs, output logs (no price), health logs (no cost), batch events (no price), pen moves. Insert and update of rows they created; never delete. |
 
 Money columns, by table (stripped for workers on pull, rejected on push):
@@ -56,11 +56,11 @@ the feed. Implement that fallback in `src/calc/feed.ts` and use it in
 ## Schema (supabase/schema.sql, replaces the phase-3 file)
 
 - `farms(id text pk, name, currency, language, species_weights jsonb,
-  growth_curves jsonb, market_rates jsonb, health_schedules jsonb, created_at, updated_at, deleted_at)`
+growth_curves jsonb, market_rates jsonb, health_schedules jsonb, created_at, updated_at, deleted_at)`
 - `farm_members(farm_id, user_id uuid, role text check in ('owner','worker'),
-  created_at, primary key (farm_id, user_id))`
+created_at, primary key (farm_id, user_id))`
 - `farm_invites(id uuid pk, farm_id, email text, role, created_by, created_at,
-  accepted_at)`
+accepted_at)`
 - One table per local table: pens, animals, batches, batch_events, feed_items,
   feed_purchases, feed_logs, weight_logs, output_logs, health_logs, expenses,
   breedings, pen_moves. Columns = the TypeScript fields in snake_case, plus
@@ -268,4 +268,3 @@ and why:
   migrations alone (and runs every server test on it) and one from the snapshot, and fails on
   any difference in columns, constraints, indexes, triggers, policies, function bodies or
   grants. See docs/CLOUD.md for the rule when changing the schema.
-

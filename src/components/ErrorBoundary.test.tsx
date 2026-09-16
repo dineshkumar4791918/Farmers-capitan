@@ -11,21 +11,31 @@ function Screen() {
   if (explode) throw new Error('kaboom on Reports for Test farm')
   return <div>Reports are back</div>
 }
-function Where() { return <div data-testid="where">{useLocation().pathname}</div> }
+function Where() {
+  return <div data-testid="where">{useLocation().pathname}</div>
+}
 
 function renderCrashed() {
   render(
     <MemoryRouter initialEntries={['/more/reports']}>
       <ToastProvider>
-        <ErrorBoundary screen="/more/reports" names={{ names: ['Test farm'] }}><Screen /></ErrorBoundary>
+        <ErrorBoundary screen="/more/reports" names={{ names: ['Test farm'] }}>
+          <Screen />
+        </ErrorBoundary>
         <Where />
       </ToastProvider>
     </MemoryRouter>,
   )
 }
 
-beforeEach(() => { explode = true; localStorage.removeItem(ERRORS_KEY); vi.spyOn(console, 'error').mockImplementation(() => {}) })
-afterEach(() => { vi.restoreAllMocks() })
+beforeEach(() => {
+  explode = true
+  localStorage.removeItem(ERRORS_KEY)
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('ErrorBoundary', () => {
   it('shows the "data is safe" card instead of a blank screen and records the redacted error', () => {

@@ -23,8 +23,17 @@ import { markRemote, wipeLocal, type FarmDB } from '../db/db'
 import { checkRow } from '../db/schema'
 import type { Role, SkippedRow, SyncState } from '../db/types'
 import {
-  INSUFFICIENT_PRIVILEGE, PULL_OVERLAP_MS, PUSH_CHUNK_ROWS, RPC, SYNC_TABLES,
-  type PullResult, type PushChanges, type PushRejection, type PushResult, type PushRow, type SyncTable,
+  INSUFFICIENT_PRIVILEGE,
+  PULL_OVERLAP_MS,
+  PUSH_CHUNK_ROWS,
+  RPC,
+  SYNC_TABLES,
+  type PullResult,
+  type PushChanges,
+  type PushRejection,
+  type PushResult,
+  type PushRow,
+  type SyncTable,
 } from './contract'
 import { TABLES, toLocal, toRemote, type LocalRow } from './mapping'
 
@@ -48,7 +57,10 @@ export interface SyncStatus {
 }
 
 export class SyncError extends Error {
-  constructor(readonly kind: Exclude<SyncStateName, 'idle' | 'syncing' | 'ok'>, message: string) {
+  constructor(
+    readonly kind: Exclude<SyncStateName, 'idle' | 'syncing' | 'ok'>,
+    message: string,
+  ) {
     super(message)
     this.name = 'SyncError'
   }
@@ -78,7 +90,11 @@ const ms = (iso: string | null | undefined): number => (iso ? new Date(iso).getT
 const key = (table: string, id: string | null) => `${table}:${id ?? ''}`
 
 /** A pending local row, ready for push_changes. */
-interface Pending { table: SyncTable; row: PushRow; updatedAt?: string }
+interface Pending {
+  table: SyncTable
+  row: PushRow
+  updatedAt?: string
+}
 
 /**
  * Splits stamp-ordered pending rows into chunks of about `size`. Rows that share a stamp are
@@ -88,7 +104,8 @@ function chunksOf(rows: Pending[], size: number): Pending[][] {
   const out: Pending[][] = []
   for (let i = 0; i < rows.length;) {
     let end = Math.min(i + Math.max(1, size), rows.length)
-    while (end < rows.length && rows[end].updatedAt !== undefined && rows[end].updatedAt === rows[end - 1].updatedAt) end++
+    while (end < rows.length && rows[end].updatedAt !== undefined && rows[end].updatedAt === rows[end - 1].updatedAt)
+      end++
     out.push(rows.slice(i, end))
     i = end
   }
@@ -97,7 +114,13 @@ function chunksOf(rows: Pending[], size: number): Pending[][] {
 
 /** Rejection reasons after which the local change is dropped in favour of the server's row. */
 function isRevertReason(reason: string): boolean {
-  return reason === 'stale' || reason === 'deleted' || reason === 'not created by caller' || reason === 'workers cannot delete' || reason === 'missing client_updated_at'
+  return (
+    reason === 'stale' ||
+    reason === 'deleted' ||
+    reason === 'not created by caller' ||
+    reason === 'workers cannot delete' ||
+    reason === 'missing client_updated_at'
+  )
 }
 
 export class SyncEngine {
@@ -111,7 +134,11 @@ export class SyncEngine {
   /** Rejections returned by chunks of a run that then failed; reverted and reported by the next run that completes. */
   private carried = new Map<string, PushRejection>()
 
-  constructor(readonly db: FarmDB, readonly api: SyncApi, opts: Options = {}) {
+  constructor(
+    readonly db: FarmDB,
+    readonly api: SyncApi,
+    opts: Options = {},
+  ) {
     this.now = opts.now ?? (() => new Date())
     this.isOnline = opts.isOnline ?? (() => (typeof navigator === 'undefined' ? true : navigator.onLine))
     this.log = opts.log ?? ((m, d) => console.warn('[sync]', m, d ?? ''))
@@ -120,7 +147,9 @@ export class SyncEngine {
 
   subscribe(fn: () => void): () => void {
     this.listeners.add(fn)
-    return () => { this.listeners.delete(fn) }
+    return () => {
+      this.listeners.delete(fn)
+    }
   }
 
   private setStatus(s: SyncStatus): void {
@@ -136,7 +165,9 @@ export class SyncEngine {
   /** Runs one push + pull for the farm. Concurrent calls share the run in progress. */
   sync(farmId: string): Promise<SyncOutcome> {
     if (this.running) return this.running
-    this.running = this.run(farmId).finally(() => { this.running = undefined })
+    this.running = this.run(farmId).finally(() => {
+      this.running = undefined
+    })
     return this.running
   }
 
@@ -167,7 +198,8 @@ export class SyncEngine {
         const r = await this.api.rpc<PushResult>(RPC.pushChanges, { p_farm_id: farmId, p_changes: changes })
         result.applied += r.applied
         result.rejected.push(...r.rejected)
-        for (const rej of r.rejected) if (rej.id && isRevertReason(rej.reason)) this.carried.set(key(rej.table, rej.id), rej)
+        for (const rej of r.rejected)
+          if (rej.id && isRevertReason(rej.reason)) this.carried.set(key(rej.table, rej.id), rej)
         // Every pending row stamped up to the chunk's newest stamp has now landed (rows sharing
         // a stamp are never split), so the cursor can move there even if the run dies next.
         const newest = chunk[chunk.length - 1].updatedAt
@@ -180,7 +212,8 @@ export class SyncEngine {
       const pushedUpTo = cursor && ms(cursor) > ms(runStart) ? cursor : runStart
       await this.db.syncState.update(farmId, { lastPushedAt: pushedUpTo })
       // Rejections of a run that died mid-push are reverted now and reported once.
-      for (const [k, rej] of this.carried) if (!result.rejected.some((r) => key(r.table, r.id) === k)) result.rejected.push(rej)
+      for (const [k, rej] of this.carried)
+        if (!result.rejected.some((r) => key(r.table, r.id) === k)) result.rejected.push(rej)
       if (result.rejected.length) this.log(`${result.rejected.length} row(s) rejected by the server`, result.rejected)
 
       // Pull, with the overlap window; re-applying an unchanged row is harmless. The server's
@@ -189,7 +222,9 @@ export class SyncEngine {
       const before = this.now().getTime()
       const pull = await this.api.rpc<PullResult>(RPC.pullChanges, { p_farm_id: farmId, p_since: since })
       const clockOffsetMs = ms(pull.server_time) - Math.round((before + this.now().getTime()) / 2)
-      const revert = new Set(result.rejected.filter((r) => r.id && isRevertReason(r.reason)).map((r) => key(r.table, r.id)))
+      const revert = new Set(
+        result.rejected.filter((r) => r.id && isRevertReason(r.reason)).map((r) => key(r.table, r.id)),
+      )
       const { applied, seen, skipped } = await this.apply(farmId, pull, runStart, pushedUpTo, revert)
 
       // Rejected rows the incremental pull did not carry: fetch the server's version in full.
@@ -206,10 +241,26 @@ export class SyncEngine {
       this.carried.clear()
       if (skipped.length) this.log(`${skipped.length} pulled row(s) failed the row schema and were skipped`, skipped)
 
-      await this.db.syncState.update(farmId, { lastPulledAt: pull.server_time, dirty: this.db.dirty, clockOffsetMs, lastSkipped: skipped.length ? skipped.slice(0, KEEP_SKIPPED) : undefined })
-      const outcome = { pushed: result.applied, rejected: result.rejected, pulled: applied, skipped: skipped.length, serverTime: pull.server_time }
+      await this.db.syncState.update(farmId, {
+        lastPulledAt: pull.server_time,
+        dirty: this.db.dirty,
+        clockOffsetMs,
+        lastSkipped: skipped.length ? skipped.slice(0, KEEP_SKIPPED) : undefined,
+      })
+      const outcome = {
+        pushed: result.applied,
+        rejected: result.rejected,
+        pulled: applied,
+        skipped: skipped.length,
+        serverTime: pull.server_time,
+      }
       const pendingCount = await this.countPending(farmId)
-      this.setStatus({ state: 'ok', at: this.now().toISOString(), rejected: result.rejected.length ? result.rejected : undefined, pendingCount })
+      this.setStatus({
+        state: 'ok',
+        at: this.now().toISOString(),
+        rejected: result.rejected.length ? result.rejected : undefined,
+        pendingCount,
+      })
       return outcome
     } catch (e) {
       const err = this.classify(e)
@@ -272,7 +323,13 @@ export class SyncEngine {
    * server's version. A row that fails its table's schema (src/db/schema.ts) after mapping is
    * skipped and reported, never stored; one bad row never aborts the run.
    */
-  private async apply(farmId: string, pull: PullResult, runStart: string, pushedUpToIso: string, force: Set<string>): Promise<{ applied: number; seen: Set<string>; skipped: SkippedRow[] }> {
+  private async apply(
+    farmId: string,
+    pull: PullResult,
+    runStart: string,
+    pushedUpToIso: string,
+    force: Set<string>,
+  ): Promise<{ applied: number; seen: Set<string>; skipped: SkippedRow[] }> {
     const seen = new Set<string>()
     const skipped: SkippedRow[] = []
     let applied = 0
@@ -292,10 +349,16 @@ export class SyncEngine {
           const local = existing[i]
           if (local && !force.has(k) && !!local.updatedAt && ms(local.updatedAt) > pushedUpTo) return
           const checked = checkRow(TABLES[t].local, toLocal(t, r, farmId, runStart))
-          if (!checked.ok) { skipped.push({ table: t, id: String(r.id), path: checked.path, reason: checked.reason }); return }
+          if (!checked.ok) {
+            skipped.push({ table: t, id: String(r.id), path: checked.path, reason: checked.reason })
+            return
+          }
           puts.push(checked.value as LocalRow)
         })
-        if (puts.length) { await table.bulkPut(puts); applied += puts.length }
+        if (puts.length) {
+          await table.bulkPut(puts)
+          applied += puts.length
+        }
       }
     })
     return { applied, seen, skipped }
@@ -316,7 +379,8 @@ export class SyncEngine {
     const err = e as { message?: string; code?: string; name?: string } | undefined
     const message = String(err?.message ?? e)
     if (err?.code === '42501' || message.includes(INSUFFICIENT_PRIVILEGE)) return new SyncError('privilege', message)
-    if (!this.isOnline() || err?.name === 'TypeError' || /fetch|network|Failed to/i.test(message)) return new SyncError('offline', message)
+    if (!this.isOnline() || err?.name === 'TypeError' || /fetch|network|Failed to/i.test(message))
+      return new SyncError('offline', message)
     return new SyncError('error', message)
   }
 

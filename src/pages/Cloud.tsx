@@ -31,40 +31,91 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
       const engine = getEngine()
       await engine.api.rpc(RPC.acceptInvites)
       setFarms(await engine.api.rpc<FarmMembership[]>(RPC.myFarms))
-    } catch { setFarms([]); toast(t('sync.failed')) }
+    } catch {
+      setFarms([])
+      toast(t('sync.failed'))
+    }
   }, [t, toast])
-  useEffect(() => { if (userId) void refresh(); else setFarms(null) }, [userId, refresh])
+  useEffect(() => {
+    if (userId) void refresh()
+    else setFarms(null)
+  }, [userId, refresh])
 
   if (!cloud.configured) {
-    return <div className="page stack"><PageHead title={t('sync.title')} back /><div className="banner warn">{t('cloud.notConfigured')}</div></div>
+    return (
+      <div className="page stack">
+        <PageHead title={t('sync.title')} back />
+        <div className="banner warn">{t('cloud.notConfigured')}</div>
+      </div>
+    )
   }
 
   const send = async () => {
     setBusy(true)
-    try { await sendOtp(email.trim()); setSent(true); toast(t('cloud.codeSent')) } catch { toast(t('cloud.failed')) } finally { setBusy(false) }
+    try {
+      await sendOtp(email.trim())
+      setSent(true)
+      toast(t('cloud.codeSent'))
+    } catch {
+      toast(t('cloud.failed'))
+    } finally {
+      setBusy(false)
+    }
   }
   const verify = async () => {
     setBusy(true)
-    try { await verifyOtp(email.trim(), code.trim()) } catch { toast(t('cloud.invalidCode')) } finally { setBusy(false) }
+    try {
+      await verifyOtp(email.trim(), code.trim())
+    } catch {
+      toast(t('cloud.invalidCode'))
+    } finally {
+      setBusy(false)
+    }
   }
   const run = async (fn: () => Promise<unknown>, done?: string) => {
     setBusy(true)
-    try { await fn(); if (done) toast(done) } catch (e) { toast((e as { kind?: string }).kind === 'offline' ? t('cloud.offline') : t('sync.failed')) } finally { setBusy(false) }
+    try {
+      await fn()
+      if (done) toast(done)
+    } catch (e) {
+      toast((e as { kind?: string }).kind === 'offline' ? t('cloud.offline') : t('sync.failed'))
+    } finally {
+      setBusy(false)
+    }
   }
   const syncNow = () => linked && run(() => getEngine().sync(linked.farmId))
-  const upload = () => userId && run(async () => { await getEngine().uploadFarm(userId); await refresh() }, t('sync.uploaded'))
+  const upload = () =>
+    userId &&
+    run(async () => {
+      await getEngine().uploadFarm(userId)
+      await refresh()
+    }, t('sync.uploaded'))
   const open = (fm: FarmMembership) => {
     if (!userId || !confirm(t('sync.openWarning'))) return
-    void run(async () => { await getEngine().openFarm(fm.farm_id, fm.role, userId); nav('/') })
+    void run(async () => {
+      await getEngine().openFarm(fm.farm_id, fm.role, userId)
+      nav('/')
+    })
   }
   const remove = () => {
     if (!linked || !confirm(t('sync.deleteConfirm'))) return
-    void run(async () => { await getEngine().deleteFarm(linked.farmId); nav('/') }, t('sync.deleted'))
+    void run(async () => {
+      await getEngine().deleteFarm(linked.farmId)
+      nav('/')
+    }, t('sync.deleted'))
   }
 
   const localInCloud = !!s && farms?.some((fm) => fm.farm_id === s.farm.id)
-  const stateText = status.state === 'idle' ? (linked?.lastPulledAt ? t('sync.ok') : t('sync.idle')) : t(`sync.${status.state}`)
-  const stateTone = status.state === 'syncing' ? 'dim' : status.state === 'ok' || status.state === 'idle' ? 'ok' : status.state === 'offline' ? 'warn' : 'bad'
+  const stateText =
+    status.state === 'idle' ? (linked?.lastPulledAt ? t('sync.ok') : t('sync.idle')) : t(`sync.${status.state}`)
+  const stateTone =
+    status.state === 'syncing'
+      ? 'dim'
+      : status.state === 'ok' || status.state === 'idle'
+        ? 'ok'
+        : status.state === 'offline'
+          ? 'warn'
+          : 'bad'
   const last = status.at ?? linked?.lastPulledAt
 
   return (
@@ -72,16 +123,47 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
       <PageHead title={t('sync.title')} back />
       {!cloud.ready ? null : !session ? (
         <div className="card">
-          <p className="muted small" style={{ marginTop: 0 }}>{t('sync.intro')}</p>
-          <Field label={t('cloud.email')}><Input type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={sent} /></Field>
+          <p className="muted small" style={{ marginTop: 0 }}>
+            {t('sync.intro')}
+          </p>
+          <Field label={t('cloud.email')}>
+            <Input
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={sent}
+            />
+          </Field>
           {!sent ? (
-            <button className="btn primary block" disabled={busy || !/.+@.+\..+/.test(email)} onClick={send}>{t('cloud.sendCode')}</button>
+            <button className="btn primary block" disabled={busy || !/.+@.+\..+/.test(email)} onClick={send}>
+              {t('cloud.sendCode')}
+            </button>
           ) : (
             <>
-              <Field label={t('cloud.code')}><Input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} autoFocus /></Field>
+              <Field label={t('cloud.code')}>
+                <Input
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  autoFocus
+                />
+              </Field>
               <div className="btn-row">
-                <button className="btn" onClick={() => { setSent(false); setCode('') }}>{t('common.back')}</button>
-                <button className="btn primary" disabled={busy || code.trim().length < 6} onClick={verify}>{t('cloud.verify')}</button>
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setSent(false)
+                    setCode('')
+                  }}
+                >
+                  {t('common.back')}
+                </button>
+                <button className="btn primary" disabled={busy || code.trim().length < 6} onClick={verify}>
+                  {t('cloud.verify')}
+                </button>
               </div>
             </>
           )}
@@ -90,8 +172,13 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
         <>
           <div className="card">
             <div className="row between">
-              <div className="grow"><div className="muted small">{t('cloud.signedInAs')}</div><div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{session.user.email}</div></div>
-              <button className="btn" onClick={() => signOut()}>{t('cloud.signOut')}</button>
+              <div className="grow">
+                <div className="muted small">{t('cloud.signedInAs')}</div>
+                <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{session.user.email}</div>
+              </div>
+              <button className="btn" onClick={() => signOut()}>
+                {t('cloud.signOut')}
+              </button>
             </div>
           </div>
 
@@ -102,40 +189,75 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
                 <Pill tone={stateTone}>{stateText}</Pill>
               </div>
               <p className="muted small">{t('sync.linkedAs', { name: s.farm.name, role: t(`sync.${linked.role}`) })}</p>
-              <div className="muted small">{t('sync.lastSync')}: {last ? new Date(last).toLocaleString() : t('sync.never')}</div>
-              {status.message && status.state !== 'ok' && status.state !== 'syncing' && <div className="small neg" style={{ marginTop: 6, overflowWrap: 'anywhere' }}>{status.message}</div>}
-              {status.rejected && <div className="small" style={{ marginTop: 6 }}>{t('sync.rejected', { count: status.rejected.length })}</div>}
-              <button className="btn primary block" style={{ marginTop: 10 }} disabled={busy || status.state === 'syncing'} onClick={syncNow}>{status.state === 'syncing' ? t('sync.syncing') : t('sync.syncNow')}</button>
+              <div className="muted small">
+                {t('sync.lastSync')}: {last ? new Date(last).toLocaleString() : t('sync.never')}
+              </div>
+              {status.message && status.state !== 'ok' && status.state !== 'syncing' && (
+                <div className="small neg" style={{ marginTop: 6, overflowWrap: 'anywhere' }}>
+                  {status.message}
+                </div>
+              )}
+              {status.rejected && (
+                <div className="small" style={{ marginTop: 6 }}>
+                  {t('sync.rejected', { count: status.rejected.length })}
+                </div>
+              )}
+              <button
+                className="btn primary block"
+                style={{ marginTop: 10 }}
+                disabled={busy || status.state === 'syncing'}
+                onClick={syncNow}
+              >
+                {status.state === 'syncing' ? t('sync.syncing') : t('sync.syncNow')}
+              </button>
             </div>
           )}
 
-          {linked && s && linked.role === 'owner' && <Members farmId={linked.farmId} api={getEngine().api} selfId={session.user.id} />}
+          {linked && s && linked.role === 'owner' && (
+            <Members farmId={linked.farmId} api={getEngine().api} selfId={session.user.id} />
+          )}
 
           {!linked && s && farms && !localInCloud && (
             <div className="card">
               <h2>{t('sync.uploadTitle')}</h2>
               <p className="muted small">{t('sync.uploadBody')}</p>
-              <button className="btn primary block" disabled={busy} onClick={upload}>{busy ? t('sync.syncing') : t('sync.upload')}</button>
+              <button className="btn primary block" disabled={busy} onClick={upload}>
+                {busy ? t('sync.syncing') : t('sync.upload')}
+              </button>
             </div>
           )}
 
           {farms && farms.length === 0 && (
-            <div className="banner warn"><span className="grow">{t('sync.noFarms')} {t('sync.askOwner', { email: session.user.email })}</span></div>
+            <div className="banner warn">
+              <span className="grow">
+                {t('sync.noFarms')} {t('sync.askOwner', { email: session.user.email })}
+              </span>
+            </div>
           )}
 
           {farms && farms.length > 0 && (
             <div className="card pad0">
-              <div className="muted small" style={{ padding: '10px 14px 0' }}>{t('sync.farms')}</div>
+              <div className="muted small" style={{ padding: '10px 14px 0' }}>
+                {t('sync.farms')}
+              </div>
               <ul className="list">
                 {farms.map((fm) => {
                   const here = linked?.farmId === fm.farm_id
                   return (
                     <li key={fm.farm_id}>
                       <div className="grow">
-                        <div className="title">{fm.name} {here && <Pill tone="ok">{t('sync.thisPhone')}</Pill>}</div>
-                        <div className="meta">{t(`sync.${fm.role}`)} · {fm.currency}</div>
+                        <div className="title">
+                          {fm.name} {here && <Pill tone="ok">{t('sync.thisPhone')}</Pill>}
+                        </div>
+                        <div className="meta">
+                          {t(`sync.${fm.role}`)} · {fm.currency}
+                        </div>
                       </div>
-                      {!here && <button className="btn" style={{ minHeight: 36 }} disabled={busy} onClick={() => open(fm)}>{t('sync.open')}</button>}
+                      {!here && (
+                        <button className="btn" style={{ minHeight: 36 }} disabled={busy} onClick={() => open(fm)}>
+                          {t('sync.open')}
+                        </button>
+                      )}
                     </li>
                   )
                 })}
@@ -144,7 +266,9 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
           )}
 
           {linked && s && linked.role === 'owner' && (
-            <button className="btn danger block" disabled={busy} onClick={remove}>{t('sync.deleteFarm')}</button>
+            <button className="btn danger block" disabled={busy} onClick={remove}>
+              {t('sync.deleteFarm')}
+            </button>
           )}
         </>
       )}

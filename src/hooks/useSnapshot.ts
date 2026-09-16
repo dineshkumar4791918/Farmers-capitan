@@ -50,36 +50,63 @@ function createStore() {
   let error: unknown = null
   let subs: { unsubscribe(): void }[] = []
   const listeners = new Set<() => void>()
-  const notify = () => { for (const l of listeners) l() }
+  const notify = () => {
+    for (const l of listeners) l()
+  }
   const set = <K extends keyof Loaded>(key: K, value: Loaded[K]) => {
     current = { ...current, [key]: value }
     pending.delete(key)
     if (pending.size === 0) notify()
   }
-  const fail = (e: unknown) => { error = e; notify() }
+  const fail = (e: unknown) => {
+    error = e
+    notify()
+  }
   const start = () => {
-    current = {}; error = null; pending = new Set<string>(['farm', ...KEYS])
-    subs.push(liveQuery(async () => {
-      const farm = live(await db.farms.toArray())[0] ?? null
-      // The role store is fed here, before any page sees the snapshot, so a worker never renders money.
-      setRole(roleFromState(await db.syncState.toArray(), farm?.id))
-      return farm
-    }).subscribe({ next: (farm) => set('farm', farm), error: fail }))
+    current = {}
+    error = null
+    pending = new Set<string>(['farm', ...KEYS])
+    subs.push(
+      liveQuery(async () => {
+        const farm = live(await db.farms.toArray())[0] ?? null
+        // The role store is fed here, before any page sees the snapshot, so a worker never renders money.
+        setRole(roleFromState(await db.syncState.toArray(), farm?.id))
+        return farm
+      }).subscribe({ next: (farm) => set('farm', farm), error: fail }),
+    )
     for (const key of KEYS) {
-      const { table, sort } = TABLES[key] as { table: EntityTable<Row<TableKey>, 'id'>; sort?: (a: Row<TableKey>, b: Row<TableKey>) => number }
-      subs.push(liveQuery(async () => { const rows = live(await table.toArray()); return sort ? rows.sort(sort) : rows })
-        .subscribe({ next: (rows) => set(key, rows as Rows[typeof key]), error: fail }))
+      const { table, sort } = TABLES[key] as {
+        table: EntityTable<Row<TableKey>, 'id'>
+        sort?: (a: Row<TableKey>, b: Row<TableKey>) => number
+      }
+      subs.push(
+        liveQuery(async () => {
+          const rows = live(await table.toArray())
+          return sort ? rows.sort(sort) : rows
+        }).subscribe({ next: (rows) => set(key, rows as Rows[typeof key]), error: fail }),
+      )
     }
   }
-  const stop = () => { for (const s of subs) s.unsubscribe(); subs = []; current = {}; pending = new Set() }
+  const stop = () => {
+    for (const s of subs) s.unsubscribe()
+    subs = []
+    current = {}
+    pending = new Set()
+  }
   return {
     subscribe(fn: () => void): () => void {
       listeners.add(fn)
       if (listeners.size === 1) start()
-      return () => { listeners.delete(fn); if (listeners.size === 0) stop() }
+      return () => {
+        listeners.delete(fn)
+        if (listeners.size === 0) stop()
+      }
     },
     /** Throws a failed query's error into the render, where the ErrorBoundary catches it (as useLiveQuery does). */
-    get(): Loaded { if (error) throw error; return current },
+    get(): Loaded {
+      if (error) throw error
+      return current
+    },
   }
 }
 
@@ -91,11 +118,57 @@ export function useSnapshot(): Snapshot | null | undefined {
   const cur = useSyncExternalStore(store.subscribe, store.get, store.get)
   // A new object only when some table (or the day) changed, so useSummary's memo holds between writes.
   return useMemo((): Snapshot | null | undefined => {
-    const { farm, pens, animals, batches, batchEvents, feedItems, feedPurchases, feedLogs, weightLogs, outputLogs, healthLogs, expenses, breedings, penMoves } = cur
+    const {
+      farm,
+      pens,
+      animals,
+      batches,
+      batchEvents,
+      feedItems,
+      feedPurchases,
+      feedLogs,
+      weightLogs,
+      outputLogs,
+      healthLogs,
+      expenses,
+      breedings,
+      penMoves,
+    } = cur
     if (farm === undefined) return undefined
     if (farm === null) return null
-    if (!pens || !animals || !batches || !batchEvents || !feedItems || !feedPurchases || !feedLogs || !weightLogs || !outputLogs || !healthLogs || !expenses || !breedings || !penMoves) return undefined
-    return { farm, pens, animals, batches, batchEvents, feedItems, feedPurchases, feedLogs, weightLogs, outputLogs, healthLogs, expenses, breedings, penMoves, today }
+    if (
+      !pens ||
+      !animals ||
+      !batches ||
+      !batchEvents ||
+      !feedItems ||
+      !feedPurchases ||
+      !feedLogs ||
+      !weightLogs ||
+      !outputLogs ||
+      !healthLogs ||
+      !expenses ||
+      !breedings ||
+      !penMoves
+    )
+      return undefined
+    return {
+      farm,
+      pens,
+      animals,
+      batches,
+      batchEvents,
+      feedItems,
+      feedPurchases,
+      feedLogs,
+      weightLogs,
+      outputLogs,
+      healthLogs,
+      expenses,
+      breedings,
+      penMoves,
+      today,
+    }
   }, [cur, today])
 }
 

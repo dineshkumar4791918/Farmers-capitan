@@ -2,7 +2,10 @@ import type { SyncApi } from './engine'
 
 /** A Postgres / PostgREST error as thrown by supabase.rpc(). `code` is the SQLSTATE (42501 = insufficient_privilege). */
 export class RpcError extends Error {
-  constructor(message: string, readonly code?: string) {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
     super(message)
     this.name = 'RpcError'
   }

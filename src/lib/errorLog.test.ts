@@ -1,28 +1,70 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ERRORS_KEY, MAX_ERRORS, errorReportBody, readErrors, recordError, redact, redactNamesFrom, setRedactNames } from './errorLog'
+import {
+  ERRORS_KEY,
+  MAX_ERRORS,
+  errorReportBody,
+  readErrors,
+  recordError,
+  redact,
+  redactNamesFrom,
+  setRedactNames,
+} from './errorLog'
 
 /** A tiny in-memory localStorage for the node test environment. */
 function fakeStorage(): Storage {
   const m = new Map<string, string>()
   return {
-    get length() { return m.size },
-    clear: () => m.clear(), key: (i: number) => [...m.keys()][i] ?? null,
-    getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, String(v)) }, removeItem: (k: string) => { m.delete(k) },
+    get length() {
+      return m.size
+    },
+    clear: () => m.clear(),
+    key: (i: number) => [...m.keys()][i] ?? null,
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      m.set(k, String(v))
+    },
+    removeItem: (k: string) => {
+      m.delete(k)
+    },
   }
 }
-const throwingStorage = { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') } } as unknown as Storage
+const throwingStorage = {
+  getItem: () => {
+    throw new Error('blocked')
+  },
+  setItem: () => {
+    throw new Error('blocked')
+  },
+} as unknown as Storage
 const g = globalThis as { localStorage?: Storage }
 
 const names = redactNamesFrom({
   farm: { id: 'f', name: 'Hill farm', currency: 'INR', language: 'en', speciesWeights: {}, createdAt: '' },
   pens: [{ id: 'p', farmId: 'f', name: 'Shed A' }],
-  animals: [{ id: 'a', farmId: 'f', tagNo: 'G-1', species: 'goat', sex: 'male', entryDate: '2026-08-01', entryType: 'purchased', purchasePrice: 600000, status: 'active' }],
+  animals: [
+    {
+      id: 'a',
+      farmId: 'f',
+      tagNo: 'G-1',
+      species: 'goat',
+      sex: 'male',
+      entryDate: '2026-08-01',
+      entryType: 'purchased',
+      purchasePrice: 600000,
+      status: 'active',
+    },
+  ],
   feedItems: [{ id: 'fi', farmId: 'f', name: 'Concentrate', unit: 'kg' }],
 })
 
 describe('error buffer (item 10)', () => {
-  beforeEach(() => { g.localStorage = fakeStorage(); setRedactNames({ names: [] }) })
-  afterEach(() => { delete g.localStorage })
+  beforeEach(() => {
+    g.localStorage = fakeStorage()
+    setRedactNames({ names: [] })
+  })
+  afterEach(() => {
+    delete g.localStorage
+  })
 
   it('keeps the newest 20 errors, oldest dropped', () => {
     for (let i = 0; i < 25; i++) recordError(new Error(`error ${i}`), `/screen/${i}`)
@@ -48,9 +90,21 @@ describe('error buffer (item 10)', () => {
   })
 
   it('redacts emails, amounts and every farm, pen, animal and feed name', () => {
-    const text = 'Mail farmer@example.com: G-1 in Shed A at Hill farm ate Concentrate worth ₹6,000 at 300/kg, INR 250 and Rs. 40'
+    const text =
+      'Mail farmer@example.com: G-1 in Shed A at Hill farm ate Concentrate worth ₹6,000 at 300/kg, INR 250 and Rs. 40'
     const out = redact(text, names)
-    for (const secret of ['farmer@example.com', '₹6,000', '6,000', '300/kg', 'G-1', 'Hill farm', 'Shed A', 'Concentrate', 'INR 250', 'Rs. 40']) {
+    for (const secret of [
+      'farmer@example.com',
+      '₹6,000',
+      '6,000',
+      '300/kg',
+      'G-1',
+      'Hill farm',
+      'Shed A',
+      'Concentrate',
+      'INR 250',
+      'Rs. 40',
+    ]) {
       expect(out).not.toContain(secret)
     }
     expect(out).toContain('[email]')

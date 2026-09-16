@@ -6,7 +6,14 @@ import { deleteExpense, saveExpense, type ExpenseInput } from './expenses'
 let n = 0
 const fresh = () => new FarmDB(`expenses-test-${Date.now()}-${++n}`)
 const FARM = 'farm-1'
-const input: ExpenseInput = { farmId: FARM, targetType: 'farm', category: 'labour', amount: 500000, periodStart: '2026-08-18', periodEnd: '2026-09-16' }
+const input: ExpenseInput = {
+  farmId: FARM,
+  targetType: 'farm',
+  category: 'labour',
+  amount: 500000,
+  periodStart: '2026-08-18',
+  periodEnd: '2026-09-16',
+}
 
 describe('saveExpense', () => {
   it('records a shared expense with trimmed notes; a direct one needs a target id; a farm one never keeps a target id', async () => {

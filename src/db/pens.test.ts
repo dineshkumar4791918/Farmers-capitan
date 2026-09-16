@@ -7,10 +7,29 @@ import type { Animal, Batch } from './types'
 let n = 0
 const fresh = () => new FarmDB(`pens-test-${Date.now()}-${++n}`)
 const FARM = 'farm-1'
-const goat = (id: string, penId: string | undefined, status: Animal['status'] = 'active'): Animal =>
-  ({ id, farmId: FARM, tagNo: id, species: 'goat', sex: 'female', entryDate: '2026-09-01', entryType: 'purchased', purchasePrice: 0, status, penId })
-const batch = (id: string, penId: string | undefined, status: Batch['status'] = 'active'): Batch =>
-  ({ id, farmId: FARM, name: id, species: 'chicken', entryDate: '2026-09-01', initialCount: 10, purchasePrice: 0, status, penId })
+const goat = (id: string, penId: string | undefined, status: Animal['status'] = 'active'): Animal => ({
+  id,
+  farmId: FARM,
+  tagNo: id,
+  species: 'goat',
+  sex: 'female',
+  entryDate: '2026-09-01',
+  entryType: 'purchased',
+  purchasePrice: 0,
+  status,
+  penId,
+})
+const batch = (id: string, penId: string | undefined, status: Batch['status'] = 'active'): Batch => ({
+  id,
+  farmId: FARM,
+  name: id,
+  species: 'chicken',
+  entryDate: '2026-09-01',
+  initialCount: 10,
+  purchasePrice: 0,
+  status,
+  penId,
+})
 
 describe('savePen', () => {
   it('adds a pen with the trimmed name, and renames one with replaceId', async () => {
@@ -23,7 +42,7 @@ describe('savePen', () => {
     expect(await db.pens.toArray()).toMatchObject([{ id: r.id, name: 'Shed B' }])
   })
 
-  it('refuses an empty name and a name already used in the farm (case-insensitive), but not the pen\'s own name on edit or a deleted pen\'s', async () => {
+  it("refuses an empty name and a name already used in the farm (case-insensitive), but not the pen's own name on edit or a deleted pen's", async () => {
     const db = fresh()
     expect(await savePen(db, { farmId: FARM, name: '   ' })).toEqual({ ok: false, reason: 'required' })
     const a = await savePen(db, { farmId: FARM, name: 'Shed A' })
@@ -38,7 +57,10 @@ describe('savePen', () => {
 
   it('two rapid saves of the same pen create one row', async () => {
     const db = fresh()
-    const [a, b] = await Promise.all([savePen(db, { farmId: FARM, name: 'Shed A' }), savePen(db, { farmId: FARM, name: 'Shed A' })])
+    const [a, b] = await Promise.all([
+      savePen(db, { farmId: FARM, name: 'Shed A' }),
+      savePen(db, { farmId: FARM, name: 'Shed A' }),
+    ])
     expect(a).toEqual(b)
     expect(await db.pens.count()).toBe(1)
   })
@@ -47,8 +69,16 @@ describe('savePen', () => {
 describe('deletePen', () => {
   it('soft-deletes an empty pen; refuses one with an active animal or batch in it; ignores exited animals and closed batches', async () => {
     const db = fresh()
-    await db.pens.bulkAdd([{ id: 'p1', farmId: FARM, name: 'A' }, { id: 'p2', farmId: FARM, name: 'B' }, { id: 'p3', farmId: FARM, name: 'C' }])
-    await db.animals.bulkAdd([goat('g1', 'p1'), goat('g2', 'p2', 'sold'), { ...goat('g3', 'p2'), deletedAt: '2026-09-16T00:00:00Z' }])
+    await db.pens.bulkAdd([
+      { id: 'p1', farmId: FARM, name: 'A' },
+      { id: 'p2', farmId: FARM, name: 'B' },
+      { id: 'p3', farmId: FARM, name: 'C' },
+    ])
+    await db.animals.bulkAdd([
+      goat('g1', 'p1'),
+      goat('g2', 'p2', 'sold'),
+      { ...goat('g3', 'p2'), deletedAt: '2026-09-16T00:00:00Z' },
+    ])
     await db.batches.bulkAdd([batch('b1', 'p3'), batch('b2', 'p2', 'closed')])
     expect(await penOccupants(db, 'p1')).toBe(1)
     expect(await penOccupants(db, 'p2')).toBe(0)

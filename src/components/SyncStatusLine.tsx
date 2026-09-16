@@ -10,7 +10,12 @@ export function PendingLine() {
   const status = useSyncStatus()
   const state = useSyncState()
   const linked = !!state?.userId
-  useEffect(() => { if (linked) void getEngine().refreshPendingCount().catch(() => {}) }, [linked])
+  useEffect(() => {
+    if (linked)
+      void getEngine()
+        .refreshPendingCount()
+        .catch(() => {})
+  }, [linked])
   if (!linked || !status.pendingCount) return null
   const stuck = status.state === 'offline' || status.state === 'error' || status.state === 'privilege'
   return (
@@ -27,14 +32,26 @@ export function SyncStatusLine() {
   const status = useSyncStatus()
   const state = useSyncState()
   if (!state?.userId) return null
-  const tone = status.state === 'syncing' ? 'dim' : status.state === 'ok' || status.state === 'idle' ? 'ok' : status.state === 'offline' ? 'warn' : 'bad'
-  const label = status.state === 'idle' ? (state.lastPulledAt ? t('sync.ok') : t('sync.idle')) : t(`sync.${status.state}`)
+  const tone =
+    status.state === 'syncing'
+      ? 'dim'
+      : status.state === 'ok' || status.state === 'idle'
+        ? 'ok'
+        : status.state === 'offline'
+          ? 'warn'
+          : 'bad'
+  const label =
+    status.state === 'idle' ? (state.lastPulledAt ? t('sync.ok') : t('sync.idle')) : t(`sync.${status.state}`)
   const last = status.at ?? state.lastPulledAt
   return (
     <div className="stack">
       <Link to="/more/cloud" className="row between small muted" style={{ padding: '0 2px' }}>
-        <span><span className={'pill ' + tone}>{label}</span>{' '}{t(`sync.${state.role}`)}</span>
-        <span>{t('sync.lastSync')}: {last ? new Date(last).toLocaleString() : t('sync.never')}</span>
+        <span>
+          <span className={'pill ' + tone}>{label}</span> {t(`sync.${state.role}`)}
+        </span>
+        <span>
+          {t('sync.lastSync')}: {last ? new Date(last).toLocaleString() : t('sync.never')}
+        </span>
       </Link>
       <PendingLine />
     </div>

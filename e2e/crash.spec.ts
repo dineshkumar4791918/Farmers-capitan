@@ -1,13 +1,28 @@
 // Item 10, the error boundary. Runs in the `dev-crash` project only: `?crash=1` on the animal page throws
 // inside render in development builds (src/pages/AnimalDetail.tsx) and is compiled out of production.
 import fs from 'node:fs'
-import { CRASH_CONSOLE_ALLOW, addGoat, bodyText, expect, noHorizontalOverflow, setLanguage, setupFarm, sheet, test } from './helpers'
+import {
+  CRASH_CONSOLE_ALLOW,
+  addGoat,
+  bodyText,
+  expect,
+  noHorizontalOverflow,
+  setLanguage,
+  setupFarm,
+  sheet,
+  test,
+} from './helpers'
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string
 
 test.use({ allowedErrors: CRASH_CONSOLE_ALLOW })
 
-test('a render crash shows the boundary, the report is redacted, Go Home works with data intact', async ({ page, context, baseURL, noConsoleErrors }) => {
+test('a render crash shows the boundary, the report is redacted, Go Home works with data intact', async ({
+  page,
+  context,
+  baseURL,
+  noConsoleErrors,
+}) => {
   await setupFarm(page, 'Hill farm')
   const goat = await addGoat(page, 'G-1', { entryDate: '2026-08-01', purchasePrice: '6000' })
 
@@ -19,7 +34,10 @@ test('a render crash shows the boundary, the report is redacted, Go Home works w
   await expect(page.locator('nav.tabbar')).toBeVisible()
   await expect(page.locator('nav.tabbar a')).toHaveCount(5)
   await noHorizontalOverflow(page)
-  expect(noConsoleErrors.some((e) => /Crash test/.test(e)), 'the deliberate error was logged').toBe(true)
+  expect(
+    noConsoleErrors.some((e) => /Crash test/.test(e)),
+    'the deliberate error was logged',
+  ).toBe(true)
 
   // Report a problem from the boundary: the message and version, with the goat and farm names redacted.
   await crash.getByRole('button', { name: 'Report a problem' }).click()

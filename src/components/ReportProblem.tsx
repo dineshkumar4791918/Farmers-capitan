@@ -19,20 +19,33 @@ export function ReportProblemSheet({ open, onClose }: { open: boolean; onClose: 
   const body = errorReportBody(entries, { version, device, language: i18n.language })
   const subject = `Farmers Captain problem report v${version}`
   const copy = async () => {
-    try { await navigator.clipboard.writeText(body); toast(t('problem.copied')) } catch { toast(t('problem.copyFailed')) }
+    try {
+      await navigator.clipboard.writeText(body)
+      toast(t('problem.copied'))
+    } catch {
+      toast(t('problem.copyFailed'))
+    }
   }
   return (
     <Sheet open={open} onClose={onClose} title={t('problem.report')}>
       <p className="muted small" style={{ marginTop: 0 }}>
         {entries.length === 0 ? t('problem.none') : t('problem.willSend', { count: entries.length, version })}
       </p>
-      <pre className="report-pre" data-testid="report-body">{body}</pre>
+      <pre className="report-pre" data-testid="report-body">
+        {body}
+      </pre>
       <p className="muted small">{t('problem.notUntil')}</p>
       <div className="btn-row">
-        <a className="btn primary big" href={mailtoUrl(subject, body)} onClick={onClose}>{t('problem.sendEmail')}</a>
-        <button type="button" className="btn big" onClick={copy}>{t('problem.copy')}</button>
+        <a className="btn primary big" href={mailtoUrl(subject, body)} onClick={onClose}>
+          {t('problem.sendEmail')}
+        </a>
+        <button type="button" className="btn big" onClick={copy}>
+          {t('problem.copy')}
+        </button>
       </div>
-      <button type="button" className="btn block ghost" style={{ marginTop: 8 }} onClick={onClose}>{t('common.cancel')}</button>
+      <button type="button" className="btn block ghost" style={{ marginTop: 8 }} onClick={onClose}>
+        {t('common.cancel')}
+      </button>
     </Sheet>
   )
 }
@@ -43,7 +56,12 @@ export function ReportProblemRow() {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <li><button type="button" className="row between grow linkish" onClick={() => setOpen(true)}><span className="title">{t('problem.report')}</span><span className="meta">›</span></button></li>
+      <li>
+        <button type="button" className="row between grow linkish" onClick={() => setOpen(true)}>
+          <span className="title">{t('problem.report')}</span>
+          <span className="meta">›</span>
+        </button>
+      </li>
       <ReportProblemSheet open={open} onClose={() => setOpen(false)} />
     </>
   )

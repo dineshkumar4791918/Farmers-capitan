@@ -11,8 +11,20 @@
 import * as v from 'valibot'
 import type { TableName } from './db'
 import type {
-  Animal, Batch, BatchCountEvent, Breeding, Expense, Farm, FeedItem, FeedLog, FeedPurchase,
-  HealthLog, OutputLog, Pen, PenMove, WeightLog,
+  Animal,
+  Batch,
+  BatchCountEvent,
+  Breeding,
+  Expense,
+  Farm,
+  FeedItem,
+  FeedLog,
+  FeedPurchase,
+  HealthLog,
+  OutputLog,
+  Pen,
+  PenMove,
+  WeightLog,
 } from './types'
 
 // --- building blocks ---------------------------------------------------------
@@ -25,7 +37,10 @@ const date = v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/, 'expected a date 
  * An ISO 8601 date-time: what the phone writes (2026-09-16T03:00:00.000Z) and what Postgres
  * renders (2026-09-16T03:12:30.123456+00:00); the sync stamps and createdAt.
  */
-const datetime = v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/, 'expected an ISO date-time'))
+const datetime = v.pipe(
+  v.string(),
+  v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/, 'expected an ISO date-time'),
+)
 const num = v.number()
 const text = v.string()
 const opt = <S extends v.GenericSchema>(schema: S) => v.optional(schema)
@@ -145,16 +160,38 @@ export const FeedItemSchema = v.object({
 })
 
 export const FeedPurchaseSchema = v.object({
-  id, farmId: id, feedItemId: id, date, qty: num, totalCost: opt(num), ...syncFields,
+  id,
+  farmId: id,
+  feedItemId: id,
+  date,
+  qty: num,
+  totalCost: opt(num),
+  ...syncFields,
 })
 
 export const FeedLogSchema = v.object({
-  id, farmId: id, date, session, feedItemId: id, qty: num, costAtLog: opt(num), targetType, targetId: id, ...syncFields,
+  id,
+  farmId: id,
+  date,
+  session,
+  feedItemId: id,
+  qty: num,
+  costAtLog: opt(num),
+  targetType,
+  targetId: id,
+  ...syncFields,
 })
 
 export const WeightLogSchema = v.object({
-  id, farmId: id, date, targetType: animalOrBatch, targetId: id, weightKg: num,
-  method: v.picklist(['scale', 'estimate']), sampleSize: opt(num), ...syncFields,
+  id,
+  farmId: id,
+  date,
+  targetType: animalOrBatch,
+  targetId: id,
+  weightKg: num,
+  method: v.picklist(['scale', 'estimate']),
+  sampleSize: opt(num),
+  ...syncFields,
 })
 
 export const OutputLogSchema = v.object({
@@ -173,9 +210,17 @@ export const OutputLogSchema = v.object({
 })
 
 export const HealthLogSchema = v.object({
-  id, farmId: id, date, targetType, targetId: id,
+  id,
+  farmId: id,
+  date,
+  targetType,
+  targetId: id,
   type: v.picklist(['vaccine', 'deworm', 'treatment', 'checkup']),
-  name: text, cost: opt(num), nextDueDate: opt(date), notes: opt(text), ...syncFields,
+  name: text,
+  cost: opt(num),
+  nextDueDate: opt(date),
+  notes: opt(text),
+  ...syncFields,
 })
 
 export const ExpenseSchema = v.object({
@@ -208,7 +253,14 @@ export const BreedingSchema = v.object({
 })
 
 export const PenMoveSchema = v.object({
-  id, farmId: id, targetType: animalOrBatch, targetId: id, date, fromPenId: opt(text), penId: opt(text), ...syncFields,
+  id,
+  farmId: id,
+  targetType: animalOrBatch,
+  targetId: id,
+  date,
+  fromPenId: opt(text),
+  penId: opt(text),
+  ...syncFields,
 })
 
 /** The row schema of every local table (src/db/db.ts TABLE_NAMES). */
@@ -242,9 +294,11 @@ export const BackupFileSchema = v.object({
   exportedAt: text,
   appVersion: opt(text),
   tables: v.pipe(
-    v.object(Object.fromEntries(Object.entries(TABLE_SCHEMAS).map(([t, s]) => [t, opt(v.array(s))])) as {
-      [K in TableName]: v.OptionalSchema<v.ArraySchema<(typeof TABLE_SCHEMAS)[K], undefined>, undefined>
-    }),
+    v.object(
+      Object.fromEntries(Object.entries(TABLE_SCHEMAS).map(([t, s]) => [t, opt(v.array(s))])) as {
+        [K in TableName]: v.OptionalSchema<v.ArraySchema<(typeof TABLE_SCHEMAS)[K], undefined>, undefined>
+      },
+    ),
     v.check((tables) => Object.values(tables).some((rows) => rows !== undefined), 'no known table in the file'),
   ),
 })
@@ -279,7 +333,7 @@ export function checkRow<T extends TableName>(table: T, row: unknown): Check<v.I
 
 // --- the schemas cannot drift from types.ts ----------------------------------
 
-type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 type Flat<T> = { [K in keyof T]: T[K] }
 /** A row type as it can be on a worker's phone: the money fields optional (docs/SYNC_DESIGN.md). */
 type OnPhone<T, Money extends keyof T> = Flat<Omit<T, Money> & Partial<Pick<T, Money>>>

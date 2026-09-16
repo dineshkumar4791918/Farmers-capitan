@@ -13,7 +13,15 @@ import { FEEDBACK_EMAIL } from '../lib/feedback'
 /** In-page link to one of the delete cards below (a hash href alone would fight the router's scroll reset). */
 function Jump({ to, children }: { to: string; children: string }) {
   return (
-    <a href={`#${to}`} onClick={(e) => { e.preventDefault(); document.getElementById(to)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>{children}</a>
+    <a
+      href={`#${to}`}
+      onClick={(e) => {
+        e.preventDefault()
+        document.getElementById(to)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }}
+    >
+      {children}
+    </a>
   )
 }
 
@@ -27,7 +35,12 @@ export default function Privacy({ cloud }: PageProps & { cloud: CloudState }) {
   const word = t('onboard.deleteWord')
   const signedIn = cloud.configured && !!cloud.session
 
-  const askDelete = () => { if (confirm(t('onboard.deleteAllConfirm'))) { setTyped(''); setConfirming(true) } }
+  const askDelete = () => {
+    if (confirm(t('onboard.deleteAllConfirm'))) {
+      setTyped('')
+      setConfirming(true)
+    }
+  }
   const deleteAll = async () => {
     if (typed.trim() !== word) return
     setBusy(true)
@@ -46,7 +59,11 @@ export default function Privacy({ cloud }: PageProps & { cloud: CloudState }) {
       await m.signOut()
       toast(t('onboard.deleted'))
       nav('/', { replace: true })
-    } catch { toast(t('cloud.failed')) } finally { setBusy(false) }
+    } catch {
+      toast(t('cloud.failed'))
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -79,29 +96,55 @@ export default function Privacy({ cloud }: PageProps & { cloud: CloudState }) {
         <h2>{t('ready.deleteTitle')}</h2>
         <p>{t('ready.deleteText')}</p>
         <ul className="prose-links">
-          <li><Jump to="delete-phone">{t('onboard.deleteAll')}</Jump></li>
-          <li>{signedIn ? <Jump to="delete-cloud">{t('onboard.deleteCloud')}</Jump> : <span>{t('onboard.deleteCloud')}: {t('ready.cloudSignIn')} <Link to="/more/cloud">{t('sync.title')}</Link></span>}</li>
+          <li>
+            <Jump to="delete-phone">{t('onboard.deleteAll')}</Jump>
+          </li>
+          <li>
+            {signedIn ? (
+              <Jump to="delete-cloud">{t('onboard.deleteCloud')}</Jump>
+            ) : (
+              <span>
+                {t('onboard.deleteCloud')}: {t('ready.cloudSignIn')} <Link to="/more/cloud">{t('sync.title')}</Link>
+              </span>
+            )}
+          </li>
         </ul>
       </div>
 
       <div className="card prose">
         <h2>{t('ready.contactTitle')}</h2>
-        <p>{t('ready.contact')} <a href={`mailto:${FEEDBACK_EMAIL}`}>{FEEDBACK_EMAIL}</a></p>
+        <p>
+          {t('ready.contact')} <a href={`mailto:${FEEDBACK_EMAIL}`}>{FEEDBACK_EMAIL}</a>
+        </p>
       </div>
 
       <div className="card" id="delete-phone">
         <h2>{t('onboard.deleteAll')}</h2>
-        <p className="muted small" style={{ marginTop: 0 }}>{t('onboard.deleteAllHint')}</p>
+        <p className="muted small" style={{ marginTop: 0 }}>
+          {t('onboard.deleteAllHint')}
+        </p>
         {!confirming ? (
-          <button type="button" className="btn danger block" disabled={busy} onClick={askDelete}>{t('onboard.deleteAll')}</button>
+          <button type="button" className="btn danger block" disabled={busy} onClick={askDelete}>
+            {t('onboard.deleteAll')}
+          </button>
         ) : (
           <>
             <Field label={t('onboard.typeDelete', { word })}>
-              <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus autoCapitalize="characters" autoComplete="off" />
+              <Input
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                autoFocus
+                autoCapitalize="characters"
+                autoComplete="off"
+              />
             </Field>
             <div className="btn-row">
-              <button type="button" className="btn" disabled={busy} onClick={() => setConfirming(false)}>{t('common.cancel')}</button>
-              <button type="button" className="btn danger" disabled={busy || typed.trim() !== word} onClick={deleteAll}>{t('common.delete')}</button>
+              <button type="button" className="btn" disabled={busy} onClick={() => setConfirming(false)}>
+                {t('common.cancel')}
+              </button>
+              <button type="button" className="btn danger" disabled={busy || typed.trim() !== word} onClick={deleteAll}>
+                {t('common.delete')}
+              </button>
             </div>
           </>
         )}
@@ -110,8 +153,12 @@ export default function Privacy({ cloud }: PageProps & { cloud: CloudState }) {
       {signedIn && (
         <div className="card" id="delete-cloud">
           <h2>{t('onboard.deleteCloud')}</h2>
-          <p className="muted small" style={{ marginTop: 0 }}>{t('onboard.deleteCloudHint')}</p>
-          <button type="button" className="btn danger block" disabled={busy} onClick={deleteCloud}>{t('onboard.deleteCloud')}</button>
+          <p className="muted small" style={{ marginTop: 0 }}>
+            {t('onboard.deleteCloudHint')}
+          </p>
+          <button type="button" className="btn danger block" disabled={busy} onClick={deleteCloud}>
+            {t('onboard.deleteCloud')}
+          </button>
         </div>
       )}
     </div>

@@ -22,7 +22,12 @@ export default function More({ s }: PageProps) {
       <div className="card pad0">
         <ul className="list">
           {items.map((i) => (
-            <li key={i.to}><Link to={i.to} className="row between grow"><span className="title">{i.label}</span><span className="meta">{i.sub} ›</span></Link></li>
+            <li key={i.to}>
+              <Link to={i.to} className="row between grow">
+                <span className="title">{i.label}</span>
+                <span className="meta">{i.sub} ›</span>
+              </Link>
+            </li>
           ))}
           <MoreExtras s={s} />
         </ul>

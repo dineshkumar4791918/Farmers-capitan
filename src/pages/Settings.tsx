@@ -23,11 +23,18 @@ export default function Settings({ s }: PageProps) {
   const [name, setName] = useState(s.farm.name)
   const [currency, setCurrency] = useState(s.farm.currency)
   const [language, setLang] = useState<Language>(s.farm.language)
-  const [weights, setWeights] = useState<Record<string, string>>(Object.fromEntries(SPECIES.map((k) => [k, String(s.farm.speciesWeights[k] ?? DEFAULT_SPECIES_WEIGHTS[k])])))
-  const [rates, setRates] = useState<Record<string, string>>(Object.fromEntries(SELL_SPECIES.map((k) => [k, fromPaise(marketRateFor(s.farm, k)?.perKgLive)])))
+  const [weights, setWeights] = useState<Record<string, string>>(
+    Object.fromEntries(SPECIES.map((k) => [k, String(s.farm.speciesWeights[k] ?? DEFAULT_SPECIES_WEIGHTS[k])])),
+  )
+  const [rates, setRates] = useState<Record<string, string>>(
+    Object.fromEntries(SELL_SPECIES.map((k) => [k, fromPaise(marketRateFor(s.farm, k)?.perKgLive)])),
+  )
   const save = async () => {
     const speciesWeights: Record<string, number> = {}
-    for (const k of SPECIES) { const v = parseFloat(weights[k]); speciesWeights[k] = v > 0 ? v : DEFAULT_SPECIES_WEIGHTS[k] }
+    for (const k of SPECIES) {
+      const v = parseFloat(weights[k])
+      speciesWeights[k] = v > 0 ? v : DEFAULT_SPECIES_WEIGHTS[k]
+    }
     // Market rates: a changed value is stamped with today's date; an unchanged one keeps its date.
     const marketRates = { ...(s.farm.marketRates ?? {}) }
     for (const k of SELL_SPECIES) {
@@ -35,51 +42,94 @@ export default function Settings({ s }: PageProps) {
       if (v > 0 && v !== marketRates[k]?.perKgLive) marketRates[k] = { perKgLive: v, enteredOn: s.today }
       else if (v <= 0) delete marketRates[k]
     }
-    await saveFarmSettings(db, role, s.farm.id, { name: name.trim() || s.farm.name, currency, language, speciesWeights, marketRates })
+    await saveFarmSettings(db, role, s.farm.id, {
+      name: name.trim() || s.farm.name,
+      currency,
+      language,
+      speciesWeights,
+      marketRates,
+    })
     setLanguage(language)
     toast(t('settings.saved'))
   }
   return (
     <div className="page stack">
       <PageHead title={t('settings.title')} back />
-      <OwnerOnly fallback={<p className="hint" style={{ margin: 0 }}>{t('fixes.settingsWorker')}</p>}>
-      <Field label={t('settings.farmName')}><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
+      <OwnerOnly
+        fallback={
+          <p className="hint" style={{ margin: 0 }}>
+            {t('fixes.settingsWorker')}
+          </p>
+        }
+      >
+        <Field label={t('settings.farmName')}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
       </OwnerOnly>
       <div className="field-row">
-        <Field label={t('settings.language')}><Select value={language} onChange={(e) => setLang(e.target.value as Language)} options={[{ value: 'en', label: t('settings.english') }, { value: 'ta', label: t('settings.tamil') }]} /></Field>
+        <Field label={t('settings.language')}>
+          <Select
+            value={language}
+            onChange={(e) => setLang(e.target.value as Language)}
+            options={[
+              { value: 'en', label: t('settings.english') },
+              { value: 'ta', label: t('settings.tamil') },
+            ]}
+          />
+        </Field>
         <OwnerOnly>
-        <Field label={t('settings.currency')}><Select value={currency} onChange={(e) => setCurrency(e.target.value)} options={['INR', 'LKR', 'USD', 'EUR', 'GBP', 'AED'].map((c) => ({ value: c, label: c }))} /></Field>
+          <Field label={t('settings.currency')}>
+            <Select
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value)}
+              options={['INR', 'LKR', 'USD', 'EUR', 'GBP', 'AED'].map((c) => ({ value: c, label: c }))}
+            />
+          </Field>
         </OwnerOnly>
       </div>
       <OwnerOnly>
-      <div className="card">
-        <h2>{t('settings.weights')}</h2>
-        <p className="muted small" style={{ marginTop: 0 }}>{t('settings.weightsHint')}</p>
-        <div className="field-row">
-          {SPECIES.map((k) => (
-            <Field key={k} label={t(`species.${k}`)}><NumberInput value={weights[k]} onChange={(e) => setWeights({ ...weights, [k]: e.target.value })} /></Field>
-          ))}
-        </div>
-      </div>
-      <div className="card">
-        <h2>{t('sell.settingsTitle')}</h2>
-        <p className="muted small" style={{ marginTop: 0 }}>{t('sell.settingsHint')}</p>
-        <div className="field-row">
-          {SELL_SPECIES.map((k) => {
-            const r = marketRateFor(s.farm, k)
-            const hint = r ? `${t('sell.entered')} ${dateShort(r.enteredOn)} · ${rateAge(r, s.today)} ${t('sell.daysOld')}${isRateStale(r, s.today) ? ` · ${t('sell.stale')}` : ''}` : t('sell.notSet')
-            return (
-              <Field key={k} label={`${t(`species.${k}`)} (${currency}/kg)`} hint={hint}>
-                <NumberInput value={rates[k]} onChange={(e) => setRates({ ...rates, [k]: e.target.value })} />
+        <div className="card">
+          <h2>{t('settings.weights')}</h2>
+          <p className="muted small" style={{ marginTop: 0 }}>
+            {t('settings.weightsHint')}
+          </p>
+          <div className="field-row">
+            {SPECIES.map((k) => (
+              <Field key={k} label={t(`species.${k}`)}>
+                <NumberInput value={weights[k]} onChange={(e) => setWeights({ ...weights, [k]: e.target.value })} />
               </Field>
-            )
-          })}
+            ))}
+          </div>
         </div>
-      </div>
+        <div className="card">
+          <h2>{t('sell.settingsTitle')}</h2>
+          <p className="muted small" style={{ marginTop: 0 }}>
+            {t('sell.settingsHint')}
+          </p>
+          <div className="field-row">
+            {SELL_SPECIES.map((k) => {
+              const r = marketRateFor(s.farm, k)
+              const hint = r
+                ? `${t('sell.entered')} ${dateShort(r.enteredOn)} · ${rateAge(r, s.today)} ${t('sell.daysOld')}${isRateStale(r, s.today) ? ` · ${t('sell.stale')}` : ''}`
+                : t('sell.notSet')
+              return (
+                <Field key={k} label={`${t(`species.${k}`)} (${currency}/kg)`} hint={hint}>
+                  <NumberInput value={rates[k]} onChange={(e) => setRates({ ...rates, [k]: e.target.value })} />
+                </Field>
+              )
+            })}
+          </div>
+        </div>
       </OwnerOnly>
-      <button className="btn primary block" onClick={save}>{t('common.save')}</button>
-      <OwnerOnly><GrowthCurvesCard s={s} /></OwnerOnly>
-      <OwnerOnly><HealthSchedulesCard s={s} /></OwnerOnly>
+      <button className="btn primary block" onClick={save}>
+        {t('common.save')}
+      </button>
+      <OwnerOnly>
+        <GrowthCurvesCard s={s} />
+      </OwnerOnly>
+      <OwnerOnly>
+        <HealthSchedulesCard s={s} />
+      </OwnerOnly>
     </div>
   )
 }

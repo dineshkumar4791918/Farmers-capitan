@@ -7,7 +7,11 @@ export function expectedDateFor(species: string, matingDate: string): string {
   return addDays(matingDate, GESTATION_DAYS[species] ?? 150)
 }
 
-export interface ExpectedBirth { breeding: Breeding; mother: Animal; daysLeft: number }
+export interface ExpectedBirth {
+  breeding: Breeding
+  mother: Animal
+  daysLeft: number
+}
 
 /** Pregnancies expected to deliver within `horizonDays`, or already past due. */
 export function expectedBirths(s: Snapshot, horizonDays = 14): ExpectedBirth[] {
@@ -24,10 +28,15 @@ export function expectedBirths(s: Snapshot, horizonDays = 14): ExpectedBirth[] {
 }
 
 export function offspringOf(s: Snapshot, motherId: string): Animal[] {
-  return s.animals.filter((a) => a.motherId === motherId).sort((a, b) => (b.dob ?? b.entryDate).localeCompare(a.dob ?? a.entryDate))
+  return s.animals
+    .filter((a) => a.motherId === motherId)
+    .sort((a, b) => (b.dob ?? b.entryDate).localeCompare(a.dob ?? a.entryDate))
 }
 
-export interface NewbornSpec { tagNo: string; sex: 'male' | 'female' }
+export interface NewbornSpec {
+  tagNo: string
+  sex: 'male' | 'female'
+}
 
 /** Build the animal rows for a litter. Pure, so it can be tested; ids are supplied by the caller. */
 export function buildOffspring(mother: Animal, birthDate: string, kids: NewbornSpec[], ids: string[]): Animal[] {

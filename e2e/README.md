@@ -24,19 +24,19 @@ Chromium of a different build than `@playwright/test` expects, point `PW_CHROMIU
 
 ## What is covered
 
-| Spec | Item | Checks |
-| --- | --- | --- |
-| `setup.spec.ts` | 5 | farm setup, walkthrough dismissed, Home in English and Tamil |
-| `feed-log.spec.ts` | 6 | feed log, duplicate prompt Replace / Add anyway, correct and delete from Today, timeline edit |
-| `today-by-day.spec.ts` | 7 | Today / Yesterday chips, date input, tab label with count, editing a back-dated entry |
-| `worker-guards.spec.ts` | 7 | pens read-only and Settings language-only on a worker phone |
-| `health-schedules.spec.ts` | 8 | default due list on Home, Done prefill, animal and batch Health plan, Settings edit and reset |
-| `rations.spec.ts` | 9 | ration sheet numbers, feed row, one bucket logged, ingredient stock, reports |
-| `sell-signal.spec.ts` | 3 | paying / costing / no verdict, Home count and link, stale rate |
-| `on-track.spec.ts` | 1 | batch verdict tiles against the Cobb 500 curve, Home line |
-| `report-problem.spec.ts` | 10 | More row, empty report sheet, mailto subject, Copy, crash switch inert in production |
-| `install-privacy.spec.ts` | 10 | iOS Add to Home Screen hint, Android Install button, Privacy facts in en and ta |
-| `crash.spec.ts` (dev) | 10 | boundary, tab bar, redacted report, Go Home with data intact, Tamil |
+| Spec                       | Item | Checks                                                                                        |
+| -------------------------- | ---- | --------------------------------------------------------------------------------------------- |
+| `setup.spec.ts`            | 5    | farm setup, walkthrough dismissed, Home in English and Tamil                                  |
+| `feed-log.spec.ts`         | 6    | feed log, duplicate prompt Replace / Add anyway, correct and delete from Today, timeline edit |
+| `today-by-day.spec.ts`     | 7    | Today / Yesterday chips, date input, tab label with count, editing a back-dated entry         |
+| `worker-guards.spec.ts`    | 7    | pens read-only and Settings language-only on a worker phone                                   |
+| `health-schedules.spec.ts` | 8    | default due list on Home, Done prefill, animal and batch Health plan, Settings edit and reset |
+| `rations.spec.ts`          | 9    | ration sheet numbers, feed row, one bucket logged, ingredient stock, reports                  |
+| `sell-signal.spec.ts`      | 3    | paying / costing / no verdict, Home count and link, stale rate                                |
+| `on-track.spec.ts`         | 1    | batch verdict tiles against the Cobb 500 curve, Home line                                     |
+| `report-problem.spec.ts`   | 10   | More row, empty report sheet, mailto subject, Copy, crash switch inert in production          |
+| `install-privacy.spec.ts`  | 10   | iOS Add to Home Screen hint, Android Install button, Privacy facts in en and ta               |
+| `crash.spec.ts` (dev)      | 10   | boundary, tab bar, redacted report, Go Home with data intact, Tamil                           |
 
 Every test also fails on any console error or uncaught page error (the crash spec allows the
 deliberate one) through the `noConsoleErrors` fixture in `helpers.ts`.

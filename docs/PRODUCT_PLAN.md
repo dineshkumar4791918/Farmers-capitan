@@ -17,11 +17,11 @@ reason next to it. The list is revisited only when real use changes our mind.
 A notebook can record what happened. The app exists to answer these three
 questions, in the units the farmer hears at the market.
 
-| # | Question | Who asks | Unit |
-|---|---|---|---|
-| D1 | Is this broiler batch on track for its age? | Broiler farmer, weekly | kg per bird at day N, deaths %, FCR |
-| D2 | What did this batch cost per kilo produced, so what is my break-even price? | Broiler farmer, before selling | ₹ per kg live weight |
-| D3 | Should I sell this goat now? | Meat goat farmer, monthly | ₹ per kg live weight |
+| #   | Question                                                                    | Who asks                       | Unit                                |
+| --- | --------------------------------------------------------------------------- | ------------------------------ | ----------------------------------- |
+| D1  | Is this broiler batch on track for its age?                                 | Broiler farmer, weekly         | kg per bird at day N, deaths %, FCR |
+| D2  | What did this batch cost per kilo produced, so what is my break-even price? | Broiler farmer, before selling | ₹ per kg live weight                |
+| D3  | Should I sell this goat now?                                                | Meat goat farmer, monthly      | ₹ per kg live weight                |
 
 Deferred questions (not built until D1–D3 are in real use): which goats to cull
 or not buy again; which ration gives the best gain per rupee; where the money
@@ -40,16 +40,17 @@ Reason: the weekly question every broiler farmer asks; uses data already logged.
   published performance guide), editable in Settings and per batch:
 
   | Day | Weight kg | Cum. FCR | Cum. mortality % |
-  |---|---|---|---|
-  | 7 | 0.19 | 0.90 | 1.0 |
-  | 14 | 0.49 | 1.10 | 1.5 |
-  | 21 | 0.95 | 1.25 | 2.0 |
-  | 28 | 1.52 | 1.40 | 2.5 |
-  | 35 | 2.16 | 1.52 | 3.0 |
-  | 42 | 2.85 | 1.65 | 3.5 |
+  | --- | --------- | -------- | ---------------- |
+  | 7   | 0.19      | 0.90     | 1.0              |
+  | 14  | 0.49      | 1.10     | 1.5              |
+  | 21  | 0.95      | 1.25     | 2.0              |
+  | 28  | 1.52      | 1.40     | 2.5              |
+  | 35  | 2.16      | 1.52     | 3.0              |
+  | 42  | 2.85      | 1.65     | 3.5              |
 
   Intermediate days are interpolated. A "generic" curve is offered for other
   breeds and the farmer can type in their own.
+
 - Batch age = days since entry date plus an optional "age at arrival" (day-old
   chicks arrive at day 0 or 1).
 - Batch page shows three verdicts against the curve for today: weight

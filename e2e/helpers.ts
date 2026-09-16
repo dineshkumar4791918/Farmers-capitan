@@ -20,10 +20,19 @@ export const CRASH_CONSOLE_ALLOW =
 export function toISO(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-export function today(): string { return toISO(new Date()) }
-export function daysAgo(n: number): string { const d = new Date(); d.setDate(d.getDate() - n); return toISO(d) }
+export function today(): string {
+  return toISO(new Date())
+}
+export function daysAgo(n: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() - n)
+  return toISO(d)
+}
 /** dd/mm/yy, as src/lib/format.ts dateShort renders it. */
-export function dateShort(iso: string): string { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y.slice(2)}` }
+export function dateShort(iso: string): string {
+  const [y, m, d] = iso.split('-')
+  return `${d}/${m}/${y.slice(2)}`
+}
 
 // ---- form helpers: the app wraps every control in <label class="field"><span>Label</span>…</label> ----
 
@@ -64,11 +73,23 @@ export async function noHorizontalOverflow(page: Page, width = 360): Promise<voi
 export async function dismissWalkthrough(page: Page): Promise<void> {
   const walk = page.locator('.walk')
   for (let i = 0; i < 5; i++) {
-    const shown = await walk.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)
+    const shown = await walk.waitFor({ state: 'visible', timeout: 2000 }).then(
+      () => true,
+      () => false,
+    )
     if (!shown) break
     const named = walk.getByRole('button', { name: /^(Skip|Close|Done|தவிர்)$/ })
-    if (await named.count()) await named.first().click().catch(() => {})
-    else if (await walk.locator('.walk-top button').count()) await walk.locator('.walk-top button').first().click().catch(() => {})
+    if (await named.count())
+      await named
+        .first()
+        .click()
+        .catch(() => {})
+    else if (await walk.locator('.walk-top button').count())
+      await walk
+        .locator('.walk-top button')
+        .first()
+        .click()
+        .catch(() => {})
     else await page.keyboard.press('Escape')
     await walk.waitFor({ state: 'hidden', timeout: 2000 }).catch(() => {})
   }
@@ -171,7 +192,12 @@ export async function addGoat(page: Page, tag: string, opts: GoatOpts = {}): Pro
   return new URL(page.url()).pathname
 }
 
-export interface BatchOpts { entryDate?: string; count: string; totalPrice?: string; pen?: string }
+export interface BatchOpts {
+  entryDate?: string
+  count: string
+  totalPrice?: string
+  pen?: string
+}
 
 /** Adds a chicken batch and returns its detail path (/batches/<id>). */
 export async function addBatch(page: Page, name: string, opts: BatchOpts): Promise<string> {
@@ -187,7 +213,11 @@ export async function addBatch(page: Page, name: string, opts: BatchOpts): Promi
   return new URL(page.url()).pathname
 }
 
-export interface FeedLogOpts { session?: 'morning' | 'noon' | 'evening'; date?: string; item?: string }
+export interface FeedLogOpts {
+  session?: 'morning' | 'noon' | 'evening'
+  date?: string
+  item?: string
+}
 
 /** Opens the Log screen, picks the target and saves a feed entry. Resolves once the form has closed. */
 export async function logFeed(page: Page, target: string, qty: string, opts: FeedLogOpts = {}): Promise<void> {
@@ -251,10 +281,20 @@ export async function asWorker(page: Page): Promise<void> {
         get.onsuccess = () => {
           const id = get.result[0].id
           const now = new Date().toISOString() // everything written so far counts as pushed
-          tx.objectStore('syncState').put({ farmId: id, role: 'worker', userId: 'u-worker', lastPulledAt: now, lastPushedAt: now, dirty: false })
+          tx.objectStore('syncState').put({
+            farmId: id,
+            role: 'worker',
+            userId: 'u-worker',
+            lastPulledAt: now,
+            lastPushedAt: now,
+            dirty: false,
+          })
         }
         tx.onerror = () => rej(tx.error)
-        tx.oncomplete = () => { db.close(); res() }
+        tx.oncomplete = () => {
+          db.close()
+          res()
+        }
       }
     })
   }, DB_NAME)
@@ -264,41 +304,54 @@ export async function asWorker(page: Page): Promise<void> {
 
 /** Reads the (single) farm row straight from IndexedDB. */
 export async function readFarm(page: Page): Promise<Record<string, unknown>> {
-  return page.evaluate(async (dbName) => new Promise<Record<string, unknown>>((res, rej) => {
-    const r = indexedDB.open(dbName)
-    r.onerror = () => rej(r.error)
-    r.onsuccess = () => {
-      const db = r.result
-      const g = db.transaction('farms').objectStore('farms').getAll()
-      g.onsuccess = () => { db.close(); res(g.result[0]) }
-      g.onerror = () => rej(g.error)
-    }
-  }), DB_NAME)
+  return page.evaluate(
+    async (dbName) =>
+      new Promise<Record<string, unknown>>((res, rej) => {
+        const r = indexedDB.open(dbName)
+        r.onerror = () => rej(r.error)
+        r.onsuccess = () => {
+          const db = r.result
+          const g = db.transaction('farms').objectStore('farms').getAll()
+          g.onsuccess = () => {
+            db.close()
+            res(g.result[0])
+          }
+          g.onerror = () => rej(g.error)
+        }
+      }),
+    DB_NAME,
+  )
 }
 
 /** Sets one nested value on the (single) farm row in IndexedDB, e.g. ['marketRates', 'goat', 'enteredOn']. */
 export async function setFarmValue(page: Page, path: string[], value: unknown): Promise<void> {
-  await page.evaluate(async ({ dbName, path, value }) => {
-    await new Promise<void>((res, rej) => {
-      const r = indexedDB.open(dbName)
-      r.onerror = () => rej(r.error)
-      r.onsuccess = () => {
-        const db = r.result
-        const tx = db.transaction('farms', 'readwrite')
-        const st = tx.objectStore('farms')
-        const g = st.getAll()
-        g.onsuccess = () => {
-          const f = g.result[0] as Record<string, unknown>
-          let o = f
-          for (const k of path.slice(0, -1)) o = (o[k] ??= {}) as Record<string, unknown>
-          o[path[path.length - 1]] = value
-          st.put(f)
+  await page.evaluate(
+    async ({ dbName, path, value }) => {
+      await new Promise<void>((res, rej) => {
+        const r = indexedDB.open(dbName)
+        r.onerror = () => rej(r.error)
+        r.onsuccess = () => {
+          const db = r.result
+          const tx = db.transaction('farms', 'readwrite')
+          const st = tx.objectStore('farms')
+          const g = st.getAll()
+          g.onsuccess = () => {
+            const f = g.result[0] as Record<string, unknown>
+            let o = f
+            for (const k of path.slice(0, -1)) o = (o[k] ??= {}) as Record<string, unknown>
+            o[path[path.length - 1]] = value
+            st.put(f)
+          }
+          tx.onerror = () => rej(tx.error)
+          tx.oncomplete = () => {
+            db.close()
+            res()
+          }
         }
-        tx.onerror = () => rej(tx.error)
-        tx.oncomplete = () => { db.close(); res() }
-      }
-    })
-  }, { dbName: DB_NAME, path, value })
+      })
+    },
+    { dbName: DB_NAME, path, value },
+  )
 }
 
 // ---- the test object: every test fails on a console error or page error ----
@@ -316,7 +369,9 @@ export const test = base.extend<Options & { noConsoleErrors: string[] }>({
   noConsoleErrors: [
     async ({ page, allowedErrors }, use) => {
       const errors: string[] = []
-      page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 300)) })
+      page.on('console', (m) => {
+        if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 300))
+      })
       page.on('pageerror', (e) => errors.push('pageerror: ' + e.message.slice(0, 300)))
       page.on('dialog', (d) => void d.accept()) // confirm() before a delete or a reset
       await use(errors)

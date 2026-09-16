@@ -4,20 +4,29 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UpdateBanner } from './UpdateBanner'
 import { bindUpdater, markNeedRefresh, resetAppUpdate } from '../lib/appUpdate'
 
-afterEach(() => { resetAppUpdate() })
+afterEach(() => {
+  resetAppUpdate()
+})
 
 describe('UpdateBanner', () => {
   it('renders nothing until a new service worker is waiting, then the line and its Update button', () => {
     render(<UpdateBanner />)
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    act(() => { markNeedRefresh() })
+    act(() => {
+      markNeedRefresh()
+    })
     expect(screen.getByRole('status')).toHaveTextContent('New version ready')
     expect(screen.getByRole('button', { name: 'Update' })).toBeEnabled()
   })
 
   it('Update hands over to the waiting worker with a reload, and shows Updating… meanwhile', async () => {
     let finish!: () => void
-    const updater = vi.fn(() => new Promise<void>((resolve) => { finish = resolve }))
+    const updater = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve
+        }),
+    )
     bindUpdater(updater)
     markNeedRefresh()
     render(<UpdateBanner />)
@@ -28,7 +37,9 @@ describe('UpdateBanner', () => {
     // A second tap while the reload is on its way does nothing.
     await userEvent.click(screen.getByRole('button', { name: 'Updating…' }))
     expect(updater).toHaveBeenCalledTimes(1)
-    await act(async () => { finish() })
+    await act(async () => {
+      finish()
+    })
   })
 
   it('returns to Update when the hand-over fails, so it can be tried again', async () => {

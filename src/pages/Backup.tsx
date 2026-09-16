@@ -23,13 +23,19 @@ export default function Backup({ s }: PageProps) {
         await nav.share({ files: [file], title: fname })
       } else {
         const url = URL.createObjectURL(file)
-        const a = document.createElement('a'); a.href = url; a.download = fname; a.click()
+        const a = document.createElement('a')
+        a.href = url
+        a.download = fname
+        a.click()
         setTimeout(() => URL.revokeObjectURL(url), 5000)
       }
-      markBackedUp(); setLast(lastBackupAt())
+      markBackedUp()
+      setLast(lastBackupAt())
     } catch (e) {
       if ((e as Error).name !== 'AbortError') toast(t('backup.failed'))
-    } finally { setBusy(false) }
+    } finally {
+      setBusy(false)
+    }
   }
 
   const doImport = async (f: File | undefined) => {
@@ -39,22 +45,38 @@ export default function Backup({ s }: PageProps) {
       const parsed = JSON.parse(await f.text()) as BackupFile
       await importBackup(parsed)
       toast(t('backup.restored'))
-    } catch { toast(t('backup.failed')) } finally { setBusy(false) }
+    } catch {
+      toast(t('backup.failed'))
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
     <div className="page stack">
       <PageHead title={t('backup.title')} back />
       <div className="card">
-        <div className="muted small">{t('backup.last')}: {last ? last.toLocaleString() : t('backup.never')}</div>
+        <div className="muted small">
+          {t('backup.last')}: {last ? last.toLocaleString() : t('backup.never')}
+        </div>
         <p className="muted small">{t('backup.hint')}</p>
-        <button className="btn primary block big" disabled={busy} onClick={doExport}>{t('backup.export')}</button>
+        <button className="btn primary block big" disabled={busy} onClick={doExport}>
+          {t('backup.export')}
+        </button>
       </div>
       <div className="card">
-        <p className="muted small" style={{ marginTop: 0 }}>{t('backup.warning')}</p>
+        <p className="muted small" style={{ marginTop: 0 }}>
+          {t('backup.warning')}
+        </p>
         <label className="btn block">
           {t('backup.import')}
-          <input type="file" accept="application/json,.json" hidden disabled={busy} onChange={(e) => doImport(e.target.files?.[0])} />
+          <input
+            type="file"
+            accept="application/json,.json"
+            hidden
+            disabled={busy}
+            onChange={(e) => doImport(e.target.files?.[0])}
+          />
         </label>
       </div>
     </div>

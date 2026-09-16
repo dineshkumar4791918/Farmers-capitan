@@ -5,7 +5,17 @@
 import type { FarmDB } from './db'
 import { newId } from './db'
 import type { Pen } from './types'
-import { keyOf, live, markDeleted, sameName, singleFlight, type DeleteResult, type Input, type SaveOptions, type SaveResult } from './writePath'
+import {
+  keyOf,
+  live,
+  markDeleted,
+  sameName,
+  singleFlight,
+  type DeleteResult,
+  type Input,
+  type SaveOptions,
+  type SaveResult,
+} from './writePath'
 
 export type PenInput = Input<Pen>
 export type PenSaveReason = 'required' | 'duplicate'
@@ -35,8 +45,14 @@ export function savePen(db: FarmDB, input: PenInput, opts: SaveOptions = {}): Pr
 
 /** Live active animals and batches whose current pen is `penId`. */
 export async function penOccupants(db: FarmDB, penId: string): Promise<number> {
-  const [animals, batches] = await Promise.all([db.animals.where('penId').equals(penId).toArray(), db.batches.where('penId').equals(penId).toArray()])
-  return live(animals).filter((a) => a.status === 'active').length + live(batches).filter((b) => b.status === 'active').length
+  const [animals, batches] = await Promise.all([
+    db.animals.where('penId').equals(penId).toArray(),
+    db.batches.where('penId').equals(penId).toArray(),
+  ])
+  return (
+    live(animals).filter((a) => a.status === 'active').length +
+    live(batches).filter((b) => b.status === 'active').length
+  )
 }
 
 /** Soft-deletes the pen; refused while an active animal or batch is in it. */
@@ -44,7 +60,7 @@ export function deletePen(db: FarmDB, id: string): Promise<DeleteResult<PenDelet
   return singleFlight(keyOf('pen-delete', id, []), async () => {
     const pen = await db.pens.get(id)
     if (!pen || pen.deletedAt) return { ok: false, reason: 'missing' }
-    if (await penOccupants(db, id) > 0) return { ok: false, reason: 'in_use' }
+    if ((await penOccupants(db, id)) > 0) return { ok: false, reason: 'in_use' }
     await markDeleted(db, 'pens', id)
     return { ok: true }
   })

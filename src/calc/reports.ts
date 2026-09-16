@@ -4,11 +4,20 @@ import { addDays, inclusiveDays, maxDate, minDate } from './dates'
 import { feedCoster } from './feed'
 import { feedLogDryKg, isRation } from './ration'
 
-export interface MonthRow { month: string; revenue: number; cost: number; profit: number }
+export interface MonthRow {
+  month: string
+  revenue: number
+  cost: number
+  profit: number
+}
 
-export function monthKey(date: string): string { return date.slice(0, 7) }
+export function monthKey(date: string): string {
+  return date.slice(0, 7)
+}
 
-export function monthStart(month: string): string { return `${month}-01` }
+export function monthStart(month: string): string {
+  return `${month}-01`
+}
 export function monthEnd(month: string): string {
   const [y, m] = month.split('-').map(Number)
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
@@ -30,7 +39,10 @@ export function lastMonths(today: string, n: number): string[] {
 export function monthlyCashFlow(s: Snapshot, months: string[]): MonthRow[] {
   const rows = new Map<string, MonthRow>()
   for (const m of months) rows.set(m, { month: m, revenue: 0, cost: 0, profit: 0 })
-  const add = (date: string, field: 'revenue' | 'cost', v: number) => { const r = rows.get(monthKey(date)); if (r) r[field] += v }
+  const add = (date: string, field: 'revenue' | 'cost', v: number) => {
+    const r = rows.get(monthKey(date))
+    if (r) r[field] += v
+  }
 
   for (const a of s.animals) {
     add(a.entryDate, 'cost', a.purchasePrice ?? 0)
@@ -75,7 +87,10 @@ export function feedUsage(s: Snapshot, from: string, to: string): FeedUsageRow[]
     const item = s.feedItems.find((f) => f.id === l.feedItemId)
     if (!item) continue
     let r = map.get(item.id)
-    if (!r) { r = { itemId: item.id, name: item.name, unit: item.unit, qty: 0, cost: 0, dryKg: 0, ration: isRation(item) }; map.set(item.id, r) }
+    if (!r) {
+      r = { itemId: item.id, name: item.name, unit: item.unit, qty: 0, cost: 0, dryKg: 0, ration: isRation(item) }
+      map.set(item.id, r)
+    }
     r.qty += l.qty
     r.cost += costOf(l)
     r.dryKg += feedLogDryKg(s, l)
@@ -83,7 +98,12 @@ export function feedUsage(s: Snapshot, from: string, to: string): FeedUsageRow[]
   return [...map.values()].sort((a, b) => b.cost - a.cost)
 }
 
-export interface OutputTotal { type: OutputType; unit: OutputUnit; qty: number; revenue: number }
+export interface OutputTotal {
+  type: OutputType
+  unit: OutputUnit
+  qty: number
+  revenue: number
+}
 
 export function outputTotals(s: Snapshot, from: string, to: string): OutputTotal[] {
   const map = new Map<string, OutputTotal>()
@@ -91,7 +111,10 @@ export function outputTotals(s: Snapshot, from: string, to: string): OutputTotal
     if (o.date < from || o.date > to) continue
     const k = `${o.type}:${o.unit}`
     let r = map.get(k)
-    if (!r) { r = { type: o.type, unit: o.unit, qty: 0, revenue: 0 }; map.set(k, r) }
+    if (!r) {
+      r = { type: o.type, unit: o.unit, qty: 0, revenue: 0 }
+      map.set(k, r)
+    }
     r.qty += o.qty
     if (o.disposition === 'sold') r.revenue += o.qty * (o.pricePerUnit ?? 0)
   }

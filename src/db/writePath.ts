@@ -34,7 +34,9 @@ const inFlight = new Map<string, Promise<unknown>>()
 export function singleFlight<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const running = inFlight.get(key) as Promise<T> | undefined
   if (running) return running
-  const p = fn().finally(() => { inFlight.delete(key) })
+  const p = fn().finally(() => {
+    inFlight.delete(key)
+  })
   inFlight.set(key, p)
   return p
 }

@@ -81,7 +81,8 @@ export interface Projection {
 /** Kilos sold from the batch so far, from the total weights recorded on "sold" events. */
 export function soldKilos(s: Snapshot, batchId: string): number {
   let kg = 0
-  for (const e of s.batchEvents) if (e.batchId === batchId && e.type === 'sold' && e.totalWeightKg) kg += e.totalWeightKg
+  for (const e of s.batchEvents)
+    if (e.batchId === batchId && e.type === 'sold' && e.totalWeightKg) kg += e.totalWeightKg
   return kg
 }
 
@@ -90,7 +91,8 @@ export function soldKilos(s: Snapshot, batchId: string): number {
  * Used when the batch has no kg feed logged yet. 0 when nothing has been bought.
  */
 export function farmFeedRate(s: Snapshot): number {
-  let qty = 0, cost = 0
+  let qty = 0,
+    cost = 0
   for (const f of feedStocks(s)) {
     if (f.item.unit !== 'kg' || f.purchasedQty <= 0) continue
     qty += f.purchasedQty
@@ -127,10 +129,15 @@ export function costPerKilo(s: Snapshot, batch: Batch, sum: TargetSummary): Cost
 
   let feedRate = 0
   let feedRateSource: FeedRateSource = 'none'
-  if (sum.feedQtyKg > 0) { feedRate = sum.feedCost / sum.feedQtyKg; feedRateSource = 'batch' }
-  else {
+  if (sum.feedQtyKg > 0) {
+    feedRate = sum.feedCost / sum.feedQtyKg
+    feedRateSource = 'batch'
+  } else {
     const farm = farmFeedRate(s)
-    if (farm > 0) { feedRate = farm; feedRateSource = 'farm' }
+    if (farm > 0) {
+      feedRate = farm
+      feedRateSource = 'farm'
+    }
   }
 
   const curve = curveForBatch(s.farm, batch)
@@ -138,12 +145,25 @@ export function costPerKilo(s: Snapshot, batch: Batch, sum: TargetSummary): Cost
   const defaultSaleDay = lastRow !== undefined && Number.isFinite(lastRow) ? Math.max(lastRow, day) : undefined
 
   return {
-    day, active, count, lastWeightKg, liveKg, soldKg, basis,
-    costBefore, costAfter,
-    perKgBefore: perKg(costBefore, kilos), perKgAfter: perKg(costAfter, kilos),
-    feedCost: sum.feedCost, feedQtyKg: sum.feedQtyKg, feedRate, feedRateSource,
-    sharedExpense: sum.sharedExpense, daysOnFarm: sum.daysOnFarm,
-    curve, defaultSaleDay,
+    day,
+    active,
+    count,
+    lastWeightKg,
+    liveKg,
+    soldKg,
+    basis,
+    costBefore,
+    costAfter,
+    perKgBefore: perKg(costBefore, kilos),
+    perKgAfter: perKg(costAfter, kilos),
+    feedCost: sum.feedCost,
+    feedQtyKg: sum.feedQtyKg,
+    feedRate,
+    feedRateSource,
+    sharedExpense: sum.sharedExpense,
+    daysOnFarm: sum.daysOnFarm,
+    curve,
+    defaultSaleDay,
   }
 }
 
@@ -188,10 +208,18 @@ export function projectTo(c: CostPerKilo, requestedDay: number): Projection | un
   const costBefore = c.costBefore + extraFeedCost
   const costAfter = costBefore + c.sharedExpense + extraShared
   return {
-    saleDay, daysAhead, weightKg: at.weightKg, count, liveKg,
-    extraFeedKg, extraFeedCost, extraShared,
-    costBefore, costAfter,
-    perKgBefore: perKg(costBefore, liveKg), perKgAfter: perKg(costAfter, liveKg),
+    saleDay,
+    daysAhead,
+    weightKg: at.weightKg,
+    count,
+    liveKg,
+    extraFeedKg,
+    extraFeedCost,
+    extraShared,
+    costBefore,
+    costAfter,
+    perKgBefore: perKg(costBefore, liveKg),
+    perKgAfter: perKg(costAfter, liveKg),
   }
 }
 
@@ -217,7 +245,9 @@ export function saleFigures(liveKg: number, cost: number, ratePerKg: number): Sa
   const revenue = liveKg * ratePerKg
   const profit = revenue - cost
   return {
-    liveKg, revenue, profit,
+    liveKg,
+    revenue,
+    profit,
     marginPct: revenue > 0 ? (profit / revenue) * 100 : undefined,
     breakEvenPerKg: perKg(cost, liveKg),
   }

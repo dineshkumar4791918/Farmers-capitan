@@ -6,8 +6,16 @@ import { FARM, snapshot, TODAY } from '../test/fixtures'
 
 const GOAT = { type: 'animal' as const, id: 'goat-1' }
 const existing: HealthLog = {
-  id: 'health-1', farmId: FARM.id, date: '2026-09-10', targetType: 'animal', targetId: GOAT.id,
-  type: 'vaccine', name: 'PPR', cost: 15000, nextDueDate: '2026-10-10', notes: 'left ear',
+  id: 'health-1',
+  farmId: FARM.id,
+  date: '2026-09-10',
+  targetType: 'animal',
+  targetId: GOAT.id,
+  type: 'vaccine',
+  name: 'PPR',
+  cost: 15000,
+  nextDueDate: '2026-10-10',
+  notes: 'left ear',
 }
 
 describe('HealthSheet', () => {
@@ -38,7 +46,15 @@ describe('HealthSheet', () => {
   })
 
   it('prefills the type, name and repeat from a schedule', () => {
-    render(<HealthSheet s={snapshot()} target={GOAT} open onClose={vi.fn()} prefill={{ type: 'deworm', name: 'Albendazole', repeatDays: 90 }} />)
+    render(
+      <HealthSheet
+        s={snapshot()}
+        target={GOAT}
+        open
+        onClose={vi.fn()}
+        prefill={{ type: 'deworm', name: 'Albendazole', repeatDays: 90 }}
+      />,
+    )
     expect(screen.getByLabelText('Type')).toHaveValue('deworm')
     expect(screen.getByLabelText('Medicine / vaccine')).toHaveValue('Albendazole')
     expect(screen.getByLabelText(/^Repeat in/)).toHaveValue('90')

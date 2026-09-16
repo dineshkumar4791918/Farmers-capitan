@@ -10,18 +10,26 @@ import { todayISO } from '../calc/dates'
 import { getRole, setRole } from '../sync/role'
 import { FARM, HAY, MAIZE } from '../test/fixtures'
 
-const both = () => { const s = useSnapshot(); return { s, f: useSummary(s) } }
+const both = () => {
+  const s = useSnapshot()
+  return { s, f: useSummary(s) }
+}
 const seed = async () => {
   await db.farms.add(FARM)
   await db.pens.bulkAdd([
-    { id: 'p2', farmId: FARM.id, name: 'Shed B' }, { id: 'p1', farmId: FARM.id, name: 'Shed A' },
+    { id: 'p2', farmId: FARM.id, name: 'Shed B' },
+    { id: 'p1', farmId: FARM.id, name: 'Shed A' },
     { id: 'p9', farmId: FARM.id, name: 'Old shed', deletedAt: '2026-09-01T00:00:00.000Z' },
   ])
   await db.feedItems.bulkAdd([MAIZE, HAY])
 }
 
-beforeEach(async () => { await wipeLocal() })
-afterEach(() => { setRole('owner') })
+beforeEach(async () => {
+  await wipeLocal()
+})
+afterEach(() => {
+  setRole('owner')
+})
 
 describe('useSnapshot', () => {
   it('is undefined while the tables load, then null when there is no farm', async () => {
@@ -47,19 +55,42 @@ describe('useSnapshot', () => {
     await seed()
     const { result, rerender } = renderHook(both)
     await waitFor(() => expect(result.current.s).toBeTruthy())
-    const before = result.current.s!, fBefore = result.current.f
+    const before = result.current.s!,
+      fBefore = result.current.f
     rerender()
     expect(result.current.s).toBe(before)
     expect(result.current.f).toBe(fBefore)
 
     await act(async () => {
-      await saveFeedLog(db, { farmId: FARM.id, date: before.today, session: 'morning', feedItemId: MAIZE.id, qty: 2, costAtLog: 0, targetType: 'pen', targetId: 'p1' })
+      await saveFeedLog(db, {
+        farmId: FARM.id,
+        date: before.today,
+        session: 'morning',
+        feedItemId: MAIZE.id,
+        qty: 2,
+        costAtLog: 0,
+        targetType: 'pen',
+        targetId: 'p1',
+      })
     })
     await waitFor(() => expect(result.current.s!.feedLogs).toHaveLength(1))
     const after = result.current.s!
     expect(after).not.toBe(before)
     expect(result.current.f).not.toBe(fBefore)
-    for (const key of ['pens', 'animals', 'batches', 'batchEvents', 'feedItems', 'feedPurchases', 'weightLogs', 'outputLogs', 'healthLogs', 'expenses', 'breedings', 'penMoves'] as const) {
+    for (const key of [
+      'pens',
+      'animals',
+      'batches',
+      'batchEvents',
+      'feedItems',
+      'feedPurchases',
+      'weightLogs',
+      'outputLogs',
+      'healthLogs',
+      'expenses',
+      'breedings',
+      'penMoves',
+    ] as const) {
       expect(after[key], key).toBe(before[key])
     }
     expect(after.farm).toBe(before.farm)

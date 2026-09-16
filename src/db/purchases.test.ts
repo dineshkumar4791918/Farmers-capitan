@@ -18,7 +18,10 @@ describe('saveFeedPurchase', () => {
     const r = await saveFeedPurchase(db, input)
     if (!r.ok) throw new Error('setup')
     expect(await db.feedPurchases.get(r.id)).toMatchObject(input)
-    expect(await saveFeedPurchase(db, { ...input, qty: 40, totalCost: 100000 }, { replaceId: r.id })).toEqual({ ok: true, id: r.id })
+    expect(await saveFeedPurchase(db, { ...input, qty: 40, totalCost: 100000 }, { replaceId: r.id })).toEqual({
+      ok: true,
+      id: r.id,
+    })
     expect(await db.feedPurchases.toArray()).toMatchObject([{ id: r.id, qty: 40, totalCost: 100000 }])
   })
 

@@ -68,7 +68,9 @@ test('the Settings card edits a row, the plan follows, and Reset restores the de
   await sheet(page).getByLabel('First due (days)').fill('110')
   await sheet(page).getByRole('button', { name: 'Save' }).click()
   await expect(sheet(page)).toHaveCount(0)
-  await expect(card.locator('.sched-row', { hasText: 'Enterotoxaemia' }).first()).toContainText('Vaccine · first at day 110 from birth · every 180 days')
+  await expect(card.locator('.sched-row', { hasText: 'Enterotoxaemia' }).first()).toContainText(
+    'Vaccine · first at day 110 from birth · every 180 days',
+  )
   await expect(card.getByRole('button', { name: 'Reset to defaults' })).toBeVisible()
 
   // The goat's plan moved from 28 days late (day 90) to 8 days late (day 110).
@@ -77,6 +79,8 @@ test('the Settings card edits a row, the plan follows, and Reset restores the de
 
   await page.goto('/more/settings')
   await card.getByRole('button', { name: 'Reset to defaults' }).click() // confirm() accepted by the fixture
-  await expect(card.locator('.sched-row', { hasText: 'Enterotoxaemia' }).first()).toContainText('first at day 90 from birth')
+  await expect(card.locator('.sched-row', { hasText: 'Enterotoxaemia' }).first()).toContainText(
+    'first at day 90 from birth',
+  )
   await expect(card.getByRole('button', { name: 'Reset to defaults' })).toHaveCount(0)
 })

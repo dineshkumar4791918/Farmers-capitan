@@ -2,8 +2,20 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { FarmDB } from './db'
 import {
-  canDeleteLog, canEditLog, dayKind, deleteLog, entriesOn, findDuplicateFeed, pickDay, findDuplicateOutput, findDuplicateWeight, isPending,
-  saveFeedLog, saveOutputLog, savePenMove, saveWeightLog,
+  canDeleteLog,
+  canEditLog,
+  dayKind,
+  deleteLog,
+  entriesOn,
+  findDuplicateFeed,
+  pickDay,
+  findDuplicateOutput,
+  findDuplicateWeight,
+  isPending,
+  saveFeedLog,
+  saveOutputLog,
+  savePenMove,
+  saveWeightLog,
 } from './logs'
 import type { FeedLog, OutputLog, WeightLog } from './types'
 import type { Snapshot } from '../calc/snapshot'
@@ -11,23 +23,54 @@ import { busyGate } from '../hooks/useBusy'
 
 let n = 0
 const fresh = () => new FarmDB(`logs-test-${Date.now()}-${++n}`)
-const FARM = 'farm-1', GOAT = 'goat-1', FEED = 'feed-1'
-const feedInput = (qty: number): Parameters<typeof saveFeedLog>[1] =>
-  ({ farmId: FARM, date: '2026-09-16', session: 'morning', feedItemId: FEED, qty, costAtLog: 0, targetType: 'animal', targetId: GOAT })
+const FARM = 'farm-1',
+  GOAT = 'goat-1',
+  FEED = 'feed-1'
+const feedInput = (qty: number): Parameters<typeof saveFeedLog>[1] => ({
+  farmId: FARM,
+  date: '2026-09-16',
+  session: 'morning',
+  feedItemId: FEED,
+  qty,
+  costAtLog: 0,
+  targetType: 'animal',
+  targetId: GOAT,
+})
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-const snapshotOf = (db: FarmDB): Promise<Snapshot> => (async () => {
-  const [feedLogs, weightLogs, outputLogs, healthLogs, batchEvents, penMoves, animals, batches, pens] = await Promise.all([
-    db.feedLogs.toArray(), db.weightLogs.toArray(), db.outputLogs.toArray(), db.healthLogs.toArray(), db.batchEvents.toArray(), db.penMoves.toArray(),
-    db.animals.toArray(), db.batches.toArray(), db.pens.toArray(),
-  ])
-  const live = <T extends { deletedAt?: string }>(rows: T[]) => rows.filter((r) => !r.deletedAt)
-  return {
-    farm: { id: FARM, name: 'F', currency: 'INR', language: 'en', speciesWeights: {}, createdAt: '' }, pens: live(pens), animals: live(animals), batches: live(batches),
-    batchEvents: live(batchEvents), feedItems: [], feedPurchases: [], feedLogs: live(feedLogs), weightLogs: live(weightLogs), outputLogs: live(outputLogs),
-    healthLogs: live(healthLogs), expenses: [], breedings: [], penMoves: live(penMoves), today: '2026-09-16',
-  }
-})()
+const snapshotOf = (db: FarmDB): Promise<Snapshot> =>
+  (async () => {
+    const [feedLogs, weightLogs, outputLogs, healthLogs, batchEvents, penMoves, animals, batches, pens] =
+      await Promise.all([
+        db.feedLogs.toArray(),
+        db.weightLogs.toArray(),
+        db.outputLogs.toArray(),
+        db.healthLogs.toArray(),
+        db.batchEvents.toArray(),
+        db.penMoves.toArray(),
+        db.animals.toArray(),
+        db.batches.toArray(),
+        db.pens.toArray(),
+      ])
+    const live = <T extends { deletedAt?: string }>(rows: T[]) => rows.filter((r) => !r.deletedAt)
+    return {
+      farm: { id: FARM, name: 'F', currency: 'INR', language: 'en', speciesWeights: {}, createdAt: '' },
+      pens: live(pens),
+      animals: live(animals),
+      batches: live(batches),
+      batchEvents: live(batchEvents),
+      feedItems: [],
+      feedPurchases: [],
+      feedLogs: live(feedLogs),
+      weightLogs: live(weightLogs),
+      outputLogs: live(outputLogs),
+      healthLogs: live(healthLogs),
+      expenses: [],
+      breedings: [],
+      penMoves: live(penMoves),
+      today: '2026-09-16',
+    }
+  })()
 
 describe('double-tap guard', () => {
   it('two rapid calls to the feed save path create one row; a later call creates another', async () => {
@@ -43,7 +86,11 @@ describe('double-tap guard', () => {
     const states: boolean[] = []
     const gate = busyGate((b) => states.push(b))
     let calls = 0
-    const job = async () => { calls++; await sleep(10); return 'done' }
+    const job = async () => {
+      calls++
+      await sleep(10)
+      return 'done'
+    }
     const first = gate.run(job)
     expect(gate.isBusy()).toBe(true)
     const second = gate.run(job)
@@ -58,22 +105,86 @@ describe('double-tap guard', () => {
 })
 
 describe('duplicate detection', () => {
-  const base: FeedLog = { id: 'a', farmId: FARM, date: '2026-09-16', session: 'morning', feedItemId: FEED, qty: 4, targetType: 'animal', targetId: GOAT }
+  const base: FeedLog = {
+    id: 'a',
+    farmId: FARM,
+    date: '2026-09-16',
+    session: 'morning',
+    feedItemId: FEED,
+    qty: 4,
+    targetType: 'animal',
+    targetId: GOAT,
+  }
   it('finds a feed log for the same target, session and date, not for another session, date, target or a deleted row', () => {
     const logs: FeedLog[] = [base, { ...base, id: 'del', deletedAt: '2026-09-16T10:00:00Z' }]
-    expect(findDuplicateFeed(logs, { targetType: 'animal', targetId: GOAT, date: '2026-09-16', session: 'morning' })?.id).toBe('a')
-    expect(findDuplicateFeed(logs, { targetType: 'animal', targetId: GOAT, date: '2026-09-16', session: 'evening' })).toBeUndefined()
-    expect(findDuplicateFeed(logs, { targetType: 'animal', targetId: GOAT, date: '2026-09-15', session: 'morning' })).toBeUndefined()
-    expect(findDuplicateFeed(logs, { targetType: 'pen', targetId: GOAT, date: '2026-09-16', session: 'morning' })).toBeUndefined()
-    expect(findDuplicateFeed(logs, { targetType: 'animal', targetId: GOAT, date: '2026-09-16', session: 'morning' }, 'a')).toBeUndefined()
-    expect(findDuplicateFeed([logs[1]], { targetType: 'animal', targetId: GOAT, date: '2026-09-16', session: 'morning' })).toBeUndefined()
+    expect(
+      findDuplicateFeed(logs, { targetType: 'animal', targetId: GOAT, date: '2026-09-16', session: 'morning' })?.id,
+    ).toBe('a')
+    expect(
+      findDuplicateFeed(logs, { targetType: 'animal', targetId: GOAT, date: '2026-09-16', session: 'evening' }),
+    ).toBeUndefined()
+    expect(
+      findDuplicateFeed(logs, { targetType: 'animal', targetId: GOAT, date: '2026-09-15', session: 'morning' }),
+    ).toBeUndefined()
+    expect(
+      findDuplicateFeed(logs, { targetType: 'pen', targetId: GOAT, date: '2026-09-16', session: 'morning' }),
+    ).toBeUndefined()
+    expect(
+      findDuplicateFeed(logs, { targetType: 'animal', targetId: GOAT, date: '2026-09-16', session: 'morning' }, 'a'),
+    ).toBeUndefined()
+    expect(
+      findDuplicateFeed([logs[1]], { targetType: 'animal', targetId: GOAT, date: '2026-09-16', session: 'morning' }),
+    ).toBeUndefined()
   })
   it('matches output logs on type and session, and weight logs on target and date', () => {
-    const milk: OutputLog = { id: 'm', farmId: FARM, date: '2026-09-16', session: 'morning', targetType: 'animal', targetId: GOAT, type: 'milk', qty: 1.5, unit: 'litre', disposition: 'sold' }
-    expect(findDuplicateOutput([milk], { targetType: 'animal', targetId: GOAT, date: '2026-09-16', type: 'milk', session: 'morning' })?.id).toBe('m')
-    expect(findDuplicateOutput([milk], { targetType: 'animal', targetId: GOAT, date: '2026-09-16', type: 'milk', session: 'evening' })).toBeUndefined()
-    expect(findDuplicateOutput([milk], { targetType: 'animal', targetId: GOAT, date: '2026-09-16', type: 'manure', session: undefined })).toBeUndefined()
-    const w: WeightLog = { id: 'w', farmId: FARM, date: '2026-09-16', targetType: 'animal', targetId: GOAT, weightKg: 20, method: 'scale' }
+    const milk: OutputLog = {
+      id: 'm',
+      farmId: FARM,
+      date: '2026-09-16',
+      session: 'morning',
+      targetType: 'animal',
+      targetId: GOAT,
+      type: 'milk',
+      qty: 1.5,
+      unit: 'litre',
+      disposition: 'sold',
+    }
+    expect(
+      findDuplicateOutput([milk], {
+        targetType: 'animal',
+        targetId: GOAT,
+        date: '2026-09-16',
+        type: 'milk',
+        session: 'morning',
+      })?.id,
+    ).toBe('m')
+    expect(
+      findDuplicateOutput([milk], {
+        targetType: 'animal',
+        targetId: GOAT,
+        date: '2026-09-16',
+        type: 'milk',
+        session: 'evening',
+      }),
+    ).toBeUndefined()
+    expect(
+      findDuplicateOutput([milk], {
+        targetType: 'animal',
+        targetId: GOAT,
+        date: '2026-09-16',
+        type: 'manure',
+        session: undefined,
+      }),
+    ).toBeUndefined()
+    const w: WeightLog = {
+      id: 'w',
+      farmId: FARM,
+      date: '2026-09-16',
+      targetType: 'animal',
+      targetId: GOAT,
+      weightKg: 20,
+      method: 'scale',
+    }
     expect(findDuplicateWeight([w], { targetType: 'animal', targetId: GOAT, date: '2026-09-16' })?.id).toBe('w')
     expect(findDuplicateWeight([w], { targetType: 'animal', targetId: GOAT, date: '2026-09-17' })).toBeUndefined()
   })
@@ -83,11 +194,48 @@ describe('duplicate detection', () => {
     await saveFeedLog(db, feedInput(1), { replaceId: id })
     expect(await db.feedLogs.count()).toBe(1)
     expect((await db.feedLogs.get(id))!.qty).toBe(1)
-    const wid = await saveWeightLog(db, { farmId: FARM, date: '2026-09-16', targetType: 'animal', targetId: GOAT, weightKg: 20, method: 'scale' })
-    await saveWeightLog(db, { farmId: FARM, date: '2026-09-16', targetType: 'animal', targetId: GOAT, weightKg: 21, method: 'estimate' }, { replaceId: wid })
+    const wid = await saveWeightLog(db, {
+      farmId: FARM,
+      date: '2026-09-16',
+      targetType: 'animal',
+      targetId: GOAT,
+      weightKg: 20,
+      method: 'scale',
+    })
+    await saveWeightLog(
+      db,
+      { farmId: FARM, date: '2026-09-16', targetType: 'animal', targetId: GOAT, weightKg: 21, method: 'estimate' },
+      { replaceId: wid },
+    )
     expect(await db.weightLogs.toArray()).toMatchObject([{ id: wid, weightKg: 21, method: 'estimate' }])
-    const oid = await saveOutputLog(db, { farmId: FARM, date: '2026-09-16', session: 'morning', targetType: 'animal', targetId: GOAT, type: 'milk', qty: 1, unit: 'litre', pricePerUnit: 6000, disposition: 'sold' })
-    await saveOutputLog(db, { farmId: FARM, date: '2026-09-16', session: 'morning', targetType: 'animal', targetId: GOAT, type: 'milk', qty: 2, unit: 'litre', pricePerUnit: undefined, disposition: 'home' }, { replaceId: oid })
+    const oid = await saveOutputLog(db, {
+      farmId: FARM,
+      date: '2026-09-16',
+      session: 'morning',
+      targetType: 'animal',
+      targetId: GOAT,
+      type: 'milk',
+      qty: 1,
+      unit: 'litre',
+      pricePerUnit: 6000,
+      disposition: 'sold',
+    })
+    await saveOutputLog(
+      db,
+      {
+        farmId: FARM,
+        date: '2026-09-16',
+        session: 'morning',
+        targetType: 'animal',
+        targetId: GOAT,
+        type: 'milk',
+        qty: 2,
+        unit: 'litre',
+        pricePerUnit: undefined,
+        disposition: 'home',
+      },
+      { replaceId: oid },
+    )
     const o = (await db.outputLogs.get(oid))!
     expect(o).toMatchObject({ qty: 2, disposition: 'home' })
     expect(o.pricePerUnit).toBeUndefined()
@@ -95,8 +243,9 @@ describe('duplicate detection', () => {
 })
 
 describe('edit permission', () => {
-  const me = 'u-worker', other = 'u-owner'
-  it('a worker edits own rows and rows without an author, not another member\'s; an owner edits anything', () => {
+  const me = 'u-worker',
+    other = 'u-owner'
+  it("a worker edits own rows and rows without an author, not another member's; an owner edits anything", () => {
     expect(canEditLog({ createdBy: me }, 'worker', me)).toBe(true)
     expect(canEditLog({}, 'worker', me)).toBe(true)
     expect(canEditLog({ createdBy: other }, 'worker', me)).toBe(false)
@@ -125,7 +274,14 @@ describe('pending mark and today list', () => {
     const db = fresh()
     const a = await saveFeedLog(db, feedInput(4))
     await sleep(3)
-    const w = await saveWeightLog(db, { farmId: FARM, date: '2026-09-16', targetType: 'animal', targetId: GOAT, weightKg: 20, method: 'scale' })
+    const w = await saveWeightLog(db, {
+      farmId: FARM,
+      date: '2026-09-16',
+      targetType: 'animal',
+      targetId: GOAT,
+      weightKg: 20,
+      method: 'scale',
+    })
     await saveFeedLog(db, { ...feedInput(4), date: '2026-09-15' })
     const gone = await saveFeedLog(db, { ...feedInput(2), session: 'evening' })
     await deleteLog(db, { kind: 'feed', row: (await db.feedLogs.get(gone))! })
@@ -141,7 +297,14 @@ describe('day filter on the Today tab (item 7)', () => {
     const todayFeed = await saveFeedLog(db, feedInput(4))
     const y1 = await saveFeedLog(db, { ...feedInput(3), date: '2026-09-15' })
     await sleep(3)
-    const y2 = await saveWeightLog(db, { farmId: FARM, date: '2026-09-15', targetType: 'animal', targetId: GOAT, weightKg: 19, method: 'scale' })
+    const y2 = await saveWeightLog(db, {
+      farmId: FARM,
+      date: '2026-09-15',
+      targetType: 'animal',
+      targetId: GOAT,
+      weightKg: 19,
+      method: 'scale',
+    })
     await sleep(3)
     const gone = await saveFeedLog(db, { ...feedInput(1), date: '2026-09-15', session: 'evening' })
     await deleteLog(db, { kind: 'feed', row: (await db.feedLogs.get(gone))! })
@@ -165,20 +328,49 @@ describe('day filter on the Today tab (item 7)', () => {
 })
 
 describe('pen moves', () => {
-  it('saving, editing and deleting the latest move keeps the animal\'s pen in step', async () => {
+  it("saving, editing and deleting the latest move keeps the animal's pen in step", async () => {
     const db = fresh()
-    await db.animals.add({ id: GOAT, farmId: FARM, tagNo: 'G-1', species: 'goat', sex: 'female', entryDate: '2026-08-01', entryType: 'purchased', purchasePrice: 0, penId: 'pen-a', status: 'active' })
-    const first = await savePenMove(db, { farmId: FARM, targetType: 'animal', targetId: GOAT, date: '2026-09-10', fromPenId: 'pen-a', penId: 'pen-b' }, [])
+    await db.animals.add({
+      id: GOAT,
+      farmId: FARM,
+      tagNo: 'G-1',
+      species: 'goat',
+      sex: 'female',
+      entryDate: '2026-08-01',
+      entryType: 'purchased',
+      purchasePrice: 0,
+      penId: 'pen-a',
+      status: 'active',
+    })
+    const first = await savePenMove(
+      db,
+      { farmId: FARM, targetType: 'animal', targetId: GOAT, date: '2026-09-10', fromPenId: 'pen-a', penId: 'pen-b' },
+      [],
+    )
     expect((await db.animals.get(GOAT))!.penId).toBe('pen-b')
     let s = await snapshotOf(db)
-    const second = await savePenMove(db, { farmId: FARM, targetType: 'animal', targetId: GOAT, date: '2026-09-16', fromPenId: 'pen-b', penId: 'pen-c' }, s.penMoves)
+    const second = await savePenMove(
+      db,
+      { farmId: FARM, targetType: 'animal', targetId: GOAT, date: '2026-09-16', fromPenId: 'pen-b', penId: 'pen-c' },
+      s.penMoves,
+    )
     expect((await db.animals.get(GOAT))!.penId).toBe('pen-c')
     // Correcting the latest move's pen follows through; correcting an older one does not.
     s = await snapshotOf(db)
-    await savePenMove(db, { farmId: FARM, targetType: 'animal', targetId: GOAT, date: '2026-09-16', fromPenId: 'pen-b', penId: 'pen-d' }, s.penMoves, { replaceId: second })
+    await savePenMove(
+      db,
+      { farmId: FARM, targetType: 'animal', targetId: GOAT, date: '2026-09-16', fromPenId: 'pen-b', penId: 'pen-d' },
+      s.penMoves,
+      { replaceId: second },
+    )
     expect((await db.animals.get(GOAT))!.penId).toBe('pen-d')
     s = await snapshotOf(db)
-    await savePenMove(db, { farmId: FARM, targetType: 'animal', targetId: GOAT, date: '2026-09-10', fromPenId: 'pen-a', penId: 'pen-x' }, s.penMoves, { replaceId: first })
+    await savePenMove(
+      db,
+      { farmId: FARM, targetType: 'animal', targetId: GOAT, date: '2026-09-10', fromPenId: 'pen-a', penId: 'pen-x' },
+      s.penMoves,
+      { replaceId: first },
+    )
     expect((await db.animals.get(GOAT))!.penId).toBe('pen-d')
     // Deleting the latest move puts the animal back where the previous move left it.
     s = await snapshotOf(db)

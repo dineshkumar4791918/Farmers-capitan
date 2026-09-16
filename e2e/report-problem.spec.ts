@@ -5,7 +5,11 @@ import { addGoat, bodyText, expect, noHorizontalOverflow, setupFarm, sheet, test
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string
 
-test('More has the row; the sheet shows what would be sent, mails it, or copies it', async ({ page, context, baseURL }) => {
+test('More has the row; the sheet shows what would be sent, mails it, or copies it', async ({
+  page,
+  context,
+  baseURL,
+}) => {
   await setupFarm(page, 'Hill farm')
   const goat = await addGoat(page, 'G-1', { entryDate: '2026-08-01', purchasePrice: '6000' })
 
@@ -24,7 +28,13 @@ test('More has the row; the sheet shows what would be sent, mails it, or copies 
   await expect(pre).toContainText(`Version: ${VERSION}`)
   await expect(pre).not.toContainText(/G-1|Hill farm/)
   const mailto = await sh.locator('a.btn.primary', { hasText: 'Send by email' }).getAttribute('href')
-  expect(mailto).toMatch(new RegExp('^mailto:[^?]+@[^?]+\\?subject=' + encodeURIComponent(`Farmers Captain problem report v${VERSION}`).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '&body='))
+  expect(mailto).toMatch(
+    new RegExp(
+      '^mailto:[^?]+@[^?]+\\?subject=' +
+        encodeURIComponent(`Farmers Captain problem report v${VERSION}`).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
+        '&body=',
+    ),
+  )
   await expect(sh.getByRole('button', { name: 'Copy' })).toHaveCount(1)
   await expect(sh.getByRole('button', { name: 'Cancel' })).toHaveCount(1)
   await noHorizontalOverflow(page)

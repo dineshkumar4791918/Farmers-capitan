@@ -5,27 +5,53 @@
 import type { FarmDB } from './db'
 import { newId } from './db'
 import type { Expense } from './types'
-import { keyOf, markDeleted, singleFlight, type DeleteResult, type Input, type SaveOptions, type SaveResult } from './writePath'
+import {
+  keyOf,
+  markDeleted,
+  singleFlight,
+  type DeleteResult,
+  type Input,
+  type SaveOptions,
+  type SaveResult,
+} from './writePath'
 
 export type ExpenseInput = Input<Expense>
 export type ExpenseSaveReason = 'required' | 'period'
 
 /** Record an expense, or correct one when `replaceId` is given. Notes are trimmed; empty notes are dropped. */
-export function saveExpense(db: FarmDB, input: ExpenseInput, opts: SaveOptions = {}): Promise<SaveResult<ExpenseSaveReason>> {
-  return singleFlight(keyOf('expense', opts.replaceId, [input.targetType, input.targetId, input.category, input.amount, input.periodStart, input.periodEnd]), async () => {
-    if (!(input.amount > 0) || !input.periodStart || !input.periodEnd) return { ok: false, reason: 'required' }
-    if (input.targetType !== 'farm' && !input.targetId) return { ok: false, reason: 'required' }
-    if (input.periodEnd < input.periodStart) return { ok: false, reason: 'period' }
-    const row = { ...input, targetId: input.targetType === 'farm' ? undefined : input.targetId, notes: input.notes?.trim() || undefined }
-    if (opts.replaceId) {
-      const { farmId: _f, ...changes } = row
-      await db.expenses.update(opts.replaceId, changes)
-      return { ok: true, id: opts.replaceId }
-    }
-    const id = newId()
-    await db.expenses.add({ id, ...row })
-    return { ok: true, id }
-  })
+export function saveExpense(
+  db: FarmDB,
+  input: ExpenseInput,
+  opts: SaveOptions = {},
+): Promise<SaveResult<ExpenseSaveReason>> {
+  return singleFlight(
+    keyOf('expense', opts.replaceId, [
+      input.targetType,
+      input.targetId,
+      input.category,
+      input.amount,
+      input.periodStart,
+      input.periodEnd,
+    ]),
+    async () => {
+      if (!(input.amount > 0) || !input.periodStart || !input.periodEnd) return { ok: false, reason: 'required' }
+      if (input.targetType !== 'farm' && !input.targetId) return { ok: false, reason: 'required' }
+      if (input.periodEnd < input.periodStart) return { ok: false, reason: 'period' }
+      const row = {
+        ...input,
+        targetId: input.targetType === 'farm' ? undefined : input.targetId,
+        notes: input.notes?.trim() || undefined,
+      }
+      if (opts.replaceId) {
+        const { farmId: _f, ...changes } = row
+        await db.expenses.update(opts.replaceId, changes)
+        return { ok: true, id: opts.replaceId }
+      }
+      const id = newId()
+      await db.expenses.add({ id, ...row })
+      return { ok: true, id }
+    },
+  )
 }
 
 /** Soft-deletes the expense. */

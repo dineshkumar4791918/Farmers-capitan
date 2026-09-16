@@ -12,7 +12,10 @@ const cache = new Map<string, Intl.NumberFormat>()
 function nf(key: string, opts: Intl.NumberFormatOptions): Intl.NumberFormat {
   const k = `${locale}|${key}`
   let f = cache.get(k)
-  if (!f) { f = new Intl.NumberFormat(locale, opts); cache.set(k, f) }
+  if (!f) {
+    f = new Intl.NumberFormat(locale, opts)
+    cache.set(k, f)
+  }
   return f
 }
 
@@ -20,7 +23,12 @@ function nf(key: string, opts: Intl.NumberFormatOptions): Intl.NumberFormat {
 export function money(paise: number, opts: { sign?: boolean; decimals?: number } = {}): string {
   const d = opts.decimals ?? 0
   const rupees = Math.round(paise) / 100
-  const s = nf(`cur|${currency}|${d}`, { style: 'currency', currency, minimumFractionDigits: d, maximumFractionDigits: d }).format(Math.abs(rupees))
+  const s = nf(`cur|${currency}|${d}`, {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: d,
+    maximumFractionDigits: d,
+  }).format(Math.abs(rupees))
   if (rupees < 0) return `-${s}`
   return opts.sign && rupees > 0 ? `+${s}` : s
 }
@@ -44,4 +52,6 @@ export function dateShort(iso: string, today?: string): string {
   return `${d}/${m}/${y.slice(2)}`
 }
 
-export function ago(iso: string, today: string): number { return daysBetween(iso, today) }
+export function ago(iso: string, today: string): number {
+  return daysBetween(iso, today)
+}

@@ -5,24 +5,39 @@
 import type { FarmDB } from './db'
 import { newId } from './db'
 import type { FeedPurchase } from './types'
-import { keyOf, markDeleted, singleFlight, type DeleteResult, type Input, type SaveOptions, type SaveResult } from './writePath'
+import {
+  keyOf,
+  markDeleted,
+  singleFlight,
+  type DeleteResult,
+  type Input,
+  type SaveOptions,
+  type SaveResult,
+} from './writePath'
 
 export type FeedPurchaseInput = Input<FeedPurchase>
 export type FeedPurchaseSaveReason = 'required'
 
 /** Record a purchase, or correct one when `replaceId` is given. */
-export function saveFeedPurchase(db: FarmDB, input: FeedPurchaseInput, opts: SaveOptions = {}): Promise<SaveResult<FeedPurchaseSaveReason>> {
-  return singleFlight(keyOf('purchase', opts.replaceId, [input.feedItemId, input.date, input.qty, input.totalCost]), async () => {
-    if (!input.feedItemId || !input.date || !(input.qty > 0)) return { ok: false, reason: 'required' }
-    if (opts.replaceId) {
-      const { farmId: _f, ...changes } = input
-      await db.feedPurchases.update(opts.replaceId, changes)
-      return { ok: true, id: opts.replaceId }
-    }
-    const id = newId()
-    await db.feedPurchases.add({ id, ...input })
-    return { ok: true, id }
-  })
+export function saveFeedPurchase(
+  db: FarmDB,
+  input: FeedPurchaseInput,
+  opts: SaveOptions = {},
+): Promise<SaveResult<FeedPurchaseSaveReason>> {
+  return singleFlight(
+    keyOf('purchase', opts.replaceId, [input.feedItemId, input.date, input.qty, input.totalCost]),
+    async () => {
+      if (!input.feedItemId || !input.date || !(input.qty > 0)) return { ok: false, reason: 'required' }
+      if (opts.replaceId) {
+        const { farmId: _f, ...changes } = input
+        await db.feedPurchases.update(opts.replaceId, changes)
+        return { ok: true, id: opts.replaceId }
+      }
+      const id = newId()
+      await db.feedPurchases.add({ id, ...input })
+      return { ok: true, id }
+    },
+  )
 }
 
 /** Soft-deletes the purchase. */

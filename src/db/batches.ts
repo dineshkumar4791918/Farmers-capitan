@@ -5,7 +5,15 @@
 import type { FarmDB } from './db'
 import { newId } from './db'
 import type { Batch } from './types'
-import { keyOf, markDeleted, singleFlight, type DeleteResult, type Input, type SaveOptions, type SaveResult } from './writePath'
+import {
+  keyOf,
+  markDeleted,
+  singleFlight,
+  type DeleteResult,
+  type Input,
+  type SaveOptions,
+  type SaveResult,
+} from './writePath'
 
 /** What the batch form saves: everything but the status block, which only closeBatch / reopenBatch change. */
 export type BatchInput = Omit<Input<Batch>, 'status' | 'closedDate'>
@@ -18,17 +26,25 @@ export type BatchStatusReason = 'missing' | 'closed' | 'active'
  */
 export function saveBatch(db: FarmDB, input: BatchInput, opts: SaveOptions = {}): Promise<SaveResult<BatchSaveReason>> {
   const name = input.name.trim()
-  return singleFlight(keyOf('batch', opts.replaceId, [input.farmId, name, input.entryDate, input.initialCount]), async () => {
-    if (!name || !(input.initialCount > 0) || !input.entryDate) return { ok: false, reason: 'required' }
-    const stored = opts.replaceId ? await db.batches.get(opts.replaceId) : undefined
-    const id = opts.replaceId ?? newId()
-    const row: Batch = {
-      ...input, id, name, notes: input.notes?.trim() || undefined, penId: input.penId || undefined,
-      status: stored?.status ?? 'active', closedDate: stored?.closedDate,
-    }
-    await db.batches.put(row)
-    return { ok: true, id }
-  })
+  return singleFlight(
+    keyOf('batch', opts.replaceId, [input.farmId, name, input.entryDate, input.initialCount]),
+    async () => {
+      if (!name || !(input.initialCount > 0) || !input.entryDate) return { ok: false, reason: 'required' }
+      const stored = opts.replaceId ? await db.batches.get(opts.replaceId) : undefined
+      const id = opts.replaceId ?? newId()
+      const row: Batch = {
+        ...input,
+        id,
+        name,
+        notes: input.notes?.trim() || undefined,
+        penId: input.penId || undefined,
+        status: stored?.status ?? 'active',
+        closedDate: stored?.closedDate,
+      }
+      await db.batches.put(row)
+      return { ok: true, id }
+    },
+  )
 }
 
 /** Closes an active batch on `closedDate`; a closed batch is left as it is. */

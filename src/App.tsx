@@ -38,7 +38,10 @@ const Backup = lazy(() => import('./pages/Backup'))
 const Reports = lazy(() => import('./pages/Reports'))
 const Privacy = lazy(() => import('./pages/Privacy'))
 
-export interface PageProps { s: Snapshot; f: FarmSummary }
+export interface PageProps {
+  s: Snapshot
+  f: FarmSummary
+}
 
 export default function App() {
   const s = useSnapshot()
@@ -50,7 +53,9 @@ export default function App() {
   const toast = useToast()
   const { t } = useTranslation()
 
-  useEffect(() => { if (offlineReady) toast(t('ready.offlineReady')) }, [offlineReady, toast, t])
+  useEffect(() => {
+    if (offlineReady) toast(t('ready.offlineReady'))
+  }, [offlineReady, toast, t])
 
   useEffect(() => {
     if (s) {
@@ -62,9 +67,13 @@ export default function App() {
   // Names that must not reach a problem report. Computed here, not in an effect: the boundary
   // records a crash in the commit phase, before effects run.
   const redactNames = useMemo(() => (s ? redactNamesFrom(s) : { names: [] }), [s])
-  useEffect(() => { setRedactNames(redactNames) }, [redactNames])
+  useEffect(() => {
+    setRedactNames(redactNames)
+  }, [redactNames])
 
-  useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [loc.pathname])
 
   if (s === undefined) return null
   // A phone without a farm can still sign in to join a farm shared with it (worker onboarding).
@@ -72,7 +81,13 @@ export default function App() {
     return (
       <>
         <UpdateBanner />
-        {loc.pathname === '/more/cloud' ? <Suspense fallback={null}><Cloud s={null} cloud={cloud} /></Suspense> : <Setup />}
+        {loc.pathname === '/more/cloud' ? (
+          <Suspense fallback={null}>
+            <Cloud s={null} cloud={cloud} />
+          </Suspense>
+        ) : (
+          <Setup />
+        )}
       </>
     )
   }
@@ -94,13 +109,66 @@ export default function App() {
           <Route path="/log" element={<Log {...p} />} />
           <Route path="/feed" element={<Feed {...p} />} />
           <Route path="/more" element={<More {...p} />} />
-          <Route path="/more/pens" element={<Suspense fallback={null}><Pens {...p} /></Suspense>} />
-          <Route path="/more/expenses" element={<OwnerOnly fallback={<Navigate to="/" replace />}><Suspense fallback={null}><Expenses {...p} /></Suspense></OwnerOnly>} />
-          <Route path="/more/settings" element={<Suspense fallback={null}><Settings {...p} /></Suspense>} />
-          <Route path="/more/backup" element={<Suspense fallback={null}><Backup {...p} /></Suspense>} />
-          <Route path="/more/reports" element={<OwnerOnly fallback={<Navigate to="/" replace />}><Suspense fallback={null}><Reports {...p} /></Suspense></OwnerOnly>} />
-          <Route path="/more/cloud" element={<Suspense fallback={null}><Cloud s={s} cloud={cloud} /></Suspense>} />
-          <Route path="/more/privacy" element={<Suspense fallback={null}><Privacy {...p} cloud={cloud} /></Suspense>} />
+          <Route
+            path="/more/pens"
+            element={
+              <Suspense fallback={null}>
+                <Pens {...p} />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/more/expenses"
+            element={
+              <OwnerOnly fallback={<Navigate to="/" replace />}>
+                <Suspense fallback={null}>
+                  <Expenses {...p} />
+                </Suspense>
+              </OwnerOnly>
+            }
+          />
+          <Route
+            path="/more/settings"
+            element={
+              <Suspense fallback={null}>
+                <Settings {...p} />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/more/backup"
+            element={
+              <Suspense fallback={null}>
+                <Backup {...p} />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/more/reports"
+            element={
+              <OwnerOnly fallback={<Navigate to="/" replace />}>
+                <Suspense fallback={null}>
+                  <Reports {...p} />
+                </Suspense>
+              </OwnerOnly>
+            }
+          />
+          <Route
+            path="/more/cloud"
+            element={
+              <Suspense fallback={null}>
+                <Cloud s={s} cloud={cloud} />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/more/privacy"
+            element={
+              <Suspense fallback={null}>
+                <Privacy {...p} cloud={cloud} />
+              </Suspense>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ErrorBoundary>

@@ -26,13 +26,31 @@ export default function Animals({ s, f }: PageProps) {
   const isOwner = useIsOwner()
 
   const rows = useMemo(() => {
-    const list = mode === 'animal'
-      ? s.animals.filter((a) => (showExited || a.status === 'active') && (pen === 'all' || a.penId === pen) && (!q || a.tagNo.toLowerCase().includes(q.toLowerCase())))
-      : s.batches.filter((b) => (showExited || b.status === 'active') && (pen === 'all' || b.penId === pen) && (!q || b.name.toLowerCase().includes(q.toLowerCase())))
-    const byName = (a: { sum: { name: string } }, b: { sum: { name: string } }) => a.sum.name.localeCompare(b.sum.name, undefined, { numeric: true })
-    const out = list.map((row) => ({ row, sum: f.targets.get(targetKey(mode, row.id))!, sig: mode === 'animal' ? signals.get(row.id) : undefined }))
-    if (mode === 'animal' && sort === 'verdict') return out.sort((a, b) => verdictRank(a.sig) - verdictRank(b.sig) || byName(a, b))
-    if (mode === 'animal' && sort === 'value') return out.sort((a, b) => (b.sig?.valueOnHand ?? -1) - (a.sig?.valueOnHand ?? -1) || byName(a, b))
+    const list =
+      mode === 'animal'
+        ? s.animals.filter(
+            (a) =>
+              (showExited || a.status === 'active') &&
+              (pen === 'all' || a.penId === pen) &&
+              (!q || a.tagNo.toLowerCase().includes(q.toLowerCase())),
+          )
+        : s.batches.filter(
+            (b) =>
+              (showExited || b.status === 'active') &&
+              (pen === 'all' || b.penId === pen) &&
+              (!q || b.name.toLowerCase().includes(q.toLowerCase())),
+          )
+    const byName = (a: { sum: { name: string } }, b: { sum: { name: string } }) =>
+      a.sum.name.localeCompare(b.sum.name, undefined, { numeric: true })
+    const out = list.map((row) => ({
+      row,
+      sum: f.targets.get(targetKey(mode, row.id))!,
+      sig: mode === 'animal' ? signals.get(row.id) : undefined,
+    }))
+    if (mode === 'animal' && sort === 'verdict')
+      return out.sort((a, b) => verdictRank(a.sig) - verdictRank(b.sig) || byName(a, b))
+    if (mode === 'animal' && sort === 'value')
+      return out.sort((a, b) => (b.sig?.valueOnHand ?? -1) - (a.sig?.valueOnHand ?? -1) || byName(a, b))
     return out.sort(byName)
   }, [s, f, mode, pen, showExited, q, sort, signals])
 
@@ -41,39 +59,118 @@ export default function Animals({ s, f }: PageProps) {
   return (
     <div className="page stack">
       <PageHead title={t('animals.title')} />
-      <Seg value={mode} onChange={setMode} options={[{ value: 'animal', label: t('animals.title') }, { value: 'batch', label: t('animals.batches') }]} />
-      <input className="chip" style={{ width: '100%', minHeight: 44, borderRadius: 12 }} placeholder={t('common.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <Seg
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'animal', label: t('animals.title') },
+          { value: 'batch', label: t('animals.batches') },
+        ]}
+      />
+      <input
+        className="chip"
+        style={{ width: '100%', minHeight: 44, borderRadius: 12 }}
+        placeholder={t('common.search')}
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+      />
       {s.pens.length > 0 && (
-        <Chips value={pen} onChange={setPen} options={[{ value: 'all', label: t('common.all') }, ...s.pens.map((p) => ({ value: p.id, label: p.name }))]} />
+        <Chips
+          value={pen}
+          onChange={setPen}
+          options={[{ value: 'all', label: t('common.all') }, ...s.pens.map((p) => ({ value: p.id, label: p.name }))]}
+        />
       )}
-      <label className="row small muted"><input type="checkbox" checked={showExited} onChange={(e) => setShowExited(e.target.checked)} /> {t('animals.showExited')}</label>
+      <label className="row small muted">
+        <input type="checkbox" checked={showExited} onChange={(e) => setShowExited(e.target.checked)} />{' '}
+        {t('animals.showExited')}
+      </label>
       {mode === 'animal' && isOwner && (
         <div className="row" style={{ gap: 8 }}>
-          <span className="small muted" style={{ flex: 'none' }}>{t('sell.sortBy')}</span>
-          <Chips value={sort} onChange={setSort} options={[{ value: 'name', label: t('sell.sortName') }, { value: 'verdict', label: t('sell.sortVerdict') }, { value: 'value', label: t('sell.sortValue') }]} />
+          <span className="small muted" style={{ flex: 'none' }}>
+            {t('sell.sortBy')}
+          </span>
+          <Chips
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: 'name', label: t('sell.sortName') },
+              { value: 'verdict', label: t('sell.sortVerdict') },
+              { value: 'value', label: t('sell.sortValue') },
+            ]}
+          />
         </div>
       )}
 
-      {rows.length === 0 ? <Empty text={t('common.empty')} /> : (
+      {rows.length === 0 ? (
+        <Empty text={t('common.empty')} />
+      ) : (
         <div className="card pad0">
           <ul className="list">
             {rows.map(({ row, sum, sig }) => (
-              <li key={row.id} className="clickable" onClick={() => nav(mode === 'animal' ? `/animals/${row.id}` : `/batches/${row.id}`)}>
-                <Avatar photo={'photo' in row ? row.photo : undefined} fallback={t(`species.${row.species}`).slice(0, 2)} />
+              <li
+                key={row.id}
+                className="clickable"
+                onClick={() => nav(mode === 'animal' ? `/animals/${row.id}` : `/batches/${row.id}`)}
+              >
+                <Avatar
+                  photo={'photo' in row ? row.photo : undefined}
+                  fallback={t(`species.${row.species}`).slice(0, 2)}
+                />
                 <div className="grow">
-                  <div className="title">{sum.name} {!sum.active && <span className="pill dim">{mode === 'animal' ? t(`animals.${(row as { status: AnimalStatus }).status}`) : t('animals.closed')}</span>}{sig && isOwner && <> <VerdictPill verdict={sig.verdict} /></>}</div>
+                  <div className="title">
+                    {sum.name}{' '}
+                    {!sum.active && (
+                      <span className="pill dim">
+                        {mode === 'animal'
+                          ? t(`animals.${(row as { status: AnimalStatus }).status}`)
+                          : t('animals.closed')}
+                      </span>
+                    )}
+                    {sig && isOwner && (
+                      <>
+                        {' '}
+                        <VerdictPill verdict={sig.verdict} />
+                      </>
+                    )}
+                  </div>
                   <div className="meta">
-                    {t(`species.${row.species}`)}{penName(row.penId) ? ` · ${penName(row.penId)}` : ''} · {sum.daysOnFarm} {t('common.days')}
-                    {sum.type === 'batch' ? ` · ${sum.currentCount} ${t('common.count')}` : sum.lastWeight ? ` · ${num(sum.lastWeight.kg)} kg` : ''}
+                    {t(`species.${row.species}`)}
+                    {penName(row.penId) ? ` · ${penName(row.penId)}` : ''} · {sum.daysOnFarm} {t('common.days')}
+                    {sum.type === 'batch'
+                      ? ` · ${sum.currentCount} ${t('common.count')}`
+                      : sum.lastWeight
+                        ? ` · ${num(sum.lastWeight.kg)} kg`
+                        : ''}
                   </div>
                 </div>
-                {isOwner && <div className="amt">{sort === 'value' && mode === 'animal' ? (sig?.valueOnHand !== undefined ? money(sig.valueOnHand) : '–') : <Money v={sum.profitAfter} sign />}</div>}
+                {isOwner && (
+                  <div className="amt">
+                    {sort === 'value' && mode === 'animal' ? (
+                      sig?.valueOnHand !== undefined ? (
+                        money(sig.valueOnHand)
+                      ) : (
+                        '–'
+                      )
+                    ) : (
+                      <Money v={sum.profitAfter} sign />
+                    )}
+                  </div>
+                )}
               </li>
             ))}
           </ul>
         </div>
       )}
-      {isOwner && <button className="fab" aria-label={mode === 'animal' ? t('animals.addAnimal') : t('animals.addBatch')} onClick={() => nav(mode === 'animal' ? '/animals/new' : '/batches/new')}>+</button>}
+      {isOwner && (
+        <button
+          className="fab"
+          aria-label={mode === 'animal' ? t('animals.addAnimal') : t('animals.addBatch')}
+          onClick={() => nav(mode === 'animal' ? '/animals/new' : '/batches/new')}
+        >
+          +
+        </button>
+      )}
     </div>
   )
 }
@@ -81,7 +178,10 @@ export default function Animals({ s, f }: PageProps) {
 function Avatar({ photo, fallback }: { photo?: Blob; fallback: string }) {
   const [url, setUrl] = useState<string>()
   useEffect(() => {
-    if (!photo) { setUrl(undefined); return }
+    if (!photo) {
+      setUrl(undefined)
+      return
+    }
     const u = URL.createObjectURL(photo)
     setUrl(u)
     return () => URL.revokeObjectURL(u)

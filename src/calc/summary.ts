@@ -1,11 +1,23 @@
 import type { Snapshot, Target } from './snapshot'
 import { allTargets, targetKey } from './snapshot'
-import { batchEventsOf, countOn, currentCount, daysOnFarm, headDays, targetsInPenOn, weightedHeadDays, weightedHeadDaysInPen } from './headcount'
+import {
+  batchEventsOf,
+  countOn,
+  currentCount,
+  daysOnFarm,
+  headDays,
+  targetsInPenOn,
+  weightedHeadDays,
+  weightedHeadDaysInPen,
+} from './headcount'
 import type { FeedLog, OutputLog, Session, WeightLog } from '../db/types'
 import { feedCoster } from './feed'
 import { feedLogDryKg } from './ration'
 
-export interface WeightPoint { date: string; kg: number }
+export interface WeightPoint {
+  date: string
+  kg: number
+}
 
 export interface TargetSummary {
   type: 'animal' | 'batch'
@@ -65,16 +77,25 @@ interface Acc {
   sharedExpense: number
 }
 
-function acc(): Acc { return { feedCost: 0, feedQtyKg: 0, healthCost: 0, directExpense: 0, sharedExpense: 0 } }
+function acc(): Acc {
+  return { feedCost: 0, feedQtyKg: 0, healthCost: 0, directExpense: 0, sharedExpense: 0 }
+}
 
-export interface FeedShare { feedCost: number; feedQtyKg: number }
+export interface FeedShare {
+  feedCost: number
+  feedQtyKg: number
+}
 
 /**
  * Allocate feed logs to targets: direct logs go to their animal/batch; pen logs are split across
  * the targets in that pen on the log date in proportion to head count. Logs that reach nobody
  * are summed into `unallocatedCost`.
  */
-export function allocateFeed(s: Snapshot, logs: FeedLog[], targets: Target[]): { byTarget: Map<string, FeedShare>; unallocatedCost: number } {
+export function allocateFeed(
+  s: Snapshot,
+  logs: FeedLog[],
+  targets: Target[],
+): { byTarget: Map<string, FeedShare>; unallocatedCost: number } {
   const byTarget = new Map<string, FeedShare>()
   for (const t of targets) byTarget.set(targetKey(t.type, t.row.id), { feedCost: 0, feedQtyKg: 0 })
   const costOf = feedCoster(s)
@@ -92,10 +113,16 @@ export function allocateFeed(s: Snapshot, logs: FeedLog[], targets: Target[]): {
         const members = targetsInPenOn(s, log.targetId, log.date, targets)
         const counts = members.map((m) => countOn(s, m, log.date))
         const total = counts.reduce((a, b) => a + b, 0)
-        pd = total === 0 ? undefined : { keys: members.map((m) => targetKey(m.type, m.row.id)), shares: counts.map((c) => c / total) }
+        pd =
+          total === 0
+            ? undefined
+            : { keys: members.map((m) => targetKey(m.type, m.row.id)), shares: counts.map((c) => c / total) }
         penDay.set(k, pd)
       }
-      if (!pd) { unallocatedCost += costOf(log); continue }
+      if (!pd) {
+        unallocatedCost += costOf(log)
+        continue
+      }
       const cost = costOf(log)
       pd.keys.forEach((key, i) => {
         const a = byTarget.get(key)!
@@ -104,7 +131,10 @@ export function allocateFeed(s: Snapshot, logs: FeedLog[], targets: Target[]): {
       })
     } else {
       const a = byTarget.get(targetKey(log.targetType, log.targetId))
-      if (!a) { unallocatedCost += costOf(log); continue }
+      if (!a) {
+        unallocatedCost += costOf(log)
+        continue
+      }
       a.feedCost += costOf(log)
       a.feedQtyKg += kg
     }
@@ -123,7 +153,11 @@ export function computeFarm(s: Snapshot): FarmSummary {
 
   // Feed: direct to animal/batch, or split across a pen by head count on that date.
   const feed = allocateFeed(s, s.feedLogs, targets)
-  for (const [key, share] of feed.byTarget) { const a = accs.get(key)!; a.feedCost = share.feedCost; a.feedQtyKg = share.feedQtyKg }
+  for (const [key, share] of feed.byTarget) {
+    const a = accs.get(key)!
+    a.feedCost = share.feedCost
+    a.feedQtyKg = share.feedQtyKg
+  }
   unallocatedFeedCost += feed.unallocatedCost
 
   // Health: direct, or split across a pen by head count on that date.
@@ -132,12 +166,17 @@ export function computeFarm(s: Snapshot): FarmSummary {
       const members = targetsInPenOn(s, h.targetId, h.date, targets)
       const counts = members.map((m) => countOn(s, m, h.date))
       const total = counts.reduce((a, b) => a + b, 0)
-      if (total === 0) { unallocatedExpense += (h.cost ?? 0); continue }
-      members.forEach((m, i) => { get(m.type, m.row.id)!.healthCost += (h.cost ?? 0) * (counts[i] / total) })
+      if (total === 0) {
+        unallocatedExpense += h.cost ?? 0
+        continue
+      }
+      members.forEach((m, i) => {
+        get(m.type, m.row.id)!.healthCost += (h.cost ?? 0) * (counts[i] / total)
+      })
     } else {
       const a = get(h.targetType, h.targetId)
-      if (a) a.healthCost += (h.cost ?? 0)
-      else unallocatedExpense += (h.cost ?? 0)
+      if (a) a.healthCost += h.cost ?? 0
+      else unallocatedExpense += h.cost ?? 0
     }
   }
 
@@ -150,11 +189,16 @@ export function computeFarm(s: Snapshot): FarmSummary {
       continue
     }
     const pool = targets
-    const weights = pool.map((t) => e.targetType === 'pen'
-      ? weightedHeadDaysInPen(s, t, e.targetId ?? '', e.periodStart, e.periodEnd)
-      : weightedHeadDays(s, t, e.periodStart, e.periodEnd))
+    const weights = pool.map((t) =>
+      e.targetType === 'pen'
+        ? weightedHeadDaysInPen(s, t, e.targetId ?? '', e.periodStart, e.periodEnd)
+        : weightedHeadDays(s, t, e.periodStart, e.periodEnd),
+    )
     const total = weights.reduce((a, b) => a + b, 0)
-    if (total === 0) { unallocatedExpense += e.amount; continue }
+    if (total === 0) {
+      unallocatedExpense += e.amount
+      continue
+    }
     pool.forEach((t, i) => {
       if (weights[i] === 0) return
       const a = get(t.type, t.row.id)!
@@ -170,7 +214,10 @@ export function computeFarm(s: Snapshot): FarmSummary {
   const summaries = new Map<string, TargetSummary>()
   for (const t of targets) {
     const key = targetKey(t.type, t.row.id)
-    summaries.set(key, summarize(s, t, get(t.type, t.row.id)!, weightsByTarget.get(key) ?? [], outputsByTarget.get(key) ?? []))
+    summaries.set(
+      key,
+      summarize(s, t, get(t.type, t.row.id)!, weightsByTarget.get(key) ?? [], outputsByTarget.get(key) ?? []),
+    )
   }
 
   let totalRevenue = 0
@@ -185,7 +232,10 @@ export function computeFarm(s: Snapshot): FarmSummary {
     totalCost += sum.costBeforeShared + sum.sharedExpense
     if (sum.active) {
       if (sum.type === 'animal') activeAnimals += 1
-      else { activeBatches += 1; activeBirds += sum.currentCount ?? 0 }
+      else {
+        activeBatches += 1
+        activeBirds += sum.currentCount ?? 0
+      }
       if (!best || sum.profitAfter > best.profitAfter) best = sum
       if (!worst || sum.profitAfter < worst.profitAfter) worst = sum
     }
@@ -197,11 +247,17 @@ export function computeFarm(s: Snapshot): FarmSummary {
 
   return {
     targets: summaries,
-    activeAnimals, activeBatches, activeBirds,
-    totalRevenue, totalCost, totalProfit: totalRevenue - totalCost,
-    unallocatedFeedCost, unallocatedExpense,
+    activeAnimals,
+    activeBatches,
+    activeBirds,
+    totalRevenue,
+    totalCost,
+    totalProfit: totalRevenue - totalCost,
+    unallocatedFeedCost,
+    unallocatedExpense,
     feedLoggedToday,
-    best, worst: best && worst && best !== worst ? worst : undefined,
+    best,
+    worst: best && worst && best !== worst ? worst : undefined,
   }
 }
 
@@ -210,7 +266,8 @@ function groupByTarget<T extends { targetType: string; targetId: string }>(rows:
   for (const r of rows) {
     const k = targetKey(r.targetType, r.targetId)
     const list = out.get(k)
-    if (list) list.push(r); else out.set(k, [r])
+    if (list) list.push(r)
+    else out.set(k, [r])
   }
   return out
 }
@@ -264,17 +321,25 @@ function summarize(s: Snapshot, t: Target, a: Acc, weightRows: WeightLog[], outp
   }
 
   const row = t.row
-  let deaths = 0, soldCount = 0, addedCount = 0, saleRevenue = 0
+  let deaths = 0,
+    soldCount = 0,
+    addedCount = 0,
+    saleRevenue = 0
   for (const e of batchEventsOf(s, row.id)) {
     if (e.type === 'died') deaths += e.count
-    else if (e.type === 'sold') { soldCount += e.count; saleRevenue += e.price ?? 0 }
-    else addedCount += e.count
+    else if (e.type === 'sold') {
+      soldCount += e.count
+      saleRevenue += e.price ?? 0
+    } else addedCount += e.count
   }
   const count = currentCount(s, t)
   const heads = row.initialCount + addedCount
   const mortalityPct = heads > 0 ? (deaths / heads) * 100 : 0
   const gainedPerHead = firstWeight && lastWeight && weights.length > 1 ? lastWeight.kg - firstWeight.kg : undefined
-  const span = firstWeight && lastWeight ? Math.max(0, (new Date(lastWeight.date).getTime() - new Date(firstWeight.date).getTime()) / 86_400_000) : 0
+  const span =
+    firstWeight && lastWeight
+      ? Math.max(0, (new Date(lastWeight.date).getTime() - new Date(firstWeight.date).getTime()) / 86_400_000)
+      : 0
   const adg = gainedPerHead !== undefined && span > 0 ? gainedPerHead / span : undefined
   const totalGain = gainedPerHead !== undefined ? gainedPerHead * (count + soldCount) : undefined
   const fcr = totalGain !== undefined && totalGain > 0 && a.feedQtyKg > 0 ? a.feedQtyKg / totalGain : undefined
@@ -288,7 +353,10 @@ function summarize(s: Snapshot, t: Target, a: Acc, weightRows: WeightLog[], outp
     fcr,
     currentCount: count,
     initialCount: row.initialCount,
-    deaths, soldCount, addedCount, mortalityPct,
+    deaths,
+    soldCount,
+    addedCount,
+    mortalityPct,
     liveWeightEstimateKg: lastWeight ? lastWeight.kg * count : undefined,
   })
   sum.costPerHead = count > 0 ? (sum.costBeforeShared + sum.sharedExpense) / count : undefined

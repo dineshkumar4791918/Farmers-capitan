@@ -5,7 +5,9 @@ import { MONEY_COLUMNS, RPC, SYNC_TABLES, WORKER_HIDDEN_TABLES, WORKER_WRITABLE_
 
 /** The text[] literal of a `create or replace function public.<name>() returns text[]` SQL function. */
 function sqlArray(fnName: string): string[] {
-  const m = functionsSql.match(new RegExp(`function public\\.${fnName}\\(\\) returns text\\[\\][\\s\\S]*?select array\\[([^\\]]*)\\]`))
+  const m = functionsSql.match(
+    new RegExp(`function public\\.${fnName}\\(\\) returns text\\[\\][\\s\\S]*?select array\\[([^\\]]*)\\]`),
+  )
   if (!m) throw new Error(`${fnName}() not found in functions.sql`)
   return [...m[1].matchAll(/'([a-z_]+)'/g)].map((x) => x[1])
 }

@@ -4,7 +4,15 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { Snapshot } from '../calc/snapshot'
 import type { FarmSummary, TargetSummary } from '../calc/summary'
-import { batchAge, checkBatch, curveForBatch, referenceWeights, type Check, type OnTrack, type Verdict } from '../calc/growthCurve'
+import {
+  batchAge,
+  checkBatch,
+  curveForBatch,
+  referenceWeights,
+  type Check,
+  type OnTrack,
+  type Verdict,
+} from '../calc/growthCurve'
 import { lastDayOnFarm } from '../calc/headcount'
 import type { Batch } from '../db/types'
 import { num } from '../lib/format'
@@ -40,7 +48,17 @@ function VerdictTile({ check, label, prompt }: { check: Check; label: string; pr
     <div className="tile">
       <div className="label">{label}</div>
       <div className={'value verdict ' + (has ? check.verdict : 'dim')}>{has ? verdictText(t, check) : '–'}</div>
-      <div className="sub">{has ? <>{numbers(check, check.actual!)}<br />{t('onTrack.day')} {check.day}</> : prompt}</div>
+      <div className="sub">
+        {has ? (
+          <>
+            {numbers(check, check.actual!)}
+            <br />
+            {t('onTrack.day')} {check.day}
+          </>
+        ) : (
+          prompt
+        )}
+      </div>
     </div>
   )
 }
@@ -51,10 +69,14 @@ export function OnTrackTiles({ s, batch, sum }: { s: Snapshot; batch: Batch; sum
   const r = useMemo(() => checkBatch(s, batch, sum), [s, batch, sum])
   const curve = curveForBatch(s.farm, batch)
   const day = batchAge(batch, lastDayOnFarm({ type: 'batch', row: batch }, s.today))
-  const samples = useMemo(() => s.weightLogs
-    .filter((w) => w.targetType === 'batch' && w.targetId === batch.id)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((w) => ({ date: w.date, value: w.weightKg, x: batchAge(batch, w.date) })), [s.weightLogs, batch])
+  const samples = useMemo(
+    () =>
+      s.weightLogs
+        .filter((w) => w.targetType === 'batch' && w.targetId === batch.id)
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((w) => ({ date: w.date, value: w.weightKg, x: batchAge(batch, w.date) })),
+    [s.weightLogs, batch],
+  )
   const reference = useMemo(() => {
     if (!curve) return undefined
     const to = Math.max(7, day, ...samples.map((p) => p.x))
@@ -65,7 +87,9 @@ export function OnTrackTiles({ s, batch, sum }: { s: Snapshot; batch: Batch; sum
   return (
     <>
       <div className="row between">
-        <h2>{t('onTrack.title')} · {t('onTrack.dayN', { n: day })}</h2>
+        <h2>
+          {t('onTrack.title')} · {t('onTrack.dayN', { n: day })}
+        </h2>
         <span className="muted small">{r ? r.curve.name : t('onTrack.noCurve')}</span>
       </div>
       {r && (
@@ -75,12 +99,23 @@ export function OnTrackTiles({ s, batch, sum }: { s: Snapshot; batch: Batch; sum
           <VerdictTile check={r.fcr} label={t('onTrack.fcr')} prompt={t('onTrack.noFcr')} />
         </div>
       )}
-      {r && <div className="muted small right" style={{ marginTop: 4 }}>{t('onTrack.legend')}</div>}
+      {r && (
+        <div className="muted small right" style={{ marginTop: 4 }}>
+          {t('onTrack.legend')}
+        </div>
+      )}
       {(samples.length > 1 || (samples.length > 0 && reference)) && (
         <div className="card">
           <h2>{t('reports.weightCurve')}</h2>
-          <LineChart points={samples} unit="kg" seriesLabel={t('onTrack.sample')} reference={reference}
-            xOf={(p) => batchAge(batch, p.date)} xLabelOf={dayLabel} labelOf={(p) => dayLabel(batchAge(batch, p.date))} />
+          <LineChart
+            points={samples}
+            unit="kg"
+            seriesLabel={t('onTrack.sample')}
+            reference={reference}
+            xOf={(p) => batchAge(batch, p.date)}
+            xLabelOf={dayLabel}
+            labelOf={(p) => dayLabel(batchAge(batch, p.date))}
+          />
         </div>
       )}
     </>
@@ -91,29 +126,53 @@ export function OnTrackTiles({ s, batch, sum }: { s: Snapshot; batch: Batch; sum
 export function OnTrackHome({ s, f }: { s: Snapshot; f: FarmSummary }) {
   const { t } = useTranslation()
   const nav = useNavigate()
-  const rows = useMemo(() => s.batches
-    .filter((b) => b.status === 'active')
-    .map((b) => ({ b, r: checkBatch(s, b, f.targets.get(`batch:${b.id}`)) }))
-    .filter((x): x is { b: Batch; r: OnTrack } => x.r !== undefined), [s, f])
+  const rows = useMemo(
+    () =>
+      s.batches
+        .filter((b) => b.status === 'active')
+        .map((b) => ({ b, r: checkBatch(s, b, f.targets.get(`batch:${b.id}`)) }))
+        .filter((x): x is { b: Batch; r: OnTrack } => x.r !== undefined),
+    [s, f],
+  )
   if (rows.length === 0) return null
   const line = (r: OnTrack) => {
     const parts = [`${t('onTrack.day')} ${r.day}`]
-    parts.push(r.weight.verdict ? `${t('onTrack.weight').toLowerCase()} ${verdictText(t, r.weight).toLowerCase()}` : t('onTrack.noWeight').toLowerCase())
+    parts.push(
+      r.weight.verdict
+        ? `${t('onTrack.weight').toLowerCase()} ${verdictText(t, r.weight).toLowerCase()}`
+        : t('onTrack.noWeight').toLowerCase(),
+    )
     for (const c of [r.mortality, r.fcr]) {
-      if (c.verdict && c.verdict !== 'ok') parts.push(`${t(c.kind === 'mortality' ? 'onTrack.mortality' : 'onTrack.fcr').toLowerCase()} ${verdictText(t, c).toLowerCase()}`)
+      if (c.verdict && c.verdict !== 'ok')
+        parts.push(
+          `${t(c.kind === 'mortality' ? 'onTrack.mortality' : 'onTrack.fcr').toLowerCase()} ${verdictText(t, c).toLowerCase()}`,
+        )
     }
     return parts.join(' · ')
   }
   return (
     <div className="card pad0">
-      <div className="muted small" style={{ padding: '10px 14px 0' }}>{t('onTrack.title')}</div>
+      <div className="muted small" style={{ padding: '10px 14px 0' }}>
+        {t('onTrack.title')}
+      </div>
       <ul className="list">
         {rows.map(({ b, r }) => {
           const w = worst(r)
           return (
             <li key={b.id} className="clickable" onClick={() => nav(`/batches/${b.id}`)}>
-              <div className="grow"><div className="title">{b.name}</div><div className="meta">{line(r)}</div></div>
-              <span className={'pill ' + (w ?? 'dim')}>{w === 'ok' ? t('onTrack.onTrack') : w === 'warn' ? t('onTrack.behindShort') : w === 'bad' ? t('onTrack.farBehind') : t('onTrack.noWeight')}</span>
+              <div className="grow">
+                <div className="title">{b.name}</div>
+                <div className="meta">{line(r)}</div>
+              </div>
+              <span className={'pill ' + (w ?? 'dim')}>
+                {w === 'ok'
+                  ? t('onTrack.onTrack')
+                  : w === 'warn'
+                    ? t('onTrack.behindShort')
+                    : w === 'bad'
+                      ? t('onTrack.farBehind')
+                      : t('onTrack.noWeight')}
+              </span>
             </li>
           )
         })}

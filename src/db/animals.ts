@@ -5,11 +5,33 @@
 import type { FarmDB } from './db'
 import { newId } from './db'
 import type { Animal, AnimalStatus, ExitType } from './types'
-import { keyOf, live, markDeleted, sameName, singleFlight, type DeleteResult, type Input, type SaveOptions, type SaveResult } from './writePath'
+import {
+  keyOf,
+  live,
+  markDeleted,
+  sameName,
+  singleFlight,
+  type DeleteResult,
+  type Input,
+  type SaveOptions,
+  type SaveResult,
+} from './writePath'
 
 /** The exit block of an animal, set by exitAnimal and kept by saveAnimal. */
-export type AnimalExit = Pick<Animal, 'status' | 'exitDate' | 'exitType' | 'exitWeightKg' | 'exitWeightBasis' | 'exitRatePerKg' | 'exitPrice' | 'exitNotes'>
-const EXIT_FIELDS: (keyof AnimalExit)[] = ['status', 'exitDate', 'exitType', 'exitWeightKg', 'exitWeightBasis', 'exitRatePerKg', 'exitPrice', 'exitNotes']
+export type AnimalExit = Pick<
+  Animal,
+  'status' | 'exitDate' | 'exitType' | 'exitWeightKg' | 'exitWeightBasis' | 'exitRatePerKg' | 'exitPrice' | 'exitNotes'
+>
+const EXIT_FIELDS: (keyof AnimalExit)[] = [
+  'status',
+  'exitDate',
+  'exitType',
+  'exitWeightKg',
+  'exitWeightBasis',
+  'exitRatePerKg',
+  'exitPrice',
+  'exitNotes',
+]
 
 /** What the animal form saves: everything but the exit block, which the form cannot set. */
 export type AnimalInput = Omit<Input<Animal>, keyof AnimalExit>
@@ -26,7 +48,11 @@ export function findDuplicateTag(animals: Animal[], tagNo: string, excludeId?: s
  * existing one keeps its status and exit fields as stored. Optional text fields are stored
  * trimmed, and empty ones are dropped.
  */
-export function saveAnimal(db: FarmDB, input: AnimalInput, opts: SaveOptions = {}): Promise<SaveResult<AnimalSaveReason>> {
+export function saveAnimal(
+  db: FarmDB,
+  input: AnimalInput,
+  opts: SaveOptions = {},
+): Promise<SaveResult<AnimalSaveReason>> {
   const tagNo = input.tagNo.trim()
   return singleFlight(keyOf('animal', opts.replaceId, [input.farmId, tagNo, input.entryDate]), async () => {
     if (!tagNo || !input.entryDate) return { ok: false, reason: 'required' }
@@ -37,8 +63,15 @@ export function saveAnimal(db: FarmDB, input: AnimalInput, opts: SaveOptions = {
     if (stored) for (const k of EXIT_FIELDS) Object.assign(exit, { [k]: stored[k] })
     const id = opts.replaceId ?? newId()
     const row: Animal = {
-      ...input, id, tagNo, breed: text(input.breed), source: text(input.source), notes: text(input.notes),
-      motherId: input.motherId || undefined, penId: input.penId || undefined, dob: input.dob || undefined,
+      ...input,
+      id,
+      tagNo,
+      breed: text(input.breed),
+      source: text(input.source),
+      notes: text(input.notes),
+      motherId: input.motherId || undefined,
+      penId: input.penId || undefined,
+      dob: input.dob || undefined,
       purchasePrice: input.entryType === 'born' ? 0 : input.purchasePrice,
       ...exit,
     }
@@ -50,7 +83,15 @@ export function saveAnimal(db: FarmDB, input: AnimalInput, opts: SaveOptions = {
 const text = (v: string | undefined): string | undefined => v?.trim() || undefined
 
 /** What the exit sheet records. `status` follows from the exit type. */
-export type AnimalExitInput = { exitDate: string; exitType: ExitType; exitWeightKg?: number; exitWeightBasis?: 'live' | 'carcass'; exitRatePerKg?: number; exitPrice?: number; exitNotes?: string }
+export type AnimalExitInput = {
+  exitDate: string
+  exitType: ExitType
+  exitWeightKg?: number
+  exitWeightBasis?: 'live' | 'carcass'
+  exitRatePerKg?: number
+  exitPrice?: number
+  exitNotes?: string
+}
 
 export function statusForExit(exitType: ExitType): AnimalStatus {
   return exitType === 'dead' ? 'dead' : exitType === 'transferred' ? 'transferred' : 'sold'

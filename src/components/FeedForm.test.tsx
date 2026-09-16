@@ -10,22 +10,43 @@ import { setRole } from '../sync/role'
 import { FARM, MAIZE, snapshot, TODAY } from '../test/fixtures'
 
 // The form's only database call. Everything else it uses (duplicate check, costing) is pure.
-vi.mock('../db/logs', async (importOriginal) => ({ ...(await importOriginal<typeof import('../db/logs')>()), saveFeedLog: vi.fn(async () => 'new-id') }))
+vi.mock('../db/logs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../db/logs')>()),
+  saveFeedLog: vi.fn(async () => 'new-id'),
+}))
 const save = vi.mocked(saveFeedLog)
 
 const GOAT = { type: 'animal' as const, id: 'goat-1', name: 'G-1' }
-const morningLog: FeedLog = { id: 'log-1', farmId: FARM.id, date: TODAY, session: 'morning', feedItemId: MAIZE.id, qty: 4, costAtLog: 8000, targetType: 'animal', targetId: GOAT.id }
+const morningLog: FeedLog = {
+  id: 'log-1',
+  farmId: FARM.id,
+  date: TODAY,
+  session: 'morning',
+  feedItemId: MAIZE.id,
+  qty: 4,
+  costAtLog: 8000,
+  targetType: 'animal',
+  targetId: GOAT.id,
+}
 
 function renderForm(over: Partial<Parameters<typeof FeedForm>[0]> = {}) {
-  const onDone = vi.fn(), onCancel = vi.fn()
-  render(<MemoryRouter><FeedForm s={snapshot()} target={GOAT} onDone={onDone} onCancel={onCancel} {...over} /></MemoryRouter>)
+  const onDone = vi.fn(),
+    onCancel = vi.fn()
+  render(
+    <MemoryRouter>
+      <FeedForm s={snapshot()} target={GOAT} onDone={onDone} onCancel={onCancel} {...over} />
+    </MemoryRouter>,
+  )
   return { onDone, onCancel }
 }
 
-afterEach(() => { save.mockClear(); setRole('owner') })
+afterEach(() => {
+  save.mockClear()
+  setRole('owner')
+})
 
 describe('FeedForm', () => {
-  it('labels the quantity with the selected item\'s unit', async () => {
+  it("labels the quantity with the selected item's unit", async () => {
     renderForm()
     expect(screen.getByLabelText('Quantity (kg)')).toBeInTheDocument()
     await userEvent.selectOptions(screen.getByLabelText('Feed'), 'Hay')
@@ -49,7 +70,12 @@ describe('FeedForm', () => {
 
   it('disables Save until a quantity is typed, and while the write runs', async () => {
     let finish!: (id: string) => void
-    save.mockImplementationOnce(() => new Promise<string>((resolve) => { finish = resolve }))
+    save.mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          finish = resolve
+        }),
+    )
     const { onDone } = renderForm()
     const saveBtn = screen.getByRole('button', { name: 'Save' })
     expect(saveBtn).toBeDisabled()
@@ -63,7 +89,15 @@ describe('FeedForm', () => {
     await screen.findByRole('button', { name: 'Save' }).then((b) => expect(b).toBeEnabled())
     expect(onDone).toHaveBeenCalledWith(false)
     expect(save).toHaveBeenCalledTimes(1)
-    expect(save.mock.calls[0][1]).toMatchObject({ farmId: FARM.id, date: TODAY, feedItemId: MAIZE.id, qty: 3, costAtLog: 6000, targetType: 'animal', targetId: GOAT.id })
+    expect(save.mock.calls[0][1]).toMatchObject({
+      farmId: FARM.id,
+      date: TODAY,
+      feedItemId: MAIZE.id,
+      qty: 3,
+      costAtLog: 6000,
+      targetType: 'animal',
+      targetId: GOAT.id,
+    })
   })
 
   describe('duplicate prompt', () => {

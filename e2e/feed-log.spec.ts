@@ -1,6 +1,18 @@
 // Item 6, correctable logs: a feed entry for a goat, the duplicate prompt (Replace / Add anyway),
 // correcting and deleting the entry from the Today tab, and the same edit sheet from the timeline.
-import { addFeedItem, addGoat, expect, feedFormClosed, fill, logFeed, saveButton, select, setupFarm, sheet, test } from './helpers'
+import {
+  addFeedItem,
+  addGoat,
+  expect,
+  feedFormClosed,
+  fill,
+  logFeed,
+  saveButton,
+  select,
+  setupFarm,
+  sheet,
+  test,
+} from './helpers'
 
 const todayRows = (page: Parameters<typeof setupFarm>[0]) => page.locator('.list.today li')
 
@@ -10,7 +22,9 @@ test.beforeEach(async ({ page }) => {
   await addGoat(page, 'G-1', { entryDate: '2026-08-01', purchasePrice: '6000' })
 })
 
-test('a repeat log for the same session shows the duplicate prompt; Replace, edit from Today, delete', async ({ page }) => {
+test('a repeat log for the same session shows the duplicate prompt; Replace, edit from Today, delete', async ({
+  page,
+}) => {
   await logFeed(page, 'G-1', '10', { session: 'morning' })
 
   // Second morning entry: the prompt names the existing quantity and offers both choices.

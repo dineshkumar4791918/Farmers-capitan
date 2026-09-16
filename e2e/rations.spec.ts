@@ -1,7 +1,19 @@
 // Item 9, rations for soaked and sprouted feed: 10 kg corn + 5 kg millet dry yield 27 kg wet; a 3 kg
 // bucket is 1.67 kg dry, costs the proportional ingredient cost (corn 30/kg, millet 40/kg -> 55.56,
 // shown as ₹56), corn stock drops by 1.11 kg and millet by 0.56 kg, and reports use the dry kg.
-import { addFeedItem, addGoat, addPurchase, addRation, expect, fill, saveButton, select, setupFarm, sheet, test } from './helpers'
+import {
+  addFeedItem,
+  addGoat,
+  addPurchase,
+  addRation,
+  expect,
+  fill,
+  saveButton,
+  select,
+  setupFarm,
+  sheet,
+  test,
+} from './helpers'
 
 test('a ration is priced and stocked on its dry kg', async ({ page }) => {
   await setupFarm(page, 'Hill farm')
@@ -11,7 +23,15 @@ test('a ration is priced and stocked on its dry kg', async ({ page }) => {
   await addPurchase(page, 'Millet', '50', '2000')
 
   // The sheet computes dry per batch, dry per bucket and the cost per bucket as the farmer types.
-  const computed = await addRation(page, { name: 'Sprouted grain', unitWetKg: '3', ingredients: [['Corn', '10'], ['Millet', '5']], yieldWetKg: '27' })
+  const computed = await addRation(page, {
+    name: 'Sprouted grain',
+    unitWetKg: '3',
+    ingredients: [
+      ['Corn', '10'],
+      ['Millet', '5'],
+    ],
+    yieldWetKg: '27',
+  })
   expect(computed).toContain('Dry per batch: 15 kg')
   expect(computed).toContain('Dry per bucket: 1.67 kg')
   expect(computed).toContain('Cost per bucket today: ₹56')
@@ -26,16 +46,22 @@ test('a ration is priced and stocked on its dry kg', async ({ page }) => {
   await page.goto('/log')
   await page.locator('li.clickable', { hasText: 'G-1' }).first().click()
   await select(page, 'Feed', { label: 'Sprouted grain' })
-  await expect(page.locator('label.field', { hasText: 'Quantity' }).locator('span').first()).toHaveText('Quantity (bucket)')
+  await expect(page.locator('label.field', { hasText: 'Quantity' }).locator('span').first()).toHaveText(
+    'Quantity (bucket)',
+  )
   await fill(page, 'Quantity', '1')
-  await expect(page.locator('.card .muted.small', { hasText: 'Cost' })).toContainText('Cost: ₹56 (₹56 / bucket · 1.67 kg dry)')
+  await expect(page.locator('.card .muted.small', { hasText: 'Cost' })).toContainText(
+    'Cost: ₹56 (₹56 / bucket · 1.67 kg dry)',
+  )
   await saveButton(page).click()
   await expect(page.getByRole('heading', { name: 'Who is being fed?' })).toBeVisible()
 
   // Ingredient stock went down by the dry share of the bucket.
   await page.goto('/feed')
   await expect(page.locator('.card:not(.clickable)', { hasText: 'Corn' })).toContainText('In stock: 98.9 kg · ₹30 / kg')
-  await expect(page.locator('.card:not(.clickable)', { hasText: 'Millet' })).toContainText('In stock: 49.4 kg · ₹40 / kg')
+  await expect(page.locator('.card:not(.clickable)', { hasText: 'Millet' })).toContainText(
+    'In stock: 49.4 kg · ₹40 / kg',
+  )
   await expect(rationRow).toContainText('Used: 1 bucket')
 
   // Tapping the ration opens it for editing, pre-filled.

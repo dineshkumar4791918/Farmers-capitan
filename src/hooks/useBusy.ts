@@ -12,8 +12,14 @@ export function busyGate(onChange?: (busy: boolean) => void): { isBusy: () => bo
     isBusy: () => busy,
     run: async (fn) => {
       if (busy) return undefined
-      busy = true; onChange?.(true)
-      try { return await fn() } finally { busy = false; onChange?.(false) }
+      busy = true
+      onChange?.(true)
+      try {
+        return await fn()
+      } finally {
+        busy = false
+        onChange?.(false)
+      }
     },
   }
 }

@@ -8,13 +8,38 @@ import { SyncEngine } from '../sync/engine'
 import { FakeServer } from '../sync/fakeServer'
 import { OWNER, sleep } from '../sync/testScenario'
 
-const farm = { id: 'f', name: 'Farm', currency: 'INR', language: 'en' as const, speciesWeights: {}, createdAt: '2026-01-01T00:00:00.000Z' }
+const farm = {
+  id: 'f',
+  name: 'Farm',
+  currency: 'INR',
+  language: 'en' as const,
+  speciesWeights: {},
+  createdAt: '2026-01-01T00:00:00.000Z',
+}
 
 describe('importBackup', () => {
-  it('unlinks the phone, makes it its own owner, keeps the file\'s prices and re-stamps every row as a fresh local change', async () => {
+  it("unlinks the phone, makes it its own owner, keeps the file's prices and re-stamps every row as a fresh local change", async () => {
     await db.farms.add(farm)
-    await db.animals.add({ id: 'a', farmId: 'f', tagNo: 'G-1', species: 'goat', sex: 'female', entryDate: '2026-09-01', entryType: 'purchased', purchasePrice: 85000, status: 'active' })
-    await db.expenses.add({ id: 'e', farmId: 'f', targetType: 'farm', category: 'rent', amount: 100, periodStart: '2026-09-01', periodEnd: '2026-09-30' })
+    await db.animals.add({
+      id: 'a',
+      farmId: 'f',
+      tagNo: 'G-1',
+      species: 'goat',
+      sex: 'female',
+      entryDate: '2026-09-01',
+      entryType: 'purchased',
+      purchasePrice: 85000,
+      status: 'active',
+    })
+    await db.expenses.add({
+      id: 'e',
+      farmId: 'f',
+      targetType: 'farm',
+      category: 'rent',
+      amount: 100,
+      periodStart: '2026-09-01',
+      periodEnd: '2026-09-30',
+    })
     const file = await exportBackup()
     expect((file.tables.animals[0] as { purchasePrice: number }).purchasePrice).toBe(85000)
 
@@ -32,21 +57,32 @@ describe('importBackup', () => {
     for (const row of await db.animals.toArray()) expect(row.updatedAt! >= restoredAt).toBe(true)
   })
 
-  it('design hazard: relinking after a restore pushes the file\'s rows over newer cloud rows (the UI only offers Open, which wipes the restore)', async () => {
-    const s = new FakeServer(); s.addUser(OWNER)
+  it("design hazard: relinking after a restore pushes the file's rows over newer cloud rows (the UI only offers Open, which wipes the restore)", async () => {
+    const s = new FakeServer()
+    s.addUser(OWNER)
     const engine = new SyncEngine(db, s.as(OWNER), { isOnline: () => true, log: () => {} })
-    await db.farms.clear(); await db.animals.clear(); await db.expenses.clear(); await db.pens.clear()
+    await db.farms.clear()
+    await db.animals.clear()
+    await db.expenses.clear()
+    await db.pens.clear()
     await db.farms.add(farm)
     await db.pens.add({ id: 'pen', farmId: 'f', name: 'as backed up' })
     await engine.uploadFarm(OWNER.id)
     const file = await exportBackup()
     await sleep(3)
     // The owner's other phone renames the pen after the backup was taken.
-    await s.as(OWNER).rpc(RPC.pushChanges, { p_farm_id: 'f', p_changes: { pens: [{ id: 'pen', client_updated_at: new Date().toISOString(), name: 'renamed later on another phone' }] } })
+    await s
+      .as(OWNER)
+      .rpc(RPC.pushChanges, {
+        p_farm_id: 'f',
+        p_changes: {
+          pens: [{ id: 'pen', client_updated_at: new Date().toISOString(), name: 'renamed later on another phone' }],
+        },
+      })
     await sleep(3)
     await importBackup(file)
     expect(await db.syncState.count()).toBe(0) // nothing is pushed until the farm is linked again
-    await engine.link('f', 'owner', OWNER.id)  // not reachable from the Cloud page: it offers Open (wipe + pull) for a farm the account already has
+    await engine.link('f', 'owner', OWNER.id) // not reachable from the Cloud page: it offers Open (wipe + pull) for a farm the account already has
     const r = await engine.sync('f')
     expect(r.rejected).toEqual([])
     expect(s.farms.get('f')!.tables.get('pens')!.get('pen')!.name).toBe('as backed up')
@@ -55,20 +91,67 @@ describe('importBackup', () => {
 
 describe('importBackup checks the file against the schema before writing anything (item 11)', () => {
   const good = (): Record<string, unknown> => ({
-    app: 'farmers-captain', version: 1, exportedAt: '2026-09-16T10:00:00.000Z', appVersion: '0.1.0',
+    app: 'farmers-captain',
+    version: 1,
+    exportedAt: '2026-09-16T10:00:00.000Z',
+    appVersion: '0.1.0',
     tables: {
       farms: [farm],
       pens: [{ id: 'p', farmId: 'f', name: 'Front pen' }],
       animals: [
-        { id: 'a', farmId: 'f', tagNo: 'G-1', species: 'goat', sex: 'female', entryDate: '2026-09-01', entryType: 'purchased', purchasePrice: 85000, status: 'active' },
-        { id: 'b', farmId: 'f', tagNo: 'G-2', species: 'goat', sex: 'male', entryDate: '2026-09-02', entryType: 'born', purchasePrice: 0, status: 'active', updatedAt: '2026-09-02T03:12:30.123456+00:00', deletedAt: '2026-09-03T00:00:00.000Z', createdBy: 'u1' },
+        {
+          id: 'a',
+          farmId: 'f',
+          tagNo: 'G-1',
+          species: 'goat',
+          sex: 'female',
+          entryDate: '2026-09-01',
+          entryType: 'purchased',
+          purchasePrice: 85000,
+          status: 'active',
+        },
+        {
+          id: 'b',
+          farmId: 'f',
+          tagNo: 'G-2',
+          species: 'goat',
+          sex: 'male',
+          entryDate: '2026-09-02',
+          entryType: 'born',
+          purchasePrice: 0,
+          status: 'active',
+          updatedAt: '2026-09-02T03:12:30.123456+00:00',
+          deletedAt: '2026-09-03T00:00:00.000Z',
+          createdBy: 'u1',
+        },
       ],
-      feedLogs: [{ id: 'l', farmId: 'f', date: '2026-09-10', session: 'morning', feedItemId: 'i', qty: 2, targetType: 'pen', targetId: 'p' }],
+      feedLogs: [
+        {
+          id: 'l',
+          farmId: 'f',
+          date: '2026-09-10',
+          session: 'morning',
+          feedItemId: 'i',
+          qty: 2,
+          targetType: 'pen',
+          targetId: 'p',
+        },
+      ],
     },
   })
 
   it('a good file imports every row; tables the file lacks come back empty', async () => {
-    await db.animals.add({ id: 'old', farmId: 'f', tagNo: 'OLD', species: 'sheep', sex: 'male', entryDate: '2026-01-01', entryType: 'purchased', purchasePrice: 1, status: 'active' })
+    await db.animals.add({
+      id: 'old',
+      farmId: 'f',
+      tagNo: 'OLD',
+      species: 'sheep',
+      sex: 'male',
+      entryDate: '2026-01-01',
+      entryType: 'purchased',
+      purchasePrice: 1,
+      status: 'active',
+    })
     await importBackup(good())
     expect((await db.animals.toArray()).map((a) => a.id).sort()).toEqual(['a', 'b'])
     expect(await db.animals.get('b')).toMatchObject({ deletedAt: '2026-09-03T00:00:00.000Z', createdBy: 'u1' })
@@ -78,14 +161,18 @@ describe('importBackup checks the file against the schema before writing anythin
   })
 
   it('a wrong shape is refused with the path of the bad value and nothing is written', async () => {
-    await db.pens.clear(); await db.animals.clear()
+    await db.pens.clear()
+    await db.animals.clear()
     await db.pens.add({ id: 'keep', farmId: 'f', name: 'kept' })
     const file = good()
     ;(file.tables as { animals: Record<string, unknown>[] }).animals[1].entryDate = '2/9/2026'
     const r = checkBackup(file)
     expect(r).toMatchObject({ ok: false, path: 'tables.animals[1].entryDate' })
     await expect(importBackup(file)).rejects.toBeInstanceOf(BackupError)
-    await expect(importBackup(file)).rejects.toMatchObject({ path: 'tables.animals[1].entryDate', message: expect.stringContaining('bad-backup') })
+    await expect(importBackup(file)).rejects.toMatchObject({
+      path: 'tables.animals[1].entryDate',
+      message: expect.stringContaining('bad-backup'),
+    })
     expect(await db.pens.get('keep')).toMatchObject({ name: 'kept' })
     expect(await db.animals.count()).toBe(0)
 
@@ -114,7 +201,11 @@ describe('importBackup checks the file against the schema before writing anythin
   })
 
   it('an empty tables object is refused', async () => {
-    expect(checkBackup({ ...good(), tables: {} })).toMatchObject({ ok: false, path: 'tables', reason: 'no known table in the file' })
+    expect(checkBackup({ ...good(), tables: {} })).toMatchObject({
+      ok: false,
+      path: 'tables',
+      reason: 'no known table in the file',
+    })
     await expect(importBackup({ ...good(), tables: {} })).rejects.toMatchObject({ path: 'tables' })
     expect(checkBackup({ ...good(), tables: undefined })).toMatchObject({ ok: false, path: 'tables' })
   })
@@ -127,7 +218,16 @@ describe('importBackup checks the file against the schema before writing anythin
     if (!r.ok) throw new Error(r.reason)
     expect(r.value.animals).toEqual(file.tables.animals)
     // A worker's file has no money: still a valid file.
-    const worker = { ...file, tables: { ...file.tables, animals: file.tables.animals.map((a) => { const { purchasePrice: _p, ...rest } = a as { purchasePrice: number }; return rest }) } }
+    const worker = {
+      ...file,
+      tables: {
+        ...file.tables,
+        animals: file.tables.animals.map((a) => {
+          const { purchasePrice: _p, ...rest } = a as { purchasePrice: number }
+          return rest
+        }),
+      },
+    }
     expect(checkBackup(worker).ok).toBe(true)
   })
 })

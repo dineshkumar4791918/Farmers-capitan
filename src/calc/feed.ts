@@ -44,7 +44,10 @@ function computeFeedStocks(s: Snapshot): FeedStock[] {
     const recent = l.date >= since && l.date <= s.today
     for (const share of ingredientShares(item, dryEquivalentKg(item, l.qty))) {
       let d = drawn.get(share.feedItemId)
-      if (!d) { d = { total: 0, recent: 0 }; drawn.set(share.feedItemId, d) }
+      if (!d) {
+        d = { total: 0, recent: 0 }
+        drawn.set(share.feedItemId, d)
+      }
       d.total += share.dryKg
       if (recent) d.recent += share.dryKg
     }
@@ -96,12 +99,19 @@ export type FeedCoster = (log: FeedLog) => number
  * ingredient's cost per kg on the log date.
  */
 export function feedCoster(s: Snapshot): FeedCoster {
-  interface Series { dates: string[]; qty: number[]; cost: number[] }
+  interface Series {
+    dates: string[]
+    qty: number[]
+    cost: number[]
+  }
   const byItem = new Map<string, Series>()
   const purchases = [...s.feedPurchases].sort((a, b) => a.date.localeCompare(b.date))
   for (const p of purchases) {
     let ser = byItem.get(p.feedItemId)
-    if (!ser) { ser = { dates: [], qty: [], cost: [] }; byItem.set(p.feedItemId, ser) }
+    if (!ser) {
+      ser = { dates: [], qty: [], cost: [] }
+      byItem.set(p.feedItemId, ser)
+    }
     const n = ser.dates.length
     ser.dates.push(p.date)
     ser.qty.push((ser.qty[n - 1] ?? 0) + p.qty)
@@ -122,7 +132,8 @@ export function feedCoster(s: Snapshot): FeedCoster {
     const item = items.get(log.feedItemId)
     if (item && isRation(item)) {
       let cost = 0
-      for (const share of ingredientShares(item, dryEquivalentKg(item, log.qty))) cost += share.dryKg * unitCostOn(share.feedItemId, log.date)
+      for (const share of ingredientShares(item, dryEquivalentKg(item, log.qty)))
+        cost += share.dryKg * unitCostOn(share.feedItemId, log.date)
       return Math.round(cost)
     }
     return Math.round(log.qty * unitCostOn(log.feedItemId, log.date))

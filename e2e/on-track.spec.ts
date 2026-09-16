@@ -1,6 +1,21 @@
 // Item 1, batch on track: a broiler batch at day 24 with a day-21 weight of 0.85 kg against the Cobb 500
 // reference of 0.95 kg shows "behind" on the batch page and on Home, and Home taps through to the batch.
-import { addBatch, addFeedItem, addPurchase, daysAgo, expect, fill, logFeed, logWeight, noHorizontalOverflow, openBatch, saveButton, setupFarm, sheet, test } from './helpers'
+import {
+  addBatch,
+  addFeedItem,
+  addPurchase,
+  daysAgo,
+  expect,
+  fill,
+  logFeed,
+  logWeight,
+  noHorizontalOverflow,
+  openBatch,
+  saveButton,
+  setupFarm,
+  sheet,
+  test,
+} from './helpers'
 
 test('the batch page and Home give the weight verdict against the curve', async ({ page }) => {
   await setupFarm(page, 'Kumar Farm')

@@ -5,18 +5,18 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 
 ## 1. Decisions taken
 
-| Topic | Decision | Why |
-|---|---|---|
-| Platform | Mobile-first installable web app (PWA). Confirmed. Wrap with Capacitor later if a Play Store listing is wanted. | One codebase, runs on any phone, can be installed to the home screen, and can be built and tested without an emulator. |
-| Offline | Required from day one. Confirmed. All data lives on the phone; cloud sync is a later phase. | Sheds rarely have a signal. |
-| Species | Goats **and** chickens in phase 1. Confirmed. Individually tagged animals (goat, sheep, cow, buffalo) and count-based batches (chicken, duck, quail) ship together. | Goats need individual tracking; chickens need batch tracking. Both record types are built from the start. |
-| Users | One farmer, one farm, one phone. Confirmed. No login in phase 1. Every record still carries a `farmId` so cloud accounts and sync in phase 3 need no migration. | No backend needed to ship something useful. |
-| Hosting | Vercel, deployed from this repository. | HTTPS address needed for install; free tier is enough. |
-| Languages | English and Tamil from phase 1. English is the default; switchable in Settings. | All text lives in one translation file per language. |
-| App name | Farmers Captain. | Shown on the phone home screen; can change later. |
-| Stack | React + TypeScript, Vite, Dexie over IndexedDB, Vite PWA plugin. No backend in phase 1. | See section 8. |
-| Shared cost rule | Weighted head-days (see section 7). An expense can instead be tagged to one pen, animal or batch, in which case it is charged there directly. Species weights are a farm setting with defaults. | Plain head-days would charge a chick the same as a goat. Weights fix that while staying explainable. |
-| Units and money | kg, litres, and a currency chosen at farm setup (default INR). | Indian small-farm context. UI strings kept in one file so Tamil and other languages can be added. |
+| Topic            | Decision                                                                                                                                                                                        | Why                                                                                                                    |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Platform         | Mobile-first installable web app (PWA). Confirmed. Wrap with Capacitor later if a Play Store listing is wanted.                                                                                 | One codebase, runs on any phone, can be installed to the home screen, and can be built and tested without an emulator. |
+| Offline          | Required from day one. Confirmed. All data lives on the phone; cloud sync is a later phase.                                                                                                     | Sheds rarely have a signal.                                                                                            |
+| Species          | Goats **and** chickens in phase 1. Confirmed. Individually tagged animals (goat, sheep, cow, buffalo) and count-based batches (chicken, duck, quail) ship together.                             | Goats need individual tracking; chickens need batch tracking. Both record types are built from the start.              |
+| Users            | One farmer, one farm, one phone. Confirmed. No login in phase 1. Every record still carries a `farmId` so cloud accounts and sync in phase 3 need no migration.                                 | No backend needed to ship something useful.                                                                            |
+| Hosting          | Vercel, deployed from this repository.                                                                                                                                                          | HTTPS address needed for install; free tier is enough.                                                                 |
+| Languages        | English and Tamil from phase 1. English is the default; switchable in Settings.                                                                                                                 | All text lives in one translation file per language.                                                                   |
+| App name         | Farmers Captain.                                                                                                                                                                                | Shown on the phone home screen; can change later.                                                                      |
+| Stack            | React + TypeScript, Vite, Dexie over IndexedDB, Vite PWA plugin. No backend in phase 1.                                                                                                         | See section 8.                                                                                                         |
+| Shared cost rule | Weighted head-days (see section 7). An expense can instead be tagged to one pen, animal or batch, in which case it is charged there directly. Species weights are a farm setting with defaults. | Plain head-days would charge a chick the same as a goat. Weights fix that while staying explainable.                   |
+| Units and money  | kg, litres, and a currency chosen at farm setup (default INR).                                                                                                                                  | Indian small-farm context. UI strings kept in one file so Tamil and other languages can be added.                      |
 
 ## 2. Core concepts
 
@@ -150,11 +150,11 @@ A head-day is one head on the farm for one day. Plain head-days would give a
 200-bird chick batch 20 times the labour cost of 10 goats, which no farmer would
 accept. So each species has a weight factor, editable in farm settings:
 
-| Species | Default weight | Meaning |
-|---|---|---|
-| Cow, buffalo | 5.0 | one cow takes the labour of about five goats |
-| Goat, sheep | 1.0 | the reference unit |
-| Chicken, duck, quail | 0.05 | twenty birds take about the labour of one goat |
+| Species              | Default weight | Meaning                                        |
+| -------------------- | -------------- | ---------------------------------------------- |
+| Cow, buffalo         | 5.0            | one cow takes the labour of about five goats   |
+| Goat, sheep          | 1.0            | the reference unit                             |
+| Chicken, duck, quail | 0.05           | twenty birds take about the labour of one goat |
 
 Weighted head-days = head-days × species weight. Each target's share of a
 farm-wide expense = its weighted head-days ÷ farm weighted head-days.
@@ -164,12 +164,12 @@ farm-wide expense = its weighted head-days ÷ farm weighted head-days.
 Farm in one 30-day month: 10 goats all month, one batch of 200 chicks all month,
 labour bill ₹6,000 untagged.
 
-| Target | Head-days | Weight | Weighted head-days | Share | Cost |
-|---|---|---|---|---|---|
-| Each goat | 30 | 1.0 | 30 | 30 ÷ 600 = 5 % | ₹300 |
-| All 10 goats | 300 | 1.0 | 300 | 50 % | ₹3,000 |
-| Chick batch | 6,000 | 0.05 | 300 | 50 % | ₹3,000 |
-| Farm total | 6,300 | | 600 | 100 % | ₹6,000 |
+| Target       | Head-days | Weight | Weighted head-days | Share          | Cost   |
+| ------------ | --------- | ------ | ------------------ | -------------- | ------ |
+| Each goat    | 30        | 1.0    | 30                 | 30 ÷ 600 = 5 % | ₹300   |
+| All 10 goats | 300       | 1.0    | 300                | 50 %           | ₹3,000 |
+| Chick batch  | 6,000     | 0.05   | 300                | 50 %           | ₹3,000 |
+| Farm total   | 6,300     |        | 600                | 100 %          | ₹6,000 |
 
 With plain head-days the same bill would charge each goat ₹29 and the chick
 batch ₹5,714. The weighted version matches how the work is actually spread.

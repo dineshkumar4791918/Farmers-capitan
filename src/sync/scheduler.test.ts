@@ -4,19 +4,41 @@ import { saveFeedLog } from '../db/logs'
 import { RPC } from './contract'
 import { SyncEngine, type SyncApi } from './engine'
 import { FakeServer } from './fakeServer'
-import { BACKOFF_MS, EVERY_MS, PENDING_DEBOUNCE_MS, QUIET_MS, SyncScheduler, VISIBLE_STALE_MS, type SchedulerHost } from './scheduler'
+import {
+  BACKOFF_MS,
+  EVERY_MS,
+  PENDING_DEBOUNCE_MS,
+  QUIET_MS,
+  SyncScheduler,
+  VISIBLE_STALE_MS,
+  type SchedulerHost,
+} from './scheduler'
 import { freshDb, OWNER } from './testScenario'
 
 /** A stand-in for window/document: flags the test flips and events it fires. */
 function fakeHost(db: { onWrite(fn: () => void): () => void }) {
   const listeners = { online: new Set<() => void>(), visibilitychange: new Set<() => void>() }
-  const host: SchedulerHost & { online: () => boolean; visible: () => boolean; fire: (e: 'online' | 'visibilitychange') => void; isOnline: boolean; isVisible: boolean } = {
-    isOnline: true, isVisible: true,
+  const host: SchedulerHost & {
+    online: () => boolean
+    visible: () => boolean
+    fire: (e: 'online' | 'visibilitychange') => void
+    isOnline: boolean
+    isVisible: boolean
+  } = {
+    isOnline: true,
+    isVisible: true,
     online: () => host.isOnline,
     visible: () => host.isVisible,
-    on: (event, fn) => { listeners[event].add(fn); return () => { listeners[event].delete(fn) } },
+    on: (event, fn) => {
+      listeners[event].add(fn)
+      return () => {
+        listeners[event].delete(fn)
+      }
+    },
     onWrite: (fn) => db.onWrite(fn),
-    fire: (e) => { for (const fn of listeners[e]) fn() },
+    fire: (e) => {
+      for (const fn of listeners[e]) fn()
+    },
   }
   return host
 }
@@ -40,9 +62,26 @@ async function setup() {
   const server = new FakeServer()
   server.addUser(OWNER)
   const db = freshDb('sched')
-  await db.farms.add({ id: 'f', name: 'Farm', currency: 'INR', language: 'en', speciesWeights: {}, createdAt: '2026-01-01T00:00:00.000Z' })
+  await db.farms.add({
+    id: 'f',
+    name: 'Farm',
+    currency: 'INR',
+    language: 'en',
+    speciesWeights: {},
+    createdAt: '2026-01-01T00:00:00.000Z',
+  })
   await db.feedItems.add({ id: 'feed', farmId: 'f', name: 'Cake', unit: 'kg' })
-  await db.animals.add({ id: 'g', farmId: 'f', tagNo: 'G-1', species: 'goat', sex: 'female', entryDate: '2026-08-01', entryType: 'purchased', purchasePrice: 0, status: 'active' })
+  await db.animals.add({
+    id: 'g',
+    farmId: 'f',
+    tagNo: 'G-1',
+    species: 'goat',
+    sex: 'female',
+    entryDate: '2026-08-01',
+    entryType: 'purchased',
+    purchasePrice: 0,
+    status: 'active',
+  })
   const host = fakeHost(db)
   const { api, state: net } = flaky(server.as(OWNER))
   const engine = new SyncEngine(db, api, { isOnline: () => host.isOnline, log: () => {} })
@@ -53,11 +92,24 @@ async function setup() {
 
 /** Lets the (fake) clock move on so the next write is stamped after the last push. */
 const tick = () => vi.advanceTimersByTimeAsync(1000)
-const feedLog = (qty: number) => ({ farmId: 'f', date: '2026-09-16', session: 'morning' as const, feedItemId: 'feed', qty, costAtLog: 0, targetType: 'animal' as const, targetId: 'g' })
+const feedLog = (qty: number) => ({
+  farmId: 'f',
+  date: '2026-09-16',
+  session: 'morning' as const,
+  feedItemId: 'feed',
+  qty,
+  costAtLog: 0,
+  targetType: 'animal' as const,
+  targetId: 'g',
+})
 
 describe('sync scheduler', () => {
-  beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] }) })
-  afterEach(() => { vi.useRealTimers() })
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   it('a log saved offline is pending; the online event syncs it without any manual call', async () => {
     const { server, host, engine, scheduler, net } = await setup()
@@ -172,7 +224,15 @@ describe('sync scheduler', () => {
     expect(await engine.countPending('f')).toBe(0)
     await tick()
     await saveFeedLog(engine.db, feedLog(2))
-    await engine.db.weightLogs.add({ id: 'w', farmId: 'f', date: '2026-09-16', targetType: 'animal', targetId: 'g', weightKg: 20, method: 'scale' })
+    await engine.db.weightLogs.add({
+      id: 'w',
+      farmId: 'f',
+      date: '2026-09-16',
+      targetType: 'animal',
+      targetId: 'g',
+      weightKg: 20,
+      method: 'scale',
+    })
     await engine.db.pens.add({ id: 'p', farmId: 'f', name: 'Pen' })
     expect(await engine.countPending('f')).toBe(3)
     await vi.advanceTimersByTimeAsync(PENDING_DEBOUNCE_MS)

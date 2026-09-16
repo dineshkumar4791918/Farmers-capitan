@@ -13,7 +13,10 @@ export interface BackupFile {
 
 /** A file refused by importBackup: `path` names the offending value (`tables.animals[3].entryDate`), `reason` says what is wrong with it. */
 export class BackupError extends Error {
-  constructor(readonly reason: string, readonly path: string) {
+  constructor(
+    readonly reason: string,
+    readonly path: string,
+  ) {
     super(`bad-backup: ${path ? path + ': ' : ''}${reason}`)
     this.name = 'BackupError'
   }
@@ -49,7 +52,13 @@ export async function exportBackup(): Promise<BackupFile> {
       return rest
     })
   }
-  return { app: 'farmers-captain', version: 1, exportedAt: new Date().toISOString(), appVersion: __APP_VERSION__, tables }
+  return {
+    app: 'farmers-captain',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    appVersion: __APP_VERSION__,
+    tables,
+  }
 }
 
 /**
@@ -74,14 +83,20 @@ export async function importBackup(file: BackupFile | unknown): Promise<void> {
 }
 
 export function markBackedUp(): void {
-  try { localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString()) } catch { /* ignore */ }
+  try {
+    localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString())
+  } catch {
+    /* ignore */
+  }
 }
 
 export function lastBackupAt(): Date | null {
   try {
     const v = localStorage.getItem(LAST_BACKUP_KEY)
     return v ? new Date(v) : null
-  } catch { return null }
+  } catch {
+    return null
+  }
 }
 
 export function backupOverdue(days = 7): boolean {

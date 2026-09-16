@@ -6,7 +6,17 @@
 import type { FarmDB } from './db'
 import { newId } from './db'
 import type { FeedItem } from './types'
-import { keyOf, live, markDeleted, sameName, singleFlight, type DeleteResult, type Input, type SaveOptions, type SaveResult } from './writePath'
+import {
+  keyOf,
+  live,
+  markDeleted,
+  sameName,
+  singleFlight,
+  type DeleteResult,
+  type Input,
+  type SaveOptions,
+  type SaveResult,
+} from './writePath'
 
 export type FeedItemInput = Input<FeedItem>
 export type FeedItemSaveReason = 'required' | 'duplicate'
@@ -24,7 +34,11 @@ export function rationComplete(input: Pick<FeedItem, 'kind' | 'recipe' | 'yieldW
 }
 
 /** Create a feed item or ration, or update one when `replaceId` is given. The name is trimmed here. */
-export function saveFeedItem(db: FarmDB, input: FeedItemInput, opts: SaveOptions = {}): Promise<SaveResult<FeedItemSaveReason>> {
+export function saveFeedItem(
+  db: FarmDB,
+  input: FeedItemInput,
+  opts: SaveOptions = {},
+): Promise<SaveResult<FeedItemSaveReason>> {
   const name = input.name.trim()
   return singleFlight(keyOf('feedItem', opts.replaceId, [input.farmId, name, input.unit, input.kind]), async () => {
     if (!name || !rationComplete(input)) return { ok: false, reason: 'required' }
@@ -44,7 +58,9 @@ export function saveFeedItem(db: FarmDB, input: FeedItemInput, opts: SaveOptions
 /** Where a feed item is still referenced: a live ration's recipe, a live feed log or a live purchase. */
 export async function feedItemInUse(db: FarmDB, id: string): Promise<boolean> {
   const [items, logs, purchases] = await Promise.all([
-    db.feedItems.toArray(), db.feedLogs.filter((l) => l.feedItemId === id).toArray(), db.feedPurchases.where('feedItemId').equals(id).toArray(),
+    db.feedItems.toArray(),
+    db.feedLogs.filter((l) => l.feedItemId === id).toArray(),
+    db.feedPurchases.where('feedItemId').equals(id).toArray(),
   ])
   if (live(items).some((f) => f.kind === 'ration' && (f.recipe ?? []).some((r) => r.feedItemId === id))) return true
   return live(logs).length > 0 || live(purchases).length > 0

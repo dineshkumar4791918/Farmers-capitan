@@ -28,28 +28,30 @@ erDiagram
 ## Tables
 
 ### Farm
-| field | type | notes |
-|---|---|---|
-| id | string | |
-| name | string | |
-| currency | string | ISO code, default `INR` |
-| language | `'en' \| 'ta'` | default `en` |
-| speciesWeights | `Record<species, number>` | defaults: cow/buffalo 5, goat/sheep 1, chicken/duck/quail 0.05 |
-| createdAt | datetime | |
-| growthCurves | `GrowthCurve[]`? | curves typed or edited by the farmer; an entry with a built-in id (`cobb500`, `generic-broiler`) replaces that built-in |
-| marketRates | `Record<species, { perKgLive: int, enteredOn: date }>`? | buyer's rate per kg live weight (paise) keyed by species (`goat`, `sheep`), with the date it was entered; not indexed, no schema bump. Stale after 30 days. Drives the sell signal (REQUIREMENTS.md item 22). |
-| healthSchedules | `HealthScheduleRow[]`? | per-species health schedule rows `{ id, species, type: vaccine\|deworm\|treatment, name, firstDueDays, basis: birth\|entry\|age, repeatDays? }`; undefined = the built-in defaults in `calc/healthSchedule.ts`, `[]` = none. Not indexed, no schema bump; synced as `farms.health_schedules` jsonb (REQUIREMENTS.md item 25). |
+
+| field           | type                                                    | notes                                                                                                                                                                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id              | string                                                  |                                                                                                                                                                                                                                                                                                                               |
+| name            | string                                                  |                                                                                                                                                                                                                                                                                                                               |
+| currency        | string                                                  | ISO code, default `INR`                                                                                                                                                                                                                                                                                                       |
+| language        | `'en' \| 'ta'`                                          | default `en`                                                                                                                                                                                                                                                                                                                  |
+| speciesWeights  | `Record<species, number>`                               | defaults: cow/buffalo 5, goat/sheep 1, chicken/duck/quail 0.05                                                                                                                                                                                                                                                                |
+| createdAt       | datetime                                                |                                                                                                                                                                                                                                                                                                                               |
+| growthCurves    | `GrowthCurve[]`?                                        | curves typed or edited by the farmer; an entry with a built-in id (`cobb500`, `generic-broiler`) replaces that built-in                                                                                                                                                                                                       |
+| marketRates     | `Record<species, { perKgLive: int, enteredOn: date }>`? | buyer's rate per kg live weight (paise) keyed by species (`goat`, `sheep`), with the date it was entered; not indexed, no schema bump. Stale after 30 days. Drives the sell signal (REQUIREMENTS.md item 22).                                                                                                                 |
+| healthSchedules | `HealthScheduleRow[]`?                                  | per-species health schedule rows `{ id, species, type: vaccine\|deworm\|treatment, name, firstDueDays, basis: birth\|entry\|age, repeatDays? }`; undefined = the built-in defaults in `calc/healthSchedule.ts`, `[]` = none. Not indexed, no schema bump; synced as `farms.health_schedules` jsonb (REQUIREMENTS.md item 25). |
 
 Phase 1 has exactly one farm per phone. Every other table below still carries
 a `farmId` (omitted from the field lists for brevity) so that sync and
 multi-farm need no migration.
 
 ### Sync fields (every table above and below, Dexie schema version 3)
-| field | type | notes |
-|---|---|---|
+
+| field     | type      | notes                                                                                                                                                                                                                                  |
+| --------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | updatedAt | datetime? | stamped by the Dexie write hooks on every local insert and update (phone clock). A row is "still to be pushed" when it is after `SyncState.lastPushedAt`; rows applied from a pull get the run's start time, so they are never pending |
-| deletedAt | datetime? | soft delete. Every `.delete()` in the app became `deletedAt = now`; the snapshot loader hides such rows and the marker syncs to the other phones |
-| createdBy | string? | auth user id that first pushed the row (from the server). A worker may only edit rows with their own id |
+| deletedAt | datetime? | soft delete. Every `.delete()` in the app became `deletedAt = now`; the snapshot loader hides such rows and the marker syncs to the other phones                                                                                       |
+| createdBy | string?   | auth user id that first pushed the row (from the server). A worker may only edit rows with their own id                                                                                                                                |
 
 On the server the same tables exist in snake_case (`supabase/schema.sql`) with
 `farm_id`, `created_by`, `updated_at` (server clock) and `deleted_at`. The
@@ -63,74 +65,79 @@ therefore optional; a log without it is priced by `calc/feed.ts` from the
 purchases on or before the log date.
 
 ### SyncState
-| field | type | notes |
-|---|---|---|
-| farmId | string | primary key; the one farm this phone follows |
-| lastPulledAt | datetime \| null | `server_time` of the last successful pull; the next pull starts 60 s before it (`PULL_OVERLAP_MS`), re-applying rows harmlessly |
-| lastPushedAt | datetime \| null | the push cursor (phone clock): the newest `updatedAt` the last push carried, moved after every chunk, and the run's start time once the push is complete |
-| role | `'owner' \| 'worker'` | cached from `my_farms()`; `useRole()` reads it, `'owner'` when there is no row |
-| userId | string? | auth user the farm is linked to; sync runs only while that user is signed in |
-| dirty | boolean? | local changes not yet pushed |
-| clockOffsetMs | number? | server clock minus phone clock, measured around the last pull; added to `updatedAt` to form `client_updated_at` |
-| lastSkipped | `{ table, id, path, reason }[]`? | the first five pulled rows the last run skipped because they failed the row schema (`src/db/schema.ts`); absent when it skipped nothing |
+
+| field         | type                             | notes                                                                                                                                                    |
+| ------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| farmId        | string                           | primary key; the one farm this phone follows                                                                                                             |
+| lastPulledAt  | datetime \| null                 | `server_time` of the last successful pull; the next pull starts 60 s before it (`PULL_OVERLAP_MS`), re-applying rows harmlessly                          |
+| lastPushedAt  | datetime \| null                 | the push cursor (phone clock): the newest `updatedAt` the last push carried, moved after every chunk, and the run's start time once the push is complete |
+| role          | `'owner' \| 'worker'`            | cached from `my_farms()`; `useRole()` reads it, `'owner'` when there is no row                                                                           |
+| userId        | string?                          | auth user the farm is linked to; sync runs only while that user is signed in                                                                             |
+| dirty         | boolean?                         | local changes not yet pushed                                                                                                                             |
+| clockOffsetMs | number?                          | server clock minus phone clock, measured around the last pull; added to `updatedAt` to form `client_updated_at`                                          |
+| lastSkipped   | `{ table, id, path, reason }[]`? | the first five pulled rows the last run skipped because they failed the row schema (`src/db/schema.ts`); absent when it skipped nothing                  |
 
 ### Pen
-| field | type | notes |
-|---|---|---|
-| id | string | |
-| name | string | |
-| notes | string? | |
+
+| field | type    | notes |
+| ----- | ------- | ----- |
+| id    | string  |       |
+| name  | string  |       |
+| notes | string? |       |
 
 ### Animal
-| field | type | notes |
-|---|---|---|
-| id | string | |
-| tagNo | string | unique within farm |
-| species | `'goat' \| 'sheep' \| 'cow' \| 'buffalo' \| 'other'` | |
-| breed | string? | |
-| sex | `'male' \| 'female'` | |
-| dob | date? | |
-| entryDate | date | |
-| entryType | `'purchased' \| 'born' \| 'transferred'` | |
-| purchasePrice | int | 0 when born on farm |
-| source | string? | seller / market |
-| motherId | string? | Animal.id |
-| penId | string? | |
-| photo | blob? | small, resized on device |
-| notes | string? | |
-| status | `'active' \| 'sold' \| 'dead' \| 'transferred'` | |
-| exitDate | date? | |
-| exitType | `'live' \| 'meat' \| 'dead' \| 'transferred'` | |
-| exitWeightKg | number? | live or carcass |
-| exitWeightBasis | `'live' \| 'carcass'`? | |
-| exitRatePerKg | int? | |
-| exitPrice | int? | total received; computed from weight × rate when given, editable |
-| exitNotes | string? | |
+
+| field           | type                                                 | notes                                                            |
+| --------------- | ---------------------------------------------------- | ---------------------------------------------------------------- |
+| id              | string                                               |                                                                  |
+| tagNo           | string                                               | unique within farm                                               |
+| species         | `'goat' \| 'sheep' \| 'cow' \| 'buffalo' \| 'other'` |                                                                  |
+| breed           | string?                                              |                                                                  |
+| sex             | `'male' \| 'female'`                                 |                                                                  |
+| dob             | date?                                                |                                                                  |
+| entryDate       | date                                                 |                                                                  |
+| entryType       | `'purchased' \| 'born' \| 'transferred'`             |                                                                  |
+| purchasePrice   | int                                                  | 0 when born on farm                                              |
+| source          | string?                                              | seller / market                                                  |
+| motherId        | string?                                              | Animal.id                                                        |
+| penId           | string?                                              |                                                                  |
+| photo           | blob?                                                | small, resized on device                                         |
+| notes           | string?                                              |                                                                  |
+| status          | `'active' \| 'sold' \| 'dead' \| 'transferred'`      |                                                                  |
+| exitDate        | date?                                                |                                                                  |
+| exitType        | `'live' \| 'meat' \| 'dead' \| 'transferred'`        |                                                                  |
+| exitWeightKg    | number?                                              | live or carcass                                                  |
+| exitWeightBasis | `'live' \| 'carcass'`?                               |                                                                  |
+| exitRatePerKg   | int?                                                 |                                                                  |
+| exitPrice       | int?                                                 | total received; computed from weight × rate when given, editable |
+| exitNotes       | string?                                              |                                                                  |
 
 ### Batch
-| field | type | notes |
-|---|---|---|
-| id | string | |
-| name | string | e.g. "Broiler lot 3" |
-| species | `'chicken' \| 'duck' \| 'quail' \| 'other'` | |
-| entryDate | date | |
-| initialCount | int | |
-| purchasePrice | int | total for the lot |
-| penId | string? | |
-| status | `'active' \| 'closed'` | |
-| closedDate | date? | |
-| notes | string? | |
-| ageAtArrivalDays | int? | age of the birds on `entryDate`; default 0 |
-| growthCurveId | string? | reference curve to compare against; `none` switches it off; unset means Cobb 500 for chicken and none for other species |
+
+| field            | type                                        | notes                                                                                                                   |
+| ---------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| id               | string                                      |                                                                                                                         |
+| name             | string                                      | e.g. "Broiler lot 3"                                                                                                    |
+| species          | `'chicken' \| 'duck' \| 'quail' \| 'other'` |                                                                                                                         |
+| entryDate        | date                                        |                                                                                                                         |
+| initialCount     | int                                         |                                                                                                                         |
+| purchasePrice    | int                                         | total for the lot                                                                                                       |
+| penId            | string?                                     |                                                                                                                         |
+| status           | `'active' \| 'closed'`                      |                                                                                                                         |
+| closedDate       | date?                                       |                                                                                                                         |
+| notes            | string?                                     |                                                                                                                         |
+| ageAtArrivalDays | int?                                        | age of the birds on `entryDate`; default 0                                                                              |
+| growthCurveId    | string?                                     | reference curve to compare against; `none` switches it off; unset means Cobb 500 for chicken and none for other species |
 
 Current count is derived: `initialCount + Σ added − Σ died − Σ sold`.
 Batch age on a date = `date − entryDate + ageAtArrivalDays`.
 
 ### GrowthCurve (embedded in Farm)
-| field | type | notes |
-|---|---|---|
-| id | string | `cobb500` and `generic-broiler` are built in (constants in `src/calc/growthCurve.ts`) |
-| name | string | |
+
+| field  | type                 | notes                                                                                            |
+| ------ | -------------------- | ------------------------------------------------------------------------------------------------ |
+| id     | string               | `cobb500` and `generic-broiler` are built in (constants in `src/calc/growthCurve.ts`)            |
+| name   | string               |                                                                                                  |
 | points | `GrowthCurvePoint[]` | rows `{ day, weightKg, fcr, mortalityPct }`; `fcr` and `mortalityPct` are cumulative to that day |
 
 Expected values between rows are interpolated linearly. Before the first row the
@@ -140,127 +147,137 @@ amber 5–15 % behind, red beyond (behind = lighter, more deaths, higher FCR).
 Computed on demand, not stored.
 
 ### BatchCountEvent
-| field | type | notes |
-|---|---|---|
-| id | string | |
-| batchId | string | |
-| date | date | |
-| type | `'died' \| 'sold' \| 'added'` | |
-| count | int | |
-| totalWeightKg | number? | for sales |
-| price | int? | total received, for sales |
-| notes | string? | |
+
+| field         | type                          | notes                     |
+| ------------- | ----------------------------- | ------------------------- |
+| id            | string                        |                           |
+| batchId       | string                        |                           |
+| date          | date                          |                           |
+| type          | `'died' \| 'sold' \| 'added'` |                           |
+| count         | int                           |                           |
+| totalWeightKg | number?                       | for sales                 |
+| price         | int?                          | total received, for sales |
+| notes         | string?                       |                           |
 
 ### FeedItem
-| field | type | notes |
-|---|---|---|
-| id | string | |
-| name | string | e.g. "Groundnut cake" |
-| unit | `'kg' \| 'bundle' \| 'litre' \| 'bucket' \| 'mug'` | bucket and mug are trough units of a ration |
-| stockQty | number | updated by purchases and logs |
-| costPerUnit | int | latest weighted average from purchases |
-| kind | `'ration'`? | a prepared feed (soaked or sprouted grain, item 25); absent for a plain item |
-| recipe | `{ feedItemId, dryKg }[]`? | ration only: dry kg of each ingredient (a kg feed item) in one prepared batch |
-| yieldWetKg | number? | ration only: wet kg one batch yields |
-| unitWetKg | number? | ration only: wet kg of one bucket or mug (1 when the unit is kg) |
+
+| field       | type                                               | notes                                                                         |
+| ----------- | -------------------------------------------------- | ----------------------------------------------------------------------------- |
+| id          | string                                             |                                                                               |
+| name        | string                                             | e.g. "Groundnut cake"                                                         |
+| unit        | `'kg' \| 'bundle' \| 'litre' \| 'bucket' \| 'mug'` | bucket and mug are trough units of a ration                                   |
+| stockQty    | number                                             | updated by purchases and logs                                                 |
+| costPerUnit | int                                                | latest weighted average from purchases                                        |
+| kind        | `'ration'`?                                        | a prepared feed (soaked or sprouted grain, item 25); absent for a plain item  |
+| recipe      | `{ feedItemId, dryKg }[]`?                         | ration only: dry kg of each ingredient (a kg feed item) in one prepared batch |
+| yieldWetKg  | number?                                            | ration only: wet kg one batch yields                                          |
+| unitWetKg   | number?                                            | ration only: wet kg of one bucket or mug (1 when the unit is kg)              |
 
 A ration's feed logs stay in trough units; `calc/ration.ts` derives the dry-equivalent kg, the ingredient stock deductions and the cost from the ingredients' purchases. None of the four fields is money, so workers receive them. They are not indexed (no Dexie version bump); the cloud columns are added by `supabase/migrations/0002_rations.sql`.
 
 ### FeedPurchase
-| field | type | notes |
-|---|---|---|
-| id | string | |
-| feedItemId | string | |
-| date | date | |
-| qty | number | |
-| totalCost | int | |
+
+| field      | type   | notes |
+| ---------- | ------ | ----- |
+| id         | string |       |
+| feedItemId | string |       |
+| date       | date   |       |
+| qty        | number |       |
+| totalCost  | int    |       |
 
 ### FeedLog
-| field | type | notes |
-|---|---|---|
-| id | string | |
-| date | date | |
-| session | `'morning' \| 'noon' \| 'evening'` | |
-| feedItemId | string | |
-| qty | number | |
-| costAtLog | int? | qty × cost per unit at time of logging; missing when logged on a worker's phone (priced from purchases on the owner's phone) |
-| targetType | `'animal' \| 'batch' \| 'pen'` | |
-| targetId | string | |
+
+| field      | type                               | notes                                                                                                                        |
+| ---------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| id         | string                             |                                                                                                                              |
+| date       | date                               |                                                                                                                              |
+| session    | `'morning' \| 'noon' \| 'evening'` |                                                                                                                              |
+| feedItemId | string                             |                                                                                                                              |
+| qty        | number                             |                                                                                                                              |
+| costAtLog  | int?                               | qty × cost per unit at time of logging; missing when logged on a worker's phone (priced from purchases on the owner's phone) |
+| targetType | `'animal' \| 'batch' \| 'pen'`     |                                                                                                                              |
+| targetId   | string                             |                                                                                                                              |
 
 ### WeightLog
-| field | type | notes |
-|---|---|---|
-| id | string | |
-| date | date | |
-| targetType | `'animal' \| 'batch'` | |
-| targetId | string | |
-| weightKg | number | for a batch, the average of a sample |
-| method | `'scale' \| 'estimate'` | |
-| sampleSize | int? | batches only |
+
+| field      | type                    | notes                                |
+| ---------- | ----------------------- | ------------------------------------ |
+| id         | string                  |                                      |
+| date       | date                    |                                      |
+| targetType | `'animal' \| 'batch'`   |                                      |
+| targetId   | string                  |                                      |
+| weightKg   | number                  | for a batch, the average of a sample |
+| method     | `'scale' \| 'estimate'` |                                      |
+| sampleSize | int?                    | batches only                         |
 
 ### OutputLog
-| field | type | notes |
-|---|---|---|
-| id | string | |
-| date | date | |
-| session | `'morning' \| 'evening'`? | milk |
-| targetType | `'animal' \| 'batch'` | |
-| targetId | string | |
-| type | `'milk' \| 'eggs' \| 'manure' \| 'other'` | |
-| qty | number | |
-| unit | `'litre' \| 'count' \| 'kg'` | |
-| pricePerUnit | int? | |
-| disposition | `'sold' \| 'home' \| 'fed_back'` | only `sold` counts as revenue |
+
+| field        | type                                      | notes                         |
+| ------------ | ----------------------------------------- | ----------------------------- |
+| id           | string                                    |                               |
+| date         | date                                      |                               |
+| session      | `'morning' \| 'evening'`?                 | milk                          |
+| targetType   | `'animal' \| 'batch'`                     |                               |
+| targetId     | string                                    |                               |
+| type         | `'milk' \| 'eggs' \| 'manure' \| 'other'` |                               |
+| qty          | number                                    |                               |
+| unit         | `'litre' \| 'count' \| 'kg'`              |                               |
+| pricePerUnit | int?                                      |                               |
+| disposition  | `'sold' \| 'home' \| 'fed_back'`          | only `sold` counts as revenue |
 
 ### HealthLog
-| field | type | notes |
-|---|---|---|
-| id | string | |
-| date | date | |
-| targetType | `'animal' \| 'batch' \| 'pen'` | |
-| targetId | string | |
-| type | `'vaccine' \| 'deworm' \| 'treatment' \| 'checkup'` | |
-| name | string | |
-| cost | int | |
-| nextDueDate | date? | |
-| notes | string? | |
+
+| field       | type                                                | notes |
+| ----------- | --------------------------------------------------- | ----- |
+| id          | string                                              |       |
+| date        | date                                                |       |
+| targetType  | `'animal' \| 'batch' \| 'pen'`                      |       |
+| targetId    | string                                              |       |
+| type        | `'vaccine' \| 'deworm' \| 'treatment' \| 'checkup'` |       |
+| name        | string                                              |       |
+| cost        | int                                                 |       |
+| nextDueDate | date?                                               |       |
+| notes       | string?                                             |       |
 
 ### Expense
-| field | type | notes |
-|---|---|---|
-| id | string | |
-| targetType | `'farm' \| 'pen' \| 'animal' \| 'batch'` | `farm` means shared and split by weighted head-days; anything else is charged directly |
-| targetId | string? | empty when `farm` |
-| category | `'labour' \| 'electricity' \| 'rent' \| 'water' \| 'other'` | |
-| amount | int | |
-| periodStart | date | |
-| periodEnd | date | |
-| notes | string? | |
+
+| field       | type                                                        | notes                                                                                  |
+| ----------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| id          | string                                                      |                                                                                        |
+| targetType  | `'farm' \| 'pen' \| 'animal' \| 'batch'`                    | `farm` means shared and split by weighted head-days; anything else is charged directly |
+| targetId    | string?                                                     | empty when `farm`                                                                      |
+| category    | `'labour' \| 'electricity' \| 'rent' \| 'water' \| 'other'` |                                                                                        |
+| amount      | int                                                         |                                                                                        |
+| periodStart | date                                                        |                                                                                        |
+| periodEnd   | date                                                        |                                                                                        |
+| notes       | string?                                                     |                                                                                        |
 
 ### Breeding
-| field | type | notes |
-|---|---|---|
-| id | string | |
-| motherId | string | Animal.id |
-| sireId | string? | Animal.id when the sire is on the farm |
-| sireNote | string? | free text otherwise |
-| matingDate | date? | |
-| expectedDate | date? | suggested from species gestation, editable |
-| status | `'expecting' \| 'delivered' \| 'failed'` | |
-| birthDate | date? | |
-| bornAlive | int? | each becomes an Animal with `entryType: 'born'` and `motherId` |
-| stillborn | int? | |
-| notes | string? | |
+
+| field        | type                                     | notes                                                          |
+| ------------ | ---------------------------------------- | -------------------------------------------------------------- |
+| id           | string                                   |                                                                |
+| motherId     | string                                   | Animal.id                                                      |
+| sireId       | string?                                  | Animal.id when the sire is on the farm                         |
+| sireNote     | string?                                  | free text otherwise                                            |
+| matingDate   | date?                                    |                                                                |
+| expectedDate | date?                                    | suggested from species gestation, editable                     |
+| status       | `'expecting' \| 'delivered' \| 'failed'` |                                                                |
+| birthDate    | date?                                    |                                                                |
+| bornAlive    | int?                                     | each becomes an Animal with `entryType: 'born'` and `motherId` |
+| stillborn    | int?                                     |                                                                |
+| notes        | string?                                  |                                                                |
 
 ### PenMove
-| field | type | notes |
-|---|---|---|
-| id | string | |
-| targetType | `'animal' \| 'batch'` | |
-| targetId | string | |
-| date | date | |
-| fromPenId | string? | pen before the move |
-| penId | string? | pen after the move |
+
+| field      | type                  | notes               |
+| ---------- | --------------------- | ------------------- |
+| id         | string                |                     |
+| targetType | `'animal' \| 'batch'` |                     |
+| targetId   | string                |                     |
+| date       | date                  |                     |
+| fromPenId  | string?               | pen before the move |
+| penId      | string?               | pen after the move  |
 
 The pen a target was in on a date is the latest move on or before that date; before the first move it is that move's `fromPenId`; with no moves it is the current `penId` on the row.
 
@@ -277,17 +294,17 @@ first is still running shares its promise, so a double tap writes one row.
 any `db.<table>.add/put/update/delete/bulk*`, `db.table(`, `db.transaction(` or
 `softDelete(`; demo and seed loaders inside `src/db` keep their bulk writes.
 
-| module | functions | rules it owns |
-|---|---|---|
-| `farm.ts` | `createFarm`, `saveFarmSettings(db, role, farmId, changes)`, `saveHealthScheduleRow` / `deleteHealthScheduleRow` / `resetHealthSchedules`, `saveGrowthCurve` / `deleteGrowthCurve`, `saveMarketRate`, `farmChangesFor` | farm name required; a worker's save is filtered to the language (`forbidden` when nothing is left); a schedule row needs a name and a first due day ≥ 0, repeat 0 = once; a curve needs one valid point; a rate must be > 0 |
-| `pens.ts` | `savePen`, `deletePen`, `findDuplicatePen`, `penOccupants` | name required and unique in the farm (case-insensitive); delete refused (`in_use`) while an active animal or batch is in the pen |
-| `animals.ts` | `saveAnimal`, `exitAnimal`, `deleteAnimal`, `findDuplicateTag`, `statusForExit` | tag and entry date required; tag unique in the farm (case-insensitive); the form never touches status or exit fields; a born animal has purchase price 0; exit only from `active` |
-| `batches.ts` | `saveBatch`, `closeBatch`, `reopenBatch`, `deleteBatch` | name, count > 0 and entry date required; the form never changes status or closed date (closed batch immutability); close only an active batch, reopen only a closed one |
-| `breedings.ts` | `saveMating`, `recordBirth`, `markBreedingFailed`, `expectingOf`, `findDuplicateKid` | one expecting pregnancy per mother; a birth writes the kids (as `born` animals) and the delivery in one transaction, refused (`duplicate`) when a kid tag is empty, on the farm already or repeated in the litter; only an expecting pregnancy can fail |
-| `feedItems.ts` | `saveFeedItem`, `deleteFeedItem`, `findDuplicateFeedItem`, `rationComplete`, `feedItemInUse` | name required and unique in the farm (case-insensitive); a ration needs an ingredient, a batch yield and a unit weight; delete refused (`in_use`) while a live ration recipe, feed log or purchase references the item |
-| `purchases.ts` | `saveFeedPurchase`, `deleteFeedPurchase` | feed item, date and quantity > 0 required |
-| `expenses.ts` | `saveExpense`, `deleteExpense` | amount > 0 and both dates required; `period` when the end is before the start; a direct charge needs a target id, a farm charge never keeps one |
-| `logs.ts` | `saveFeedLog`, `saveWeightLog`, `saveOutputLog`, `saveHealthLog`, `saveBatchEvent`, `savePenMove`, `deleteLog`, `findDuplicate*`, `canEditLog`, `canDeleteLog` | duplicate detection per log type, worker edit and delete permission, pen move keeps the target's current pen in step (item 6) |
+| module         | functions                                                                                                                                                                                                              | rules it owns                                                                                                                                                                                                                                           |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `farm.ts`      | `createFarm`, `saveFarmSettings(db, role, farmId, changes)`, `saveHealthScheduleRow` / `deleteHealthScheduleRow` / `resetHealthSchedules`, `saveGrowthCurve` / `deleteGrowthCurve`, `saveMarketRate`, `farmChangesFor` | farm name required; a worker's save is filtered to the language (`forbidden` when nothing is left); a schedule row needs a name and a first due day ≥ 0, repeat 0 = once; a curve needs one valid point; a rate must be > 0                             |
+| `pens.ts`      | `savePen`, `deletePen`, `findDuplicatePen`, `penOccupants`                                                                                                                                                             | name required and unique in the farm (case-insensitive); delete refused (`in_use`) while an active animal or batch is in the pen                                                                                                                        |
+| `animals.ts`   | `saveAnimal`, `exitAnimal`, `deleteAnimal`, `findDuplicateTag`, `statusForExit`                                                                                                                                        | tag and entry date required; tag unique in the farm (case-insensitive); the form never touches status or exit fields; a born animal has purchase price 0; exit only from `active`                                                                       |
+| `batches.ts`   | `saveBatch`, `closeBatch`, `reopenBatch`, `deleteBatch`                                                                                                                                                                | name, count > 0 and entry date required; the form never changes status or closed date (closed batch immutability); close only an active batch, reopen only a closed one                                                                                 |
+| `breedings.ts` | `saveMating`, `recordBirth`, `markBreedingFailed`, `expectingOf`, `findDuplicateKid`                                                                                                                                   | one expecting pregnancy per mother; a birth writes the kids (as `born` animals) and the delivery in one transaction, refused (`duplicate`) when a kid tag is empty, on the farm already or repeated in the litter; only an expecting pregnancy can fail |
+| `feedItems.ts` | `saveFeedItem`, `deleteFeedItem`, `findDuplicateFeedItem`, `rationComplete`, `feedItemInUse`                                                                                                                           | name required and unique in the farm (case-insensitive); a ration needs an ingredient, a batch yield and a unit weight; delete refused (`in_use`) while a live ration recipe, feed log or purchase references the item                                  |
+| `purchases.ts` | `saveFeedPurchase`, `deleteFeedPurchase`                                                                                                                                                                               | feed item, date and quantity > 0 required                                                                                                                                                                                                               |
+| `expenses.ts`  | `saveExpense`, `deleteExpense`                                                                                                                                                                                         | amount > 0 and both dates required; `period` when the end is before the start; a direct charge needs a target id, a farm charge never keeps one                                                                                                         |
+| `logs.ts`      | `saveFeedLog`, `saveWeightLog`, `saveOutputLog`, `saveHealthLog`, `saveBatchEvent`, `savePenMove`, `deleteLog`, `findDuplicate*`, `canEditLog`, `canDeleteLog`                                                         | duplicate detection per log type, worker edit and delete permission, pen move keeps the target's current pen in step (item 6)                                                                                                                           |
 
 Shared pieces live in `writePath.ts` (`singleFlight`, `keyOf`, `markDeleted`,
 the `SaveResult` / `DeleteResult` types). Screens map a reason to the message

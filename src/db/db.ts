@@ -1,12 +1,38 @@
 import Dexie, { type EntityTable, type Transaction } from 'dexie'
 import type {
-  Animal, Batch, BatchCountEvent, Breeding, Expense, Farm, FeedItem, FeedLog, FeedPurchase,
-  HealthLog, OutputLog, Pen, PenMove, Role, SyncState, WeightLog,
+  Animal,
+  Batch,
+  BatchCountEvent,
+  Breeding,
+  Expense,
+  Farm,
+  FeedItem,
+  FeedLog,
+  FeedPurchase,
+  HealthLog,
+  OutputLog,
+  Pen,
+  PenMove,
+  Role,
+  SyncState,
+  WeightLog,
 } from './types'
 
 export const TABLE_NAMES = [
-  'farms', 'pens', 'animals', 'batches', 'batchEvents', 'feedItems', 'feedPurchases',
-  'feedLogs', 'weightLogs', 'outputLogs', 'healthLogs', 'expenses', 'breedings', 'penMoves',
+  'farms',
+  'pens',
+  'animals',
+  'batches',
+  'batchEvents',
+  'feedItems',
+  'feedPurchases',
+  'feedLogs',
+  'weightLogs',
+  'outputLogs',
+  'healthLogs',
+  'expenses',
+  'breedings',
+  'penMoves',
 ] as const
 export type TableName = (typeof TABLE_NAMES)[number]
 
@@ -31,8 +57,12 @@ const REMOTE = Symbol('fc-remote')
 type Marked = Transaction & { [REMOTE]?: boolean }
 
 /** Call inside `db.transaction(...)` when applying rows that came from the server. */
-export function markRemote(tx: Transaction): void { (tx as Marked)[REMOTE] = true }
-function isRemote(tx: Transaction | undefined): boolean { return !!tx && (tx as Marked)[REMOTE] === true }
+export function markRemote(tx: Transaction): void {
+  ;(tx as Marked)[REMOTE] = true
+}
+function isRemote(tx: Transaction | undefined): boolean {
+  return !!tx && (tx as Marked)[REMOTE] === true
+}
 
 export class FarmDB extends Dexie {
   farms!: EntityTable<Farm, 'id'>
@@ -80,12 +110,19 @@ export class FarmDB extends Dexie {
     })
     // Record-level sync (docs/SYNC_DESIGN.md): every row gets updatedAt / deletedAt (not indexed;
     // the tables are small enough to scan) and syncState holds the cursors of the linked farm.
-    this.version(3).stores({ syncState: 'farmId' }).upgrade(async (tx) => {
-      const now = new Date().toISOString()
-      for (const t of TABLE_NAMES) {
-        await tx.table(t).toCollection().modify((row: { updatedAt?: string }) => { if (!row.updatedAt) row.updatedAt = now })
-      }
-    })
+    this.version(3)
+      .stores({ syncState: 'farmId' })
+      .upgrade(async (tx) => {
+        const now = new Date().toISOString()
+        for (const t of TABLE_NAMES) {
+          await tx
+            .table(t)
+            .toCollection()
+            .modify((row: { updatedAt?: string }) => {
+              if (!row.updatedAt) row.updatedAt = now
+            })
+        }
+      })
 
     const self = this
     for (const t of TABLE_NAMES) {
@@ -99,7 +136,8 @@ export class FarmDB extends Dexie {
       this.table(t).hook('updating', function (mods: object, _pk, _obj, tx) {
         if (isRemote(tx)) return undefined
         const out: Record<string, unknown> = { updatedAt: new Date().toISOString() }
-        if (self.role === 'worker') for (const k of money) if (k in (mods as Record<string, unknown>)) out[k] = undefined
+        if (self.role === 'worker')
+          for (const k of money) if (k in (mods as Record<string, unknown>)) out[k] = undefined
         self.noteWrite()
         return out
       })
@@ -109,7 +147,9 @@ export class FarmDB extends Dexie {
   /** Subscribe to local writes (for the "sync 20 s after the last change" trigger). Returns an unsubscribe. */
   onWrite(fn: () => void): () => void {
     this.writeListeners.add(fn)
-    return () => { this.writeListeners.delete(fn) }
+    return () => {
+      this.writeListeners.delete(fn)
+    }
   }
 
   private noteWrite(): void {

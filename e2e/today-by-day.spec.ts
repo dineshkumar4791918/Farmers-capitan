@@ -1,6 +1,20 @@
 // Item 7, the Today tab by day: Today / Yesterday chips, the date input (no later than today), the
 // tab label with the day's count, and editing a back-dated entry from that day.
-import { addFeedItem, addGoat, dateShort, daysAgo, expect, fill, logFeed, noHorizontalOverflow, saveButton, setupFarm, sheet, test, today } from './helpers'
+import {
+  addFeedItem,
+  addGoat,
+  dateShort,
+  daysAgo,
+  expect,
+  fill,
+  logFeed,
+  noHorizontalOverflow,
+  saveButton,
+  setupFarm,
+  sheet,
+  test,
+  today,
+} from './helpers'
 
 const selectedTab = (page: Parameters<typeof setupFarm>[0]) => page.locator('.seg [role=tab][aria-selected=true]')
 

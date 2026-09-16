@@ -9,16 +9,23 @@ import { ReportProblemSheet } from './ReportProblem'
  * the user sees "Your data is safe" instead of a blank app. Key it on the pathname so
  * navigating away resets it.
  */
-export class ErrorBoundary extends Component<{ screen: string; names: RedactNames; children: ReactNode }, { failed: boolean }> {
+export class ErrorBoundary extends Component<
+  { screen: string; names: RedactNames; children: ReactNode },
+  { failed: boolean }
+> {
   state = { failed: false }
 
-  static getDerivedStateFromError(): { failed: boolean } { return { failed: true } }
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true }
+  }
 
   componentDidCatch(error: Error, _info: ErrorInfo): void {
     recordError(error, this.props.screen, this.props.names)
   }
 
-  reset = (): void => { this.setState({ failed: false }) }
+  reset = (): void => {
+    this.setState({ failed: false })
+  }
 
   render(): ReactNode {
     if (this.state.failed) return <CrashCard onReset={this.reset} />
@@ -30,15 +37,22 @@ function CrashCard({ onReset }: { onReset: () => void }) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const [report, setReport] = useState(false)
-  const home = () => { nav('/'); onReset() }
+  const home = () => {
+    nav('/')
+    onReset()
+  }
   return (
     <div className="page stack">
       <div className="card crash-card" role="alert">
         <h2>{t('problem.title')}</h2>
         <p>{t('problem.safe')}</p>
         <div className="btn-row">
-          <button type="button" className="btn primary big" onClick={home}>{t('problem.home')}</button>
-          <button type="button" className="btn big" onClick={() => setReport(true)}>{t('problem.report')}</button>
+          <button type="button" className="btn primary big" onClick={home}>
+            {t('problem.home')}
+          </button>
+          <button type="button" className="btn big" onClick={() => setReport(true)}>
+            {t('problem.report')}
+          </button>
         </div>
       </div>
       <ReportProblemSheet open={report} onClose={() => setReport(false)} />

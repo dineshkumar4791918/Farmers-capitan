@@ -27,7 +27,13 @@ export function saveMating(db: FarmDB, input: MatingInput): Promise<SaveResult<M
     const rows = await db.breedings.where('motherId').equals(input.motherId).toArray()
     if (expectingOf(rows, input.motherId)) return { ok: false, reason: 'already_expecting' }
     const id = newId()
-    await db.breedings.add({ id, ...input, sireId: input.sireId || undefined, sireNote: input.sireNote?.trim() || undefined, status: 'expecting' })
+    await db.breedings.add({
+      id,
+      ...input,
+      sireId: input.sireId || undefined,
+      sireNote: input.sireNote?.trim() || undefined,
+      status: 'expecting',
+    })
     return { ok: true, id }
   })
 }
@@ -43,7 +49,10 @@ export interface BirthInput {
 
 /** A kid tag that is empty, already on the farm, or repeated within the litter. */
 export function findDuplicateKid(animals: Animal[], kids: NewbornSpec[]): NewbornSpec | undefined {
-  return kids.find((k, i) => !k.tagNo.trim() || findDuplicateTag(animals, k.tagNo) || kids.findIndex((o) => sameName(o.tagNo, k.tagNo)) !== i)
+  return kids.find(
+    (k, i) =>
+      !k.tagNo.trim() || findDuplicateTag(animals, k.tagNo) || kids.findIndex((o) => sameName(o.tagNo, k.tagNo)) !== i,
+  )
 }
 
 /**
@@ -51,24 +60,38 @@ export function findDuplicateKid(animals: Animal[], kids: NewbornSpec[]): Newbor
  * and the pregnancy, or a new record, is marked delivered. One transaction, so a duplicate
  * tag or a failed write leaves nothing behind. Returns the breeding id and the new animal ids.
  */
-export function recordBirth(db: FarmDB, input: BirthInput): Promise<SaveResult<BirthReason> | (Saved & { animalIds: string[] })> {
+export function recordBirth(
+  db: FarmDB,
+  input: BirthInput,
+): Promise<SaveResult<BirthReason> | (Saved & { animalIds: string[] })> {
   const { mother, birthDate, kids } = input
-  return singleFlight(keyOf('birth', input.breeding?.id, [mother.id, birthDate, kids.map((k) => k.tagNo).join(',')]), async () => {
-    if (!birthDate) return { ok: false, reason: 'required' }
-    const animals = await db.animals.where('farmId').equals(mother.farmId).toArray()
-    if (findDuplicateKid(animals, kids)) return { ok: false, reason: 'duplicate' }
-    const animalIds = kids.map(() => newId())
-    const rows = buildOffspring(mother, birthDate, kids, animalIds)
-    const stillborn = Number.isFinite(input.stillborn) ? input.stillborn : 0
-    const rec: Breeding = input.breeding
-      ? { ...input.breeding, status: 'delivered', birthDate, bornAlive: rows.length, stillborn }
-      : { id: newId(), farmId: mother.farmId, motherId: mother.id, status: 'delivered', birthDate, bornAlive: rows.length, stillborn }
-    await db.transaction('rw', db.animals, db.breedings, async () => {
-      if (rows.length) await db.animals.bulkAdd(rows)
-      await db.breedings.put(rec)
-    })
-    return { ok: true, id: rec.id, animalIds }
-  })
+  return singleFlight(
+    keyOf('birth', input.breeding?.id, [mother.id, birthDate, kids.map((k) => k.tagNo).join(',')]),
+    async () => {
+      if (!birthDate) return { ok: false, reason: 'required' }
+      const animals = await db.animals.where('farmId').equals(mother.farmId).toArray()
+      if (findDuplicateKid(animals, kids)) return { ok: false, reason: 'duplicate' }
+      const animalIds = kids.map(() => newId())
+      const rows = buildOffspring(mother, birthDate, kids, animalIds)
+      const stillborn = Number.isFinite(input.stillborn) ? input.stillborn : 0
+      const rec: Breeding = input.breeding
+        ? { ...input.breeding, status: 'delivered', birthDate, bornAlive: rows.length, stillborn }
+        : {
+            id: newId(),
+            farmId: mother.farmId,
+            motherId: mother.id,
+            status: 'delivered',
+            birthDate,
+            bornAlive: rows.length,
+            stillborn,
+          }
+      await db.transaction('rw', db.animals, db.breedings, async () => {
+        if (rows.length) await db.animals.bulkAdd(rows)
+        await db.breedings.put(rec)
+      })
+      return { ok: true, id: rec.id, animalIds }
+    },
+  )
 }
 
 /** Marks an expecting pregnancy as failed. */

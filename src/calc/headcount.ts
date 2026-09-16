@@ -9,7 +9,10 @@ import { eachDay, inclusiveDays, maxDate, minDate } from './dates'
  * changed in place (the live query builds new ones), so the grouping is rebuilt only for a new
  * array, or if an array did grow.
  */
-interface Grouped { length: number; byKey: Map<string, unknown[]> }
+interface Grouped {
+  length: number
+  byKey: Map<string, unknown[]>
+}
 const groups = new WeakMap<object, Grouped>()
 function grouped<T>(rows: T[], keyOf: (row: T) => string): Map<string, T[]> {
   let g = groups.get(rows)
@@ -18,7 +21,8 @@ function grouped<T>(rows: T[], keyOf: (row: T) => string): Map<string, T[]> {
     for (const r of rows) {
       const k = keyOf(r)
       const list = byKey.get(k)
-      if (list) list.push(r); else byKey.set(k, [r])
+      if (list) list.push(r)
+      else byKey.set(k, [r])
     }
     g = { length: rows.length, byKey }
     groups.set(rows, g)

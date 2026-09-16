@@ -23,15 +23,26 @@ import { Sheet } from './ui'
 /** Plain words for an entry: the target's name, what was logged, and the session when there is one. */
 export function entryText(s: Snapshot, e: LogEntry, t: TFunction): { target: string; what: string; session?: string } {
   const targetName = (type: string, id: string) =>
-    type === 'animal' ? s.animals.find((a) => a.id === id)?.tagNo : type === 'batch' ? s.batches.find((b) => b.id === id)?.name : s.pens.find((p) => p.id === id)?.name
+    type === 'animal'
+      ? s.animals.find((a) => a.id === id)?.tagNo
+      : type === 'batch'
+        ? s.batches.find((b) => b.id === id)?.name
+        : s.pens.find((p) => p.id === id)?.name
   const penName = (pid?: string) => s.pens.find((p) => p.id === pid)?.name ?? t('common.none')
   switch (e.kind) {
     case 'feed': {
       const item = s.feedItems.find((f) => f.id === e.row.feedItemId)
-      return { target: targetName(e.row.targetType, e.row.targetId) ?? '?', what: `${item?.name ?? '?'} ${num(e.row.qty)} ${item ? t(`units.${item.unit}`) : ''}`.trim(), session: t(`session.${e.row.session}`) }
+      return {
+        target: targetName(e.row.targetType, e.row.targetId) ?? '?',
+        what: `${item?.name ?? '?'} ${num(e.row.qty)} ${item ? t(`units.${item.unit}`) : ''}`.trim(),
+        session: t(`session.${e.row.session}`),
+      }
     }
     case 'weight':
-      return { target: targetName(e.row.targetType, e.row.targetId) ?? '?', what: `${t('log.weight')} ${num(e.row.weightKg)} kg${e.row.method === 'estimate' ? ` (${t('log.estimate')})` : ''}` }
+      return {
+        target: targetName(e.row.targetType, e.row.targetId) ?? '?',
+        what: `${t('log.weight')} ${num(e.row.weightKg)} kg${e.row.method === 'estimate' ? ` (${t('log.estimate')})` : ''}`,
+      }
     case 'output':
       return {
         target: targetName(e.row.targetType, e.row.targetId) ?? '?',
@@ -39,11 +50,20 @@ export function entryText(s: Snapshot, e: LogEntry, t: TFunction): { target: str
         session: e.row.session ? t(`session.${e.row.session}`) : undefined,
       }
     case 'health':
-      return { target: targetName(e.row.targetType, e.row.targetId) ?? '?', what: `${t(`health.${e.row.type}`)} · ${e.row.name}${e.row.nextDueDate ? ` · ${t('health.nextDue')} ${dateShort(e.row.nextDueDate)}` : ''}` }
+      return {
+        target: targetName(e.row.targetType, e.row.targetId) ?? '?',
+        what: `${t(`health.${e.row.type}`)} · ${e.row.name}${e.row.nextDueDate ? ` · ${t('health.nextDue')} ${dateShort(e.row.nextDueDate)}` : ''}`,
+      }
     case 'batchEvent':
-      return { target: targetName('batch', e.row.batchId) ?? '?', what: `${t(`batchEvent.${e.row.type}`)} ${e.row.count}${e.row.totalWeightKg ? ` · ${num(e.row.totalWeightKg)} kg` : ''}` }
+      return {
+        target: targetName('batch', e.row.batchId) ?? '?',
+        what: `${t(`batchEvent.${e.row.type}`)} ${e.row.count}${e.row.totalWeightKg ? ` · ${num(e.row.totalWeightKg)} kg` : ''}`,
+      }
     case 'penMove':
-      return { target: targetName(e.row.targetType, e.row.targetId) ?? '?', what: `${t('detail.movePen')}: ${penName(e.row.fromPenId)} → ${penName(e.row.penId)}` }
+      return {
+        target: targetName(e.row.targetType, e.row.targetId) ?? '?',
+        what: `${t('detail.movePen')}: ${penName(e.row.fromPenId)} → ${penName(e.row.penId)}`,
+      }
   }
 }
 
@@ -57,14 +77,21 @@ export function authorText(a: Author | undefined, t: TFunction): string | undefi
  * member's email name, or undefined when the farm is not linked. Also fetches the member
  * list once for the owner when online.
  */
-export function useLogAuthor(): { label: (row: { createdBy?: string }) => string | undefined; role: Role; userId?: string; state: ReturnType<typeof useSyncState> } {
+export function useLogAuthor(): {
+  label: (row: { createdBy?: string }) => string | undefined
+  role: Role
+  userId?: string
+  state: ReturnType<typeof useSyncState>
+} {
   const { t } = useTranslation()
   const role = useRole()
   const state = useSyncState()
   const members = useMembers()
   const userId = state?.userId
   const farmId = state?.farmId
-  useEffect(() => { if (farmId && userId) void ensureMembers(getEngine().api, farmId, role) }, [farmId, userId, role])
+  useEffect(() => {
+    if (farmId && userId) void ensureMembers(getEngine().api, farmId, role)
+  }, [farmId, userId, role])
   return { label: (row) => authorText(authorOf(row.createdBy, { userId, role, members }), t), role, userId, state }
 }
 
@@ -78,7 +105,8 @@ export function LogEditor({ s, entry, onClose }: { s: Snapshot; entry: LogEntry;
   const remove = async () => {
     if (!confirm(t('logs.deleteConfirm'))) return
     await deleteLog(db, entry, s)
-    toast(t('logs.deleted')); onClose()
+    toast(t('logs.deleted'))
+    onClose()
   }
   const onDelete = deletable ? remove : undefined
   const note = editable && !deletable ? t('logs.ownerDeletes') : undefined
@@ -93,8 +121,12 @@ export function LogEditor({ s, entry, onClose }: { s: Snapshot; entry: LogEntry;
           <div>{[text.session, text.what].filter(Boolean).join(' · ')}</div>
           <div className="muted small">{dateShort(entry.row.date)}</div>
         </div>
-        <p className="hint" style={{ margin: '12px 0' }}>{t('logs.readOnly', { who: who ?? t('logs.owner') })}</p>
-        <button className="btn block" onClick={onClose}>{t('common.close')}</button>
+        <p className="hint" style={{ margin: '12px 0' }}>
+          {t('logs.readOnly', { who: who ?? t('logs.owner') })}
+        </p>
+        <button className="btn block" onClick={onClose}>
+          {t('common.close')}
+        </button>
       </Sheet>
     )
   }
@@ -104,22 +136,60 @@ export function LogEditor({ s, entry, onClose }: { s: Snapshot; entry: LogEntry;
     case 'feed':
       return (
         <Sheet open onClose={onClose} title={t('logs.editTitle')}>
-          <FeedForm s={s} target={{ type: entry.row.targetType, id: entry.row.targetId, name: text.target }} existing={entry.row}
-            onDone={() => { toast(t('logs.updated')); onClose() }} onCancel={onClose} onDelete={onDelete} note={note} />
+          <FeedForm
+            s={s}
+            target={{ type: entry.row.targetType, id: entry.row.targetId, name: text.target }}
+            existing={entry.row}
+            onDone={() => {
+              toast(t('logs.updated'))
+              onClose()
+            }}
+            onCancel={onClose}
+            onDelete={onDelete}
+            note={note}
+          />
         </Sheet>
       )
     case 'weight':
-      return <WeightSheet {...common} target={{ type: entry.row.targetType, id: entry.row.targetId }} existing={entry.row} />
+      return (
+        <WeightSheet {...common} target={{ type: entry.row.targetType, id: entry.row.targetId }} existing={entry.row} />
+      )
     case 'output':
-      return <OutputSheet {...common} target={{ type: entry.row.targetType, id: entry.row.targetId }} existing={entry.row} />
+      return (
+        <OutputSheet {...common} target={{ type: entry.row.targetType, id: entry.row.targetId }} existing={entry.row} />
+      )
     case 'health':
-      return <HealthSheet {...common} target={{ type: entry.row.targetType, id: entry.row.targetId }} existing={entry.row} />
+      return (
+        <HealthSheet {...common} target={{ type: entry.row.targetType, id: entry.row.targetId }} existing={entry.row} />
+      )
     case 'penMove':
-      return <MovePenSheet {...common} target={{ type: entry.row.targetType, id: entry.row.targetId }} existing={entry.row} />
+      return (
+        <MovePenSheet
+          {...common}
+          target={{ type: entry.row.targetType, id: entry.row.targetId }}
+          existing={entry.row}
+        />
+      )
     case 'batchEvent': {
       const batch = s.batches.find((b) => b.id === entry.row.batchId)
-      const count = batch ? batch.initialCount + s.batchEvents.filter((x) => x.batchId === batch.id).reduce((a, x) => a + (x.type === 'added' ? x.count : -x.count), 0) : 0
-      return <BatchEventSheet s={s} batchId={entry.row.batchId} type={entry.row.type} max={Math.max(0, count)} onClose={onClose} existing={entry.row} onDelete={onDelete} note={note} />
+      const count = batch
+        ? batch.initialCount +
+          s.batchEvents
+            .filter((x) => x.batchId === batch.id)
+            .reduce((a, x) => a + (x.type === 'added' ? x.count : -x.count), 0)
+        : 0
+      return (
+        <BatchEventSheet
+          s={s}
+          batchId={entry.row.batchId}
+          type={entry.row.type}
+          max={Math.max(0, count)}
+          onClose={onClose}
+          existing={entry.row}
+          onDelete={onDelete}
+          note={note}
+        />
+      )
     }
   }
 }

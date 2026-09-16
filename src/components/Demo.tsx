@@ -19,9 +19,15 @@ export function DemoStart({ disabled }: { disabled?: boolean }) {
   }
   return (
     <div className="demo-start">
-      <div className="or"><span>{t('onboard.or')}</span></div>
-      <button type="button" className="btn block big" disabled={disabled || busy} onClick={start}>{t('onboard.tryDemo')}</button>
-      <p className="muted small" style={{ textAlign: 'center', margin: '8px 0 0' }}>{t('onboard.demoHint')}</p>
+      <div className="or">
+        <span>{t('onboard.or')}</span>
+      </div>
+      <button type="button" className="btn block big" disabled={disabled || busy} onClick={start}>
+        {t('onboard.tryDemo')}
+      </button>
+      <p className="muted small" style={{ textAlign: 'center', margin: '8px 0 0' }}>
+        {t('onboard.demoHint')}
+      </p>
     </div>
   )
 }
@@ -43,9 +49,13 @@ export function DemoBanner({ s }: { s: Snapshot }) {
     <div className="banner info col">
       <div className="row between">
         <span className="grow">{t('onboard.demoBanner')}</span>
-        <button type="button" className="btn ghost" aria-label={t('onboard.hide')} onClick={() => setHidden(true)}>✕</button>
+        <button type="button" className="btn ghost" aria-label={t('onboard.hide')} onClick={() => setHidden(true)}>
+          ✕
+        </button>
       </div>
-      <button type="button" className="btn block" disabled={busy} onClick={del}>{t('onboard.deleteDemo')}</button>
+      <button type="button" className="btn block" disabled={busy} onClick={del}>
+        {t('onboard.deleteDemo')}
+      </button>
     </div>
   )
 }
