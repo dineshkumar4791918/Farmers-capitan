@@ -7,12 +7,12 @@ applied as migrations and verified live: a worker's pull carries no money column
 and no expenses or purchases table, a worker's push of a price is refused, and
 direct table reads by a worker return no rows under row-level security.
 
-One dashboard step remains, because it cannot be done from the API:
-**Authentication → Email Templates → Magic Link** must contain `{{ .Token }}`
-so the 6-digit code is emailed (the default template only carries a link). The
-built-in email service is rate-limited to a few messages per hour; for real use
-with several farmers, configure a custom SMTP sender under
-Authentication → SMTP Settings.
+Email: a custom SMTP sender is configured (Supabase only allows template edits
+with custom SMTP). The sign-in email template lives in
+`supabase/email/magic-link.html`; paste it into **Authentication → Email
+Templates → Magic Link** with the subject
+`{{ .Token }} is your Farmers Captain sign-in code`. It carries the 6-digit code
+in English and Tamil; the app never uses the link.
 
 
 Cloud sync is optional. Without it the app works fully offline and backs up to a
