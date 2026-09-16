@@ -13,11 +13,16 @@
 // not get every edit refused as 'stale', and a phone running ahead does not beat newer edits
 // made on correct clocks. A pull never overwrites a row written after the push was collected:
 // that row is still unpushed and the server rules on it in the next run.
+//
+// Pushes go oldest first in chunks of PUSH_CHUNK_ROWS (one transaction and one request each).
+// lastPushedAt moves to the newest stamp of every chunk that landed, so a run that dies on the
+// wire resumes with the rest and never sends a row twice; rejections the server returned
+// before the failure are kept in memory and reverted by the next run that completes.
 
 import { markRemote, wipeLocal, type FarmDB } from '../db/db'
 import type { Role, SyncState } from '../db/types'
 import {
-  INSUFFICIENT_PRIVILEGE, PULL_OVERLAP_MS, RPC, SYNC_TABLES,
+  INSUFFICIENT_PRIVILEGE, PULL_OVERLAP_MS, PUSH_CHUNK_ROWS, RPC, SYNC_TABLES,
   type PullResult, type PushChanges, type PushRejection, type PushResult, type PushRow, type SyncTable,
 } from './contract'
 import { TABLES, toLocal, toRemote, type LocalRow } from './mapping'
@@ -59,10 +64,30 @@ interface Options {
   now?: () => Date
   isOnline?: () => boolean
   log?: (message: string, detail?: unknown) => void
+  /** Rows per push_changes call (PUSH_CHUNK_ROWS). */
+  pushChunkRows?: number
 }
 
 const ms = (iso: string | null | undefined): number => (iso ? new Date(iso).getTime() : -Infinity)
 const key = (table: string, id: string | null) => `${table}:${id ?? ''}`
+
+/** A pending local row, ready for push_changes. */
+interface Pending { table: SyncTable; row: PushRow; updatedAt?: string }
+
+/**
+ * Splits stamp-ordered pending rows into chunks of about `size`. Rows that share a stamp are
+ * never split across chunks, so the cursor after a chunk (its newest stamp) covers all of them.
+ */
+function chunksOf(rows: Pending[], size: number): Pending[][] {
+  const out: Pending[][] = []
+  for (let i = 0; i < rows.length;) {
+    let end = Math.min(i + Math.max(1, size), rows.length)
+    while (end < rows.length && rows[end].updatedAt !== undefined && rows[end].updatedAt === rows[end - 1].updatedAt) end++
+    out.push(rows.slice(i, end))
+    i = end
+  }
+  return out
+}
 
 /** Rejection reasons after which the local change is dropped in favour of the server's row. */
 function isRevertReason(reason: string): boolean {
@@ -76,11 +101,15 @@ export class SyncEngine {
   private readonly now: () => Date
   private readonly isOnline: () => boolean
   private readonly log: (message: string, detail?: unknown) => void
+  private readonly chunkRows: number
+  /** Rejections returned by chunks of a run that then failed; reverted and reported by the next run that completes. */
+  private carried = new Map<string, PushRejection>()
 
   constructor(readonly db: FarmDB, readonly api: SyncApi, opts: Options = {}) {
     this.now = opts.now ?? (() => new Date())
     this.isOnline = opts.isOnline ?? (() => (typeof navigator === 'undefined' ? true : navigator.onLine))
     this.log = opts.log ?? ((m, d) => console.warn('[sync]', m, d ?? ''))
+    this.chunkRows = opts.pushChunkRows ?? PUSH_CHUNK_ROWS
   }
 
   subscribe(fn: () => void): () => void {
@@ -116,16 +145,37 @@ export class SyncEngine {
       if (!state) throw new SyncError('error', 'farm not linked')
       const runStart = this.now().toISOString()
 
-      // Push. Everything stamped up to `collectedAt` is in this push; later writes stay pending.
+      // Push, oldest first in chunks. After each chunk the cursor moves to its newest stamp, so
+      // a run that dies on the wire resumes with the rest. Everything stamped up to `pushedUpTo`
+      // is in this push; later writes stay pending.
       this.db.dirty = false
-      const changes = await this.collectChanges(farmId, state)
-      const collectedAt = this.now().toISOString()
-      let result: PushResult = { applied: 0, rejected: [] }
-      if (Object.keys(changes).length > 0) {
-        result = await this.api.rpc<PushResult>(RPC.pushChanges, { p_farm_id: farmId, p_changes: changes })
-        if (result.rejected.length) this.log(`${result.rejected.length} row(s) rejected by the server`, result.rejected)
+      const pending = await this.collectPending(farmId, state)
+      let cursor = state.lastPushedAt
+      const result: PushResult = { applied: 0, rejected: [] }
+      for (const chunk of chunksOf(pending, this.chunkRows)) {
+        const changes: PushChanges = {}
+        for (const t of SYNC_TABLES) {
+          const rows = chunk.filter((p) => p.table === t).map((p) => p.row)
+          if (rows.length) changes[t] = rows
+        }
+        const r = await this.api.rpc<PushResult>(RPC.pushChanges, { p_farm_id: farmId, p_changes: changes })
+        result.applied += r.applied
+        result.rejected.push(...r.rejected)
+        for (const rej of r.rejected) if (rej.id && isRevertReason(rej.reason)) this.carried.set(key(rej.table, rej.id), rej)
+        // Every pending row stamped up to the chunk's newest stamp has now landed (rows sharing
+        // a stamp are never split), so the cursor can move there even if the run dies next.
+        const newest = chunk[chunk.length - 1].updatedAt
+        if (newest) {
+          cursor = newest
+          await this.db.syncState.update(farmId, { lastPushedAt: cursor })
+        }
       }
-      await this.db.syncState.update(farmId, { lastPushedAt: collectedAt })
+      // Nothing stamped before the run started is left to push; rows pulled below get runStart.
+      const pushedUpTo = cursor && ms(cursor) > ms(runStart) ? cursor : runStart
+      await this.db.syncState.update(farmId, { lastPushedAt: pushedUpTo })
+      // Rejections of a run that died mid-push are reverted now and reported once.
+      for (const [k, rej] of this.carried) if (!result.rejected.some((r) => key(r.table, r.id) === k)) result.rejected.push(rej)
+      if (result.rejected.length) this.log(`${result.rejected.length} row(s) rejected by the server`, result.rejected)
 
       // Pull, with the overlap window; re-applying an unchanged row is harmless. The server's
       // clock is read against the phone's on the way, for the next push's client_updated_at.
@@ -134,7 +184,7 @@ export class SyncEngine {
       const pull = await this.api.rpc<PullResult>(RPC.pullChanges, { p_farm_id: farmId, p_since: since })
       const clockOffsetMs = ms(pull.server_time) - Math.round((before + this.now().getTime()) / 2)
       const revert = new Set(result.rejected.filter((r) => r.id && isRevertReason(r.reason)).map((r) => key(r.table, r.id)))
-      const { applied, seen } = await this.apply(farmId, pull, runStart, collectedAt, revert)
+      const { applied, seen } = await this.apply(farmId, pull, runStart, pushedUpTo, revert)
 
       // Rejected rows the incremental pull did not carry: fetch the server's version in full.
       const missing = [...revert].filter((k) => !seen.has(k))
@@ -143,9 +193,10 @@ export class SyncEngine {
         const only = new Set(missing)
         const filtered: PullResult = { server_time: full.server_time, tables: {} }
         for (const t of SYNC_TABLES) filtered.tables[t] = (full.tables[t] ?? []).filter((r) => only.has(key(t, r.id)))
-        const again = await this.apply(farmId, filtered, runStart, collectedAt, revert)
+        const again = await this.apply(farmId, filtered, runStart, pushedUpTo, revert)
         for (const k of missing) if (!again.seen.has(k)) await this.unpend(k, runStart)
       }
+      this.carried.clear()
 
       await this.db.syncState.update(farmId, { lastPulledAt: pull.server_time, dirty: this.db.dirty, clockOffsetMs })
       const outcome = { pushed: result.applied, rejected: result.rejected, pulled: applied, serverTime: pull.server_time }
@@ -175,43 +226,50 @@ export class SyncEngine {
   }
 
   /**
-   * Rows changed since the last push, table by table in contract order, as push_changes input.
+   * Rows changed since the last push, oldest stamp first (rows without a stamp come first).
    * client_updated_at is the row's updatedAt moved onto the server's clock by the offset of the
    * last pull (0 before the first pull, when every row is new to the server anyway).
    */
-  private async collectChanges(farmId: string, state: SyncState): Promise<PushChanges> {
+  private async collectPending(farmId: string, state: SyncState): Promise<Pending[]> {
     const since = ms(state.lastPushedAt)
     const role = state.role
     const offset = state.clockOffsetMs ?? 0
-    const changes: PushChanges = {}
+    const out: Pending[] = []
     for (const t of SYNC_TABLES) {
       const rows = (await this.db.table(TABLES[t].local).toArray()) as LocalRow[]
-      const pending = rows.filter((r) => (t !== 'farms' || r.id === farmId) && (!r.updatedAt || ms(r.updatedAt) > since))
-      const out: PushRow[] = []
-      for (const r of pending) {
+      for (const r of rows) {
+        if ((t === 'farms' && r.id !== farmId) || (r.updatedAt && ms(r.updatedAt) <= since)) continue
         const remote = toRemote(t, r, role)
         if (!remote) continue
         if (r.updatedAt && offset) remote.client_updated_at = new Date(ms(r.updatedAt) + offset).toISOString()
-        out.push(remote)
+        out.push({ table: t, row: remote, updatedAt: r.updatedAt })
       }
-      if (out.length) changes[t] = out
     }
+    const stamp = (p: Pending) => (p.updatedAt ? ms(p.updatedAt) : 0)
+    return out.sort((a, b) => stamp(a) - stamp(b))
+  }
+
+  /** The pending rows as one push_changes input, table by table in contract order (for the pending count). */
+  private async collectChanges(farmId: string, state: SyncState): Promise<PushChanges> {
+    const changes: PushChanges = {}
+    for (const p of await this.collectPending(farmId, state)) (changes[p.table] ??= []).push(p.row)
     return changes
   }
 
   /**
    * Applies pulled rows with last-writer-wins. A remote row replaces the local one unless the
-   * local row was written after this run's push was collected: that write is still unpushed and
-   * is kept as it is (a phone stamp is never compared with the server clock); the server rules
-   * on it in the next run. Rows in `force` (rejected pushes) always take the server's version.
+   * local row was stamped after `pushedUpTo` (this run's push cursor): that write is still
+   * unpushed and is kept as it is (a phone stamp is never compared with the server clock); the
+   * server rules on it in the next run. Rows in `force` (rejected pushes) always take the
+   * server's version.
    */
-  private async apply(farmId: string, pull: PullResult, runStart: string, collectedAt: string, force: Set<string>): Promise<{ applied: number; seen: Set<string> }> {
+  private async apply(farmId: string, pull: PullResult, runStart: string, pushedUpToIso: string, force: Set<string>): Promise<{ applied: number; seen: Set<string> }> {
     const seen = new Set<string>()
     let applied = 0
     const tables = SYNC_TABLES.map((t) => this.db.table(TABLES[t].local))
     await this.db.transaction('rw', tables, async (tx) => {
       markRemote(tx)
-      const pushedUpTo = ms(collectedAt)
+      const pushedUpTo = ms(pushedUpToIso)
       for (const t of SYNC_TABLES) {
         const rows = pull.tables[t]
         if (!rows || rows.length === 0) continue

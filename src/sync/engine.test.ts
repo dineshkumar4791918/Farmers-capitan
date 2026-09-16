@@ -150,7 +150,8 @@ describe('sync engine against the in-memory server', () => {
       let typed = false
       const api: SyncApi = {
         rpc: async (name, args) => {
-          if (name === RPC.pullChanges && !typed) { typed = true; await db1.pens.update('pen', { name: 'typed during sync' }) }
+          // A pull takes a moment on a real link; the user types while it is on the wire.
+          if (name === RPC.pullChanges && !typed) { typed = true; await sleep(5); await db1.pens.update('pen', { name: 'typed during sync' }) }
           return base.rpc(name, args)
         },
       }
@@ -167,6 +168,49 @@ describe('sync engine against the in-memory server', () => {
       expect(s.farms.get('f')!.tables.get('pens')!.get('pen')!.name).toBe('typed during sync')
       expect(await p1.countPending('f')).toBe(0)
     })
+  })
+
+  it('a long-offline phone pushes in chunks, resumes after a failed chunk, and sends every row exactly once', async () => {
+    const s = server()
+    const db1 = freshDb('chunks')
+    const base = s.as(OWNER)
+    let pushes = 0
+    let dropOnce = true
+    const api: SyncApi = {
+      rpc: async (name, args) => {
+        if (name === RPC.pushChanges) { pushes++; if (pushes === 3 && dropOnce) { dropOnce = false; throw new Error('network dropped') } }
+        return base.rpc(name, args)
+      },
+    }
+    const p1 = new SyncEngine(db1, api, { ...quiet, pushChunkRows: 4 })
+    await db1.farms.add(farmRow)
+    await p1.uploadFarm(OWNER.id)
+    expect(pushes).toBe(1)
+    await sleep(5)
+    for (let i = 0; i < 10; i++) { await db1.pens.add({ id: `pen-${i}`, farmId: 'f', name: `Pen ${i}` }); await sleep(3) }
+    expect(await p1.countPending('f')).toBe(10)
+    // The owner's other phone lands a pen-0 first; this phone's older pen-0 will be refused as stale.
+    await base.rpc(RPC.pushChanges, { p_farm_id: 'f', p_changes: { pens: [{ id: 'pen-0', client_updated_at: new Date().toISOString(), name: 'pen 0 from the other phone' }] } })
+    await sleep(5)
+
+    // Chunk 1 (pen-0..3) lands, chunk 2 dies on the wire: the run fails, the cursor has moved past chunk 1.
+    await expect(p1.sync('f')).rejects.toMatchObject({ name: 'SyncError', message: 'network dropped' })
+    expect(pushes).toBe(3)
+    expect(await p1.countPending('f')).toBe(6)
+    expect(s.farms.get('f')!.tables.get('pens')!.size).toBe(4)
+
+    // The retry sends only the rest, in two chunks, and reports the stale pen-0 of the failed run.
+    const r = await p1.sync('f')
+    expect(pushes).toBe(5)
+    expect(r.pushed).toBe(6)
+    expect(r.rejected).toEqual([{ table: 'pens', id: 'pen-0', reason: 'stale' }])
+    expect(await db1.pens.get('pen-0')).toMatchObject({ name: 'pen 0 from the other phone' })
+    expect(await p1.countPending('f')).toBe(0)
+    const sent = s.calls
+      .filter((c) => c.name === RPC.pushChanges && c.user === OWNER.id && c.result !== undefined)
+      .flatMap((c) => ((c.args.p_changes as PushChanges).pens ?? []).map((p) => p.id))
+    expect([...sent].sort()).toEqual(['pen-0', ...Array.from({ length: 10 }, (_, i) => `pen-${i}`)].sort()) // pen-0 once from each phone
+    expect(s.farms.get('f')!.tables.get('pens')!.size).toBe(10)
   })
 
   it('deleteFarm removes the farm on the server and wipes the phone', async () => {

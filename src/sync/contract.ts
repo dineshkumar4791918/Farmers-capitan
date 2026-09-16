@@ -151,3 +151,12 @@ export const INSUFFICIENT_PRIVILEGE = 'insufficient_privilege'
  * re-applying an unchanged row is harmless under last-writer-wins.
  */
 export const PULL_OVERLAP_MS = 60_000
+
+/**
+ * Rows per push_changes call. A push is one Postgres transaction and one HTTP request; a
+ * phone back from weeks offline may hold thousands of rows (~170 bytes and ~0.3 ms each in
+ * PGlite), which one request would carry into a statement timeout or a dropped upload with
+ * nothing applied. The engine sends pending rows oldest first in chunks of this size and
+ * advances its cursor after each, so a run that dies mid-way resumes where it stopped.
+ */
+export const PUSH_CHUNK_ROWS = 500
