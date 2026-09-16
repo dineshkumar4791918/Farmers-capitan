@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { db } from './db'
-import { exportBackup, importBackup } from './backup'
+import { BackupError, checkBackup, exportBackup, importBackup } from './backup'
 import { RPC } from '../sync/contract'
 import { SyncEngine } from '../sync/engine'
 import { FakeServer } from '../sync/fakeServer'
@@ -50,5 +50,84 @@ describe('importBackup', () => {
     const r = await engine.sync('f')
     expect(r.rejected).toEqual([])
     expect(s.farms.get('f')!.tables.get('pens')!.get('pen')!.name).toBe('as backed up')
+  })
+})
+
+describe('importBackup checks the file against the schema before writing anything (item 11)', () => {
+  const good = (): Record<string, unknown> => ({
+    app: 'farmers-captain', version: 1, exportedAt: '2026-09-16T10:00:00.000Z', appVersion: '0.1.0',
+    tables: {
+      farms: [farm],
+      pens: [{ id: 'p', farmId: 'f', name: 'Front pen' }],
+      animals: [
+        { id: 'a', farmId: 'f', tagNo: 'G-1', species: 'goat', sex: 'female', entryDate: '2026-09-01', entryType: 'purchased', purchasePrice: 85000, status: 'active' },
+        { id: 'b', farmId: 'f', tagNo: 'G-2', species: 'goat', sex: 'male', entryDate: '2026-09-02', entryType: 'born', purchasePrice: 0, status: 'active', updatedAt: '2026-09-02T03:12:30.123456+00:00', deletedAt: '2026-09-03T00:00:00.000Z', createdBy: 'u1' },
+      ],
+      feedLogs: [{ id: 'l', farmId: 'f', date: '2026-09-10', session: 'morning', feedItemId: 'i', qty: 2, targetType: 'pen', targetId: 'p' }],
+    },
+  })
+
+  it('a good file imports every row; tables the file lacks come back empty', async () => {
+    await db.animals.add({ id: 'old', farmId: 'f', tagNo: 'OLD', species: 'sheep', sex: 'male', entryDate: '2026-01-01', entryType: 'purchased', purchasePrice: 1, status: 'active' })
+    await importBackup(good())
+    expect((await db.animals.toArray()).map((a) => a.id).sort()).toEqual(['a', 'b'])
+    expect(await db.animals.get('b')).toMatchObject({ deletedAt: '2026-09-03T00:00:00.000Z', createdBy: 'u1' })
+    expect(await db.pens.count()).toBe(1)
+    expect(await db.feedLogs.count()).toBe(1)
+    expect(await db.expenses.count()).toBe(0)
+  })
+
+  it('a wrong shape is refused with the path of the bad value and nothing is written', async () => {
+    await db.pens.clear(); await db.animals.clear()
+    await db.pens.add({ id: 'keep', farmId: 'f', name: 'kept' })
+    const file = good()
+    ;(file.tables as { animals: Record<string, unknown>[] }).animals[1].entryDate = '2/9/2026'
+    const r = checkBackup(file)
+    expect(r).toMatchObject({ ok: false, path: 'tables.animals[1].entryDate' })
+    await expect(importBackup(file)).rejects.toBeInstanceOf(BackupError)
+    await expect(importBackup(file)).rejects.toMatchObject({ path: 'tables.animals[1].entryDate', message: expect.stringContaining('bad-backup') })
+    expect(await db.pens.get('keep')).toMatchObject({ name: 'kept' })
+    expect(await db.animals.count()).toBe(0)
+
+    expect(checkBackup({ ...good(), version: 2 })).toMatchObject({ ok: false, path: 'version' })
+    expect(checkBackup({ ...good(), app: 'other' })).toMatchObject({ ok: false, path: 'app' })
+    expect(checkBackup('not even an object')).toMatchObject({ ok: false, path: '' })
+    const noId = good()
+    ;(noId.tables as { pens: Record<string, unknown>[] }).pens[0].id = ''
+    expect(checkBackup(noId)).toMatchObject({ ok: false, path: 'tables.pens[0].id' })
+    const wrongEnum = good()
+    ;(wrongEnum.tables as { feedLogs: Record<string, unknown>[] }).feedLogs[0].session = 'night'
+    expect(checkBackup(wrongEnum)).toMatchObject({ ok: false, path: 'tables.feedLogs[0].session' })
+  })
+
+  it('unknown keys are stripped (a file from another app version), known optional keys are kept', async () => {
+    const file = good()
+    ;(file.tables as { animals: Record<string, unknown>[] }).animals[0].futureField = 'x'
+    ;(file as Record<string, unknown>).comment = 'written by a newer app'
+    const r = checkBackup(file)
+    expect(r.ok).toBe(true)
+    if (!r.ok) throw new Error(r.reason)
+    expect(r.value.animals[0]).not.toHaveProperty('futureField')
+    expect(r.value.animals[0]).toMatchObject({ purchasePrice: 85000 })
+    await importBackup(file)
+    expect(await db.animals.get('a')).not.toHaveProperty('futureField')
+  })
+
+  it('an empty tables object is refused', async () => {
+    expect(checkBackup({ ...good(), tables: {} })).toMatchObject({ ok: false, path: 'tables', reason: 'no known table in the file' })
+    await expect(importBackup({ ...good(), tables: {} })).rejects.toMatchObject({ path: 'tables' })
+    expect(checkBackup({ ...good(), tables: undefined })).toMatchObject({ ok: false, path: 'tables' })
+  })
+
+  it('what exportBackup writes passes the check unchanged (money fields optional, sync fields kept)', async () => {
+    await importBackup(good())
+    const file = await exportBackup()
+    const r = checkBackup(file)
+    expect(r.ok).toBe(true)
+    if (!r.ok) throw new Error(r.reason)
+    expect(r.value.animals).toEqual(file.tables.animals)
+    // A worker's file has no money: still a valid file.
+    const worker = { ...file, tables: { ...file.tables, animals: file.tables.animals.map((a) => { const { purchasePrice: _p, ...rest } = a as { purchasePrice: number }; return rest }) } }
+    expect(checkBackup(worker).ok).toBe(true)
   })
 })

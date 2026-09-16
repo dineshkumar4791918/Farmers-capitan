@@ -1,6 +1,8 @@
 -- Farmers Captain: sync and membership functions (backlog item 4, docs/SYNC_DESIGN.md).
 --
--- Run after schema.sql, before grants.sql. Idempotent (create or replace).
+-- READABLE SNAPSHOT of the functions as the migrations in supabase/migrations/ leave them
+-- (see the note at the top of schema.sql; sql.test.ts compares every function body). A
+-- change goes into a new migration and here. Idempotent (create or replace).
 --
 -- Every function the client calls is `security definer` with a fixed search_path:
 -- the client only ever talks to these through supabase.rpc(). Authorization is

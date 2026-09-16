@@ -20,7 +20,8 @@
 // before the failure are kept in memory and reverted by the next run that completes.
 
 import { markRemote, wipeLocal, type FarmDB } from '../db/db'
-import type { Role, SyncState } from '../db/types'
+import { checkRow } from '../db/schema'
+import type { Role, SkippedRow, SyncState } from '../db/types'
 import {
   INSUFFICIENT_PRIVILEGE, PULL_OVERLAP_MS, PUSH_CHUNK_ROWS, RPC, SYNC_TABLES,
   type PullResult, type PushChanges, type PushRejection, type PushResult, type PushRow, type SyncTable,
@@ -57,8 +58,13 @@ export interface SyncOutcome {
   pushed: number
   rejected: PushRejection[]
   pulled: number
+  /** Pulled rows that failed the row schema and were not stored (the first few are in syncState.lastSkipped). */
+  skipped: number
   serverTime: string
 }
+
+/** How many skipped rows syncState.lastSkipped keeps. */
+const KEEP_SKIPPED = 5
 
 interface Options {
   now?: () => Date
@@ -184,7 +190,7 @@ export class SyncEngine {
       const pull = await this.api.rpc<PullResult>(RPC.pullChanges, { p_farm_id: farmId, p_since: since })
       const clockOffsetMs = ms(pull.server_time) - Math.round((before + this.now().getTime()) / 2)
       const revert = new Set(result.rejected.filter((r) => r.id && isRevertReason(r.reason)).map((r) => key(r.table, r.id)))
-      const { applied, seen } = await this.apply(farmId, pull, runStart, pushedUpTo, revert)
+      const { applied, seen, skipped } = await this.apply(farmId, pull, runStart, pushedUpTo, revert)
 
       // Rejected rows the incremental pull did not carry: fetch the server's version in full.
       const missing = [...revert].filter((k) => !seen.has(k))
@@ -195,11 +201,13 @@ export class SyncEngine {
         for (const t of SYNC_TABLES) filtered.tables[t] = (full.tables[t] ?? []).filter((r) => only.has(key(t, r.id)))
         const again = await this.apply(farmId, filtered, runStart, pushedUpTo, revert)
         for (const k of missing) if (!again.seen.has(k)) await this.unpend(k, runStart)
+        skipped.push(...again.skipped)
       }
       this.carried.clear()
+      if (skipped.length) this.log(`${skipped.length} pulled row(s) failed the row schema and were skipped`, skipped)
 
-      await this.db.syncState.update(farmId, { lastPulledAt: pull.server_time, dirty: this.db.dirty, clockOffsetMs })
-      const outcome = { pushed: result.applied, rejected: result.rejected, pulled: applied, serverTime: pull.server_time }
+      await this.db.syncState.update(farmId, { lastPulledAt: pull.server_time, dirty: this.db.dirty, clockOffsetMs, lastSkipped: skipped.length ? skipped.slice(0, KEEP_SKIPPED) : undefined })
+      const outcome = { pushed: result.applied, rejected: result.rejected, pulled: applied, skipped: skipped.length, serverTime: pull.server_time }
       const pendingCount = await this.countPending(farmId)
       this.setStatus({ state: 'ok', at: this.now().toISOString(), rejected: result.rejected.length ? result.rejected : undefined, pendingCount })
       return outcome
@@ -261,10 +269,12 @@ export class SyncEngine {
    * local row was stamped after `pushedUpTo` (this run's push cursor): that write is still
    * unpushed and is kept as it is (a phone stamp is never compared with the server clock); the
    * server rules on it in the next run. Rows in `force` (rejected pushes) always take the
-   * server's version.
+   * server's version. A row that fails its table's schema (src/db/schema.ts) after mapping is
+   * skipped and reported, never stored; one bad row never aborts the run.
    */
-  private async apply(farmId: string, pull: PullResult, runStart: string, pushedUpToIso: string, force: Set<string>): Promise<{ applied: number; seen: Set<string> }> {
+  private async apply(farmId: string, pull: PullResult, runStart: string, pushedUpToIso: string, force: Set<string>): Promise<{ applied: number; seen: Set<string>; skipped: SkippedRow[] }> {
     const seen = new Set<string>()
+    const skipped: SkippedRow[] = []
     let applied = 0
     const tables = SYNC_TABLES.map((t) => this.db.table(TABLES[t].local))
     await this.db.transaction('rw', tables, async (tx) => {
@@ -281,12 +291,14 @@ export class SyncEngine {
           seen.add(k)
           const local = existing[i]
           if (local && !force.has(k) && !!local.updatedAt && ms(local.updatedAt) > pushedUpTo) return
-          puts.push(toLocal(t, r, farmId, runStart))
+          const checked = checkRow(TABLES[t].local, toLocal(t, r, farmId, runStart))
+          if (!checked.ok) { skipped.push({ table: t, id: String(r.id), path: checked.path, reason: checked.reason }); return }
+          puts.push(checked.value as LocalRow)
         })
         if (puts.length) { await table.bulkPut(puts); applied += puts.length }
       }
     })
-    return { applied, seen }
+    return { applied, seen, skipped }
   }
 
   /** A rejected row the server does not have: stop pushing it (the local change is dropped). */

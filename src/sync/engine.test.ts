@@ -359,6 +359,56 @@ describe('sync engine against the in-memory server', () => {
     expect(snap.pens.find((p) => p.id === penOn(snap, goat, '2026-09-16'))).toBeUndefined()
   })
 
+  it('a pulled row that fails the row schema is skipped and counted; the good rows land and the run completes (item 11)', async () => {
+    const s = server()
+    const db1 = freshDb('v1'), db2 = freshDb('v2')
+    await db1.farms.add(farmRow)
+    await db1.pens.add({ id: 'pen-a', farmId: 'f', name: 'A' })
+    await db1.pens.add({ id: 'pen-b', farmId: 'f', name: 'B' })
+    await db1.animals.add({ id: 'goat', farmId: 'f', tagNo: 'G-1', species: 'goat', sex: 'female', entryDate: '2026-09-01', entryType: 'purchased', purchasePrice: 1000, status: 'active' })
+    await new SyncEngine(db1, s.as(OWNER), quiet).uploadFarm(OWNER.id)
+
+    // The server (or a newer app version) hands phone 2 one row it cannot store: a pen whose name is not text and an animal with a malformed date.
+    let corrupt = true
+    const real = s.as(OWNER)
+    const api: SyncApi = {
+      async rpc<T>(name: string, args?: Record<string, unknown>): Promise<T> {
+        const r = await real.rpc<T>(name, args)
+        if (corrupt && name === RPC.pullChanges) {
+          const tables = (r as { tables: Record<string, Record<string, unknown>[]> }).tables
+          for (const p of tables.pens) if (p.id === 'pen-b') p.name = 42
+          for (const a of tables.animals) a.entry_date = '01/09/2026'
+        }
+        return r
+      },
+    }
+    const logged: string[] = []
+    const p2 = new SyncEngine(db2, api, { isOnline: () => true, log: (m) => logged.push(m) })
+    const r = await p2.openFarm('f', 'owner', OWNER.id)
+    expect(r.skipped).toBe(2)
+    expect(r.pulled).toBe(2)                                   // the farm and pen-a
+    expect(await db2.pens.get('pen-a')).toMatchObject({ name: 'A' })
+    expect(await db2.pens.get('pen-b')).toBeUndefined()
+    expect(await db2.animals.get('goat')).toBeUndefined()
+    expect(p2.status.state).toBe('ok')
+    const state = (await db2.syncState.get('f'))!
+    expect(state.lastSkipped).toEqual([
+      { table: 'pens', id: 'pen-b', path: 'name', reason: expect.any(String) },
+      { table: 'animals', id: 'goat', path: 'entryDate', reason: expect.any(String) },
+    ])
+    expect(logged.some((m) => m.includes('2 pulled row(s)'))).toBe(true)
+
+    // Once the server sends the rows well-formed they land, and the record of skipped rows clears.
+    corrupt = false
+    await sleep(3); await db1.pens.update('pen-b', { name: 'B again' }); await db1.animals.update('goat', { notes: 'fixed' })
+    await sleep(3); await new SyncEngine(db1, s.as(OWNER), quiet).sync('f')
+    const again = await p2.sync('f')
+    expect(again.skipped).toBe(0)
+    expect(await db2.pens.get('pen-b')).toMatchObject({ name: 'B again' })
+    expect(await db2.animals.get('goat')).toMatchObject({ entryDate: '2026-09-01', notes: 'fixed' })
+    expect((await db2.syncState.get('f'))!.lastSkipped).toBeUndefined()
+  })
+
   it('deleteFarm removes the farm on the server and wipes the phone', async () => {
     const s = server()
     const db1 = freshDb('x1')

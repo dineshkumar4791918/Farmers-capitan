@@ -72,6 +72,7 @@ purchases on or before the log date.
 | userId | string? | auth user the farm is linked to; sync runs only while that user is signed in |
 | dirty | boolean? | local changes not yet pushed |
 | clockOffsetMs | number? | server clock minus phone clock, measured around the last pull; added to `updatedAt` to form `client_updated_at` |
+| lastSkipped | `{ table, id, path, reason }[]`? | the first five pulled rows the last run skipped because they failed the row schema (`src/db/schema.ts`); absent when it skipped nothing |
 
 ### Pen
 | field | type | notes |
@@ -291,3 +292,18 @@ example one cow ≈ 6 goats) as a farm setting.
 - Breeding: `motherId`, `status`, `expectedDate`
 - PenMove: `date`, `[targetType+targetId]`
 - Every table: `farmId`
+
+## Row schemas and the boundaries they guard
+
+`src/db/schema.ts` declares one valibot schema per table above, plus the backup
+file. Each is asserted at the type level to infer exactly its row type from
+`types.ts` with the money fields optional (a worker's phone never holds them),
+so a field added to a type without a schema line fails `tsc`. Ids are non-empty
+strings, plain dates must be `YYYY-MM-DD`, the sync stamps and `createdAt` must
+be ISO date-times, enums are the literal sets of `types.ts`. Unknown keys are
+stripped, never refused. Two boundaries use them: a backup file is checked whole
+before `importBackup` writes anything (a bad value refuses the file with the
+path, `tables.animals[3].entryDate`), and every pulled cloud row is checked
+after mapping in the sync engine (a bad row is skipped, counted, and its
+`{ table, id, path }` kept in `SyncState.lastSkipped`). Details in
+docs/SYNC_DESIGN.md under "Validation at the boundaries".

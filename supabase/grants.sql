@@ -1,7 +1,8 @@
--- Farmers Captain: role grants. Run last, after schema.sql and functions.sql.
+-- Farmers Captain: role grants. READABLE SNAPSHOT of what the migrations in
+-- supabase/migrations/ grant (see the note at the top of schema.sql).
 --
--- Supabase-specific (the roles anon / authenticated exist only there), which is
--- why it lives apart from the schema and functions that the PGlite tests load.
+-- Supabase-specific (the roles anon / authenticated exist only there; the PGlite
+-- tests create them empty so the grants can be compared).
 --
 -- Signed-out clients (anon) get nothing. Signed-in clients (authenticated) may
 -- call the functions; direct table access is still governed by row-level

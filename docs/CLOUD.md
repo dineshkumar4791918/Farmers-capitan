@@ -64,21 +64,30 @@ The design is in `docs/SYNC_DESIGN.md`.
 ## One-time setup
 
 1. Create a Supabase project.
-2. Open **SQL Editor** and run, in this order, the contents of:
-   1. `supabase/schema.sql` – tables, triggers, row-level security;
-   2. `supabase/functions.sql` – the functions the app calls;
-   3. `supabase/grants.sql` – what signed-in and signed-out clients may call.
+2. Apply the migrations in `supabase/migrations/` in file-name order, each
+   once: `0001_initial.sql` (tables, triggers, row-level security, the
+   functions the app calls, the role grants), then `0002_rations`,
+   `0003_health_schedules`, `0004_delete_wins`, `0005_ping`,
+   `0006_create_farm_health_schedules`, and whatever comes after. Either paste
+   each file into **SQL Editor** or apply it as a named migration (the
+   `farmers-captain` project has them recorded as `farmers_captain_*`). All
+   are idempotent.
 
-   All three can be re-run after an upgrade of the app.
+   **Migrations are the single source of truth for the cloud schema.**
+   `supabase/schema.sql`, `functions.sql` and `grants.sql` are a readable
+   snapshot of the database the migrations build (tables, functions, grants);
+   `src/sync/sql.test.ts` brings up one PGlite database from the migrations
+   alone and one from the three files and fails when they differ in any
+   column, constraint, index, trigger, policy, function body or grant. The
+   rule for a schema change: add a new numbered migration, update the
+   snapshot files, and let the test confirm the two agree. Never edit an
+   applied migration. Running the three snapshot files on a fresh project
+   gives the same database, minus the recorded history.
 
-   A project created from an older `schema.sql` must also run the files in
-   `supabase/migrations/` in order, each once (all idempotent): `0002_rations`
-   adds the four ration columns to `feed_items` (a phone with a ration gets
-   "unknown columns" rejections on push until then); `0003_health_schedules`
-   adds `farms.health_schedules`; `0004_delete_wins` makes a soft delete final
-   in `push_changes`; `0005_ping` adds the keep-alive job's `ping()` and its
-   anon grant (re-running `functions.sql` and `grants.sql` is equivalent). The
-   `farmers-captain` project has all of them applied.
+   Where the live project stands: `0001`–`0005` are applied. `0006` only
+   records the `create_farm` body that `0003` asked to be applied by
+   re-running `functions.sql`; applying it changes nothing if that was done,
+   and it is safe to apply either way.
 3. **Authentication → Providers → Email**: enabled. Turn off "Confirm email"
    if you want first sign-in to be a single step.
 4. **Authentication → Email Templates → Magic Link**: make sure the body
@@ -171,16 +180,17 @@ for 90 days is deleted, which is what the nightly dump is for.
 **Restore a dump into a fresh project** (the same steps repair a damaged one):
 
 1. Download the artifact from the run page and unzip it. Create the project
-   (region ap-south-1), run `supabase/schema.sql` once so the `public` schema
-   and extensions exist, and copy its Session pooler string into `NEW_DB_URL`.
+   (region ap-south-1), apply `supabase/migrations/*.sql` in order once so
+   the `public` schema and extensions exist, and copy its Session pooler
+   string into `NEW_DB_URL`.
 2. Users first, so the ids that `farm_members.user_id` and `created_by` point
    at exist: `pg_restore --data-only --no-owner --dbname "$NEW_DB_URL"
    farmers-captain-<date>-auth-users.dump`.
 3. Data: `pg_restore --clean --if-exists --no-owner --dbname "$NEW_DB_URL"
    farmers-captain-<date>.dump`. "does not exist, skipping" notices are fine.
-4. Re-run `supabase/functions.sql` and `supabase/grants.sql` in the SQL
-   editor (the dump carries no grants), then redo the dashboard settings in
-   "One-time setup" and the email template above.
+4. Re-run `supabase/functions.sql` and `supabase/grants.sql` (the readable
+   snapshot; the dump carries no grants) in the SQL editor, then redo the
+   dashboard settings in "One-time setup" and the email template above.
 5. Put the new project's URL and publishable key in `.env.production`, commit,
    and let Vercel deploy. Add the secret again for the new project.
 
