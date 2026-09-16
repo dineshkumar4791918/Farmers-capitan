@@ -12,6 +12,7 @@ import { db, newId } from '../db/db'
 import type { BatchCountEvent } from '../db/types'
 import { fromPaise, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
+import { OwnerOnly } from '../components/OwnerOnly'
 
 export default function BatchDetail({ s, f }: PageProps) {
   const { t } = useTranslation()
@@ -32,7 +33,7 @@ export default function BatchDetail({ s, f }: PageProps) {
 
   return (
     <div className="page stack">
-      <PageHead title={b.name} back right={<button className="btn ghost" onClick={() => nav(`/batches/${id}/edit`)}>{t('common.edit')}</button>} />
+      <PageHead title={b.name} back right={<OwnerOnly><button className="btn ghost" onClick={() => nav(`/batches/${id}/edit`)}>{t('common.edit')}</button></OwnerOnly>} />
       <div className="card">
         <div className="row between">
           <div>
@@ -49,9 +50,10 @@ export default function BatchDetail({ s, f }: PageProps) {
         <Tile label={t('detail.mortality')} value={`${num(sum.mortalityPct ?? 0)} %`} sub={`${sum.deaths} ${t('batchEvent.died').toLowerCase()} · ${sum.soldCount} ${t('batchEvent.sold').toLowerCase()}`} />
         <Tile label={t('detail.avgWeight')} value={sum.lastWeight ? `${num(sum.lastWeight.kg, 2)} kg` : '–'} sub={sum.liveWeightEstimateKg !== undefined ? `${t('detail.liveWeight')} ${num(sum.liveWeightEstimateKg)} kg` : t('animals.noWeight')} />
         <Tile label={t('detail.fcr')} value={sum.fcr !== undefined ? num(sum.fcr, 2) : '–'} sub={sum.adgKg !== undefined ? `${t('detail.adg')} ${num(sum.adgKg * 1000, 0)} g` : t('detail.fcrHint')} />
-        <Tile label={t('animals.profit')} value={<Money v={sum.profitAfter} sign />} sub={sum.costPerHead !== undefined ? <>{t('detail.costPerHead')}: <Money v={sum.costPerHead} /></> : undefined} />
+        <OwnerOnly><Tile label={t('animals.profit')} value={<Money v={sum.profitAfter} sign />} sub={sum.costPerHead !== undefined ? <>{t('detail.costPerHead')}: <Money v={sum.costPerHead} /></> : undefined} /></OwnerOnly>
       </div>
 
+      <OwnerOnly>
       <CostPerKiloCard s={s} batch={b} sum={sum} />
 
       <div className="card">
@@ -66,6 +68,7 @@ export default function BatchDetail({ s, f }: PageProps) {
         <div className="row between" style={{ marginTop: 10 }}><span className="muted">{t('detail.feedKg')}</span><span>{num(sum.feedQtyKg)} kg</span></div>
         <div className="row between"><span className="muted">{t('detail.revenue')}</span><span>{t('detail.outputs')} <Money v={sum.outputRevenue} /> · {t('detail.sale')} <Money v={sum.saleRevenue} /></span></div>
       </div>
+      </OwnerOnly>
 
       {b.status === 'active' && (
         <div className="stack">
@@ -82,7 +85,7 @@ export default function BatchDetail({ s, f }: PageProps) {
           <button className="btn block" onClick={() => setSheet('health')}>{t('health.log')}</button>
         </div>
       )}
-      <button className={'btn block ' + (b.status === 'active' ? 'danger' : '')} onClick={toggleClose}>{b.status === 'active' ? t('detail.closeBatch') : t('detail.reopen')}</button>
+      <OwnerOnly><button className={'btn block ' + (b.status === 'active' ? 'danger' : '')} onClick={toggleClose}>{b.status === 'active' ? t('detail.closeBatch') : t('detail.reopen')}</button></OwnerOnly>
 
       <div className="card"><h2>{t('detail.timeline')}</h2><Timeline s={s} type="batch" id={id} /></div>
 
@@ -138,9 +141,9 @@ function EventSheet({ s, batchId, type, max, lastWeightKg, onClose }: { s: PageP
         <>
           <div className="field-row">
             <Field label={`${t('batchEvent.weight')} (kg)`}><NumberInput value={kg} onChange={(e) => changeKg(e.target.value)} /></Field>
-            <Field label={`${t('batchEvent.price')} (${s.farm.currency})`}><NumberInput value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
+            <OwnerOnly fallback={<div />}><Field label={`${t('batchEvent.price')} (${s.farm.currency})`}><NumberInput value={price} onChange={(e) => setPrice(e.target.value)} /></Field></OwnerOnly>
           </div>
-          {lastWeightKg !== undefined && <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(rate ? 'breakeven.prefillHint' : 'breakeven.prefillNoRate', { kg: num(lastWeightKg, 2) })}</p>}
+          <OwnerOnly>{lastWeightKg !== undefined && <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(rate ? 'breakeven.prefillHint' : 'breakeven.prefillNoRate', { kg: num(lastWeightKg, 2) })}</p>}</OwnerOnly>
         </>
       )}
       <Field label={t('common.notes')}><Input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>

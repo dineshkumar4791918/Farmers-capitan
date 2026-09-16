@@ -1,5 +1,6 @@
 import type { Snapshot } from './snapshot'
 import { addDays, inclusiveDays, maxDate, minDate } from './dates'
+import { feedCoster } from './feed'
 
 export interface MonthRow { month: string; revenue: number; cost: number; profit: number }
 
@@ -30,14 +31,14 @@ export function monthlyCashFlow(s: Snapshot, months: string[]): MonthRow[] {
   const add = (date: string, field: 'revenue' | 'cost', v: number) => { const r = rows.get(monthKey(date)); if (r) r[field] += v }
 
   for (const a of s.animals) {
-    add(a.entryDate, 'cost', a.purchasePrice)
+    add(a.entryDate, 'cost', a.purchasePrice ?? 0)
     if (a.status === 'sold' && a.exitDate) add(a.exitDate, 'revenue', a.exitPrice ?? 0)
   }
-  for (const b of s.batches) add(b.entryDate, 'cost', b.purchasePrice)
+  for (const b of s.batches) add(b.entryDate, 'cost', b.purchasePrice ?? 0)
   for (const e of s.batchEvents) if (e.type === 'sold') add(e.date, 'revenue', e.price ?? 0)
   for (const o of s.outputLogs) if (o.disposition === 'sold') add(o.date, 'revenue', o.qty * (o.pricePerUnit ?? 0))
   for (const p of s.feedPurchases) add(p.date, 'cost', p.totalCost)
-  for (const h of s.healthLogs) add(h.date, 'cost', h.cost)
+  for (const h of s.healthLogs) add(h.date, 'cost', h.cost ?? 0)
   for (const e of s.expenses) {
     const total = inclusiveDays(e.periodStart, e.periodEnd)
     if (total <= 0) continue
@@ -56,6 +57,7 @@ export interface FeedUsageRow { itemId: string; name: string; unit: string; qty:
 
 export function feedUsage(s: Snapshot, from: string, to: string): FeedUsageRow[] {
   const map = new Map<string, FeedUsageRow>()
+  const costOf = feedCoster(s)
   for (const l of s.feedLogs) {
     if (l.date < from || l.date > to) continue
     const item = s.feedItems.find((f) => f.id === l.feedItemId)
@@ -63,7 +65,7 @@ export function feedUsage(s: Snapshot, from: string, to: string): FeedUsageRow[]
     let r = map.get(item.id)
     if (!r) { r = { itemId: item.id, name: item.name, unit: item.unit, qty: 0, cost: 0 }; map.set(item.id, r) }
     r.qty += l.qty
-    r.cost += l.costAtLog
+    r.cost += costOf(l)
   }
   return [...map.values()].sort((a, b) => b.cost - a.cost)
 }

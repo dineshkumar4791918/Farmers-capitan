@@ -19,8 +19,12 @@ import Expenses from './pages/Expenses'
 import Settings from './pages/Settings'
 import Backup from './pages/Backup'
 import Reports from './pages/Reports'
+import Privacy from './pages/Privacy'
+import { WalkthroughHost } from './components/Walkthrough'
 const Cloud = lazy(() => import('./pages/Cloud'))
-import { useAutoCloudBackup, useCloudSession } from './hooks/useCloud'
+import { useCloudSession } from './hooks/useCloud'
+import { useSyncScheduler } from './sync/useSync'
+import { OwnerOnly } from './components/OwnerOnly'
 import type { Snapshot } from './calc/snapshot'
 import type { FarmSummary } from './calc/summary'
 
@@ -31,7 +35,7 @@ export default function App() {
   const f = useSummary(s)
   const loc = useLocation()
   const cloud = useCloudSession()
-  useAutoCloudBackup(s, cloud)
+  useSyncScheduler(cloud)
 
   useEffect(() => {
     if (s) {
@@ -43,7 +47,8 @@ export default function App() {
   useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
 
   if (s === undefined) return null
-  if (s === null) return <Setup />
+  // A phone without a farm can still sign in to join a farm shared with it (worker onboarding).
+  if (s === null) return loc.pathname === '/more/cloud' ? <Suspense fallback={null}><Cloud s={null} cloud={cloud} /></Suspense> : <Setup />
   const p: PageProps = { s, f: f! }
   const hideTabs = /^\/(animals|batches)\/(new|[^/]+\/edit)$/.test(loc.pathname)
   return (
@@ -61,14 +66,16 @@ export default function App() {
         <Route path="/feed" element={<Feed {...p} />} />
         <Route path="/more" element={<More {...p} />} />
         <Route path="/more/pens" element={<Pens {...p} />} />
-        <Route path="/more/expenses" element={<Expenses {...p} />} />
+        <Route path="/more/expenses" element={<OwnerOnly fallback={<Navigate to="/" replace />}><Expenses {...p} /></OwnerOnly>} />
         <Route path="/more/settings" element={<Settings {...p} />} />
         <Route path="/more/backup" element={<Backup {...p} />} />
-        <Route path="/more/reports" element={<Reports {...p} />} />
-        <Route path="/more/cloud" element={<Suspense fallback={null}><Cloud {...p} cloud={cloud} /></Suspense>} />
+        <Route path="/more/reports" element={<OwnerOnly fallback={<Navigate to="/" replace />}><Reports {...p} /></OwnerOnly>} />
+        <Route path="/more/cloud" element={<Suspense fallback={null}><Cloud s={s} cloud={cloud} /></Suspense>} />
+        <Route path="/more/privacy" element={<Privacy {...p} cloud={cloud} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {!hideTabs && <TabBar />}
+      <WalkthroughHost />
     </>
   )
 }

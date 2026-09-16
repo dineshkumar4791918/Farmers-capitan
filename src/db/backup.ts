@@ -14,6 +14,7 @@ export async function exportBackup(): Promise<BackupFile> {
   for (const name of TABLE_NAMES) {
     const rows = await db.table(name).toArray()
     // Photos are Blobs; JSON cannot carry them, so they are dropped from backups in phase 1.
+    // Soft-deleted rows and the sync fields (updatedAt, deletedAt, createdBy) are kept as they are.
     tables[name] = rows.map((r) => {
       const { photo: _photo, ...rest } = r as { photo?: Blob }
       return rest
@@ -22,9 +23,15 @@ export async function exportBackup(): Promise<BackupFile> {
   return { app: 'farmers-captain', version: 1, exportedAt: new Date().toISOString(), tables }
 }
 
+/**
+ * Replaces everything on this phone with the file. The phone is unlinked from the cloud
+ * (syncState cleared): the restored rows are re-stamped as local changes, so linking the
+ * farm again uploads them in full.
+ */
 export async function importBackup(file: BackupFile): Promise<void> {
   if (file.app !== 'farmers-captain' || !file.tables) throw new Error('bad-backup')
-  await db.transaction('rw', TABLE_NAMES.map((n) => db.table(n)), async () => {
+  await db.transaction('rw', [...TABLE_NAMES.map((n) => db.table(n)), db.syncState], async () => {
+    await db.syncState.clear()
     for (const name of TABLE_NAMES) {
       await db.table(name).clear()
       const rows = file.tables[name]

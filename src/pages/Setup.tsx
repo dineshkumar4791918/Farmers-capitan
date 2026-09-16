@@ -4,6 +4,10 @@ import { db, newId } from '../db/db'
 import { DEFAULT_SPECIES_WEIGHTS, type Language } from '../db/types'
 import { Field, Input, Select } from '../components/ui'
 import { setLanguage } from '../i18n'
+import { DemoStart } from '../components/Demo'
+import { markWalkthroughPending } from '../components/Walkthrough'
+import { Link } from 'react-router-dom'
+import { isCloudConfigured } from '../cloud/config'
 
 export default function Setup() {
   const { t } = useTranslation()
@@ -15,6 +19,7 @@ export default function Setup() {
   const start = async () => {
     if (!name.trim()) return
     setBusy(true)
+    markWalkthroughPending()
     const id = newId()
     await db.transaction('rw', db.farms, db.pens, async () => {
       await db.farms.add({ id, name: name.trim(), currency, language, speciesWeights: { ...DEFAULT_SPECIES_WEIGHTS }, createdAt: new Date().toISOString() })
@@ -39,6 +44,8 @@ export default function Setup() {
             options={['INR', 'LKR', 'USD', 'EUR', 'GBP', 'AED'].map((c) => ({ value: c, label: c }))} />
         </Field>
         <button className="btn primary block big" disabled={!name.trim() || busy} onClick={start}>{t('setup.start')}</button>
+        <DemoStart disabled={busy} />
+        {isCloudConfigured() && <Link to="/more/cloud" className="btn block">{t('sync.signInExisting')}</Link>}
       </div>
     </div>
   )

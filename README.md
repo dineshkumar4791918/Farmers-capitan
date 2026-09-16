@@ -31,7 +31,15 @@ Docs: [Product plan](docs/PRODUCT_PLAN.md) · [Requirements](docs/REQUIREMENTS.m
 
 - Reports: monthly cash-flow chart, profit ranking, feed used, milk and eggs, batch mortality, weight curves
 - CSV export of animals, feed logs, output logs and money records
-- Optional cloud backup with email sign-in, automatic upload, two-phone conflict detection and several farms per account. Setup in [docs/CLOUD.md](docs/CLOUD.md)
+- Optional cloud sync with email sign-in: the owner and the farm's workers use the same farm from several phones, offline first, with changed records exchanged in the background and the later edit winning per record. A worker logs feed, weights, outputs, health and batch counts and never receives a price, cost or profit figure (enforced by the server, not only hidden). Setup in [docs/CLOUD.md](docs/CLOUD.md), design in [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md)
+
+## Distribution
+
+- First-run walkthrough: four screens (pens, animals vs batches, feed logging, backup) after the farm is created; **More → Show the guide again** replays it
+- **Try with a demo farm** on the setup screen: six goats, a broiler batch, feed, a month of logs, milk and a health reminder, marked with a banner on Home and deletable in one tap
+- **More → Send feedback**: a prefilled email or WhatsApp message with the app version and farm size
+- **More → Privacy & data**: plain-language privacy note, "Delete all data on this phone" and, when signed in, "Delete my farm from the cloud"
+- Play Store: the same build wrapped with Capacitor, see [docs/PLAY_STORE.md](docs/PLAY_STORE.md)
 
 ## Run locally
 
@@ -40,6 +48,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # calculation engine tests
 npm run build      # typecheck + production build to dist/
+npm run cap:sync   # build and copy into the Android project (docs/PLAY_STORE.md)
 ```
 
 ## Deploy
@@ -47,7 +56,7 @@ npm run build      # typecheck + production build to dist/
 The repository is linked to the Vercel project `farmers-capitan`. Every push to
 `main` deploys to production; every push to another branch gets a preview URL.
 Framework preset Vite, build `npm run build`, output `dist`, no environment
-variables required. Optional cloud backup needs the two variables described in
+variables required. Optional cloud sync needs the two variables described in
 [docs/CLOUD.md](docs/CLOUD.md).
 
 On a phone, open the deployed URL and use the browser menu **Add to Home screen**

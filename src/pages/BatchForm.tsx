@@ -7,6 +7,7 @@ import { BATCH_SPECIES, type Batch, type BatchSpecies } from '../db/types'
 import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { fromPaise, toPaise } from '../lib/format'
 import { curveIdFor, curvesFor, NO_CURVE_ID } from '../calc/growthCurve'
+import { OwnerOnly } from '../components/OwnerOnly'
 
 export default function BatchForm({ s }: PageProps) {
   const { t } = useTranslation()
@@ -44,7 +45,7 @@ export default function BatchForm({ s }: PageProps) {
       </div>
       <div className="field-row">
         <Field label={t('animals.initialCount')}><NumberInput step="1" value={count} onChange={(e) => setCount(e.target.value)} /></Field>
-        <Field label={`${t('animals.totalPrice')} (${s.farm.currency})`}><NumberInput value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
+        <OwnerOnly fallback={<div />}><Field label={`${t('animals.totalPrice')} (${s.farm.currency})`}><NumberInput value={price} onChange={(e) => setPrice(e.target.value)} /></Field></OwnerOnly>
       </div>
       <div className="field-row">
         <Field label={t('onTrack.ageAtArrival')} hint={t('onTrack.ageHint')}><NumberInput step="1" value={age} placeholder="0" onChange={(e) => setAge(e.target.value)} /></Field>

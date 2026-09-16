@@ -11,6 +11,7 @@ import { countOn, targetsInPenOn } from '../calc/headcount'
 import { allTargets } from '../calc/snapshot'
 import { money, num } from '../lib/format'
 import { useToast } from '../hooks/useToast'
+import { OwnerOnly } from '../components/OwnerOnly'
 
 interface Pick { type: TargetType; id: string; name: string; sub: string }
 
@@ -144,7 +145,7 @@ function FeedForm({ s, target, picks, onDone, onCancel }: { s: PageProps['s']; t
         <Field label={t('log.session')}><Select value={session} onChange={(e) => setSession(e.target.value as Session)} options={(['morning', 'noon', 'evening'] as Session[]).map((x) => ({ value: x, label: t(`session.${x}`) }))} /></Field>
         <Field label={t('common.date')}><Input type="date" value={date} max={s.today} onChange={(e) => setDate(e.target.value)} /></Field>
       </div>
-      <div className="muted small" style={{ marginBottom: 12 }}>{t('log.cost')}: {money(cost)} ({money(unitCost)} / {item ? t(`units.${item.unit}`) : ''}{last ? ` · ${t('log.recent')}: ${num(last.qty)}` : ''})</div>
+      <OwnerOnly><div className="muted small" style={{ marginBottom: 12 }}>{t('log.cost')}: {money(cost)} ({money(unitCost)} / {item ? t(`units.${item.unit}`) : ''}{last ? ` · ${t('log.recent')}: ${num(last.qty)}` : ''})</div></OwnerOnly>
       <div className="btn-row">
         <button className="btn" onClick={onCancel}>{t('common.cancel')}</button>
         <button className="btn primary" disabled={!(q > 0)} onClick={() => save(false)}>{t('common.save')}</button>
