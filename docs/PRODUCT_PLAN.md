@@ -32,7 +32,7 @@ went this month.
 Build strictly from the top. One item per branch. Each item ships only when
 its "done" line is true.
 
-### 1. D1 – Batch on track (broilers)
+### 1. D1 – Batch on track (broilers) — built, on main
 
 Reason: the weekly question every broiler farmer asks; uses data already logged.
 
@@ -62,7 +62,7 @@ Reason: the weekly question every broiler farmer asks; uses data already logged.
   against the table above (unit test on the interpolation and the verdict
   thresholds), and the batch page and Home render them on a 360 px screen.
 
-### 2. D2 – Cost per kilo produced and break-even price (broilers)
+### 2. D2 – Cost per kilo produced and break-even price (broilers) — built, on main
 
 Reason: the number the farmer needs before negotiating a sale; no new data.
 
@@ -76,7 +76,7 @@ Reason: the number the farmer needs before negotiating a sale; no new data.
 - Done when: unit tests cover cost per kilo and the projection, and the sheet
   shows profit for a sample batch correctly.
 
-### 3. D3 – Sell signal for meat goats
+### 3. D3 – Sell signal for meat goats — built, on main
 
 Reason: the monthly question for goat farmers; turns weights and feed logs into
 an action.
@@ -94,7 +94,7 @@ an action.
   including animals with fewer than two weighings (no verdict, with a prompt
   to weigh), and the list sort works.
 
-### 4. Accounts, worker roles, record-level sync
+### 4. Accounts, worker roles, record-level sync — built, on main; live round trip pending Supabase setup
 
 Reason: required for owner + worker on two phones, and for distribution.
 Replaces the one-document-per-farm cloud backup.
@@ -117,7 +117,7 @@ Replaces the one-document-per-farm cloud backup.
   receives a price field (asserted at the API level, not just hidden in the
   UI).
 
-### 5. Distribution readiness
+### 5. Distribution readiness — built, on main; first-use observation pending
 
 Reason: strangers must succeed without the owner's help.
 
@@ -145,6 +145,17 @@ Reason: strangers must succeed without the owner's help.
 - Per-species default health schedules.
 - Photos in backups and cloud.
 - Layer and dairy specific screens.
+
+## Status (2026-09-16)
+
+All five items are merged to `main`. Done lines verified by tests and browser
+checks in the build environment. Two done lines need the owner:
+
+- Item 4: run `supabase/schema.sql`, `functions.sql`, `grants.sql` on the
+  Supabase project (docs/CLOUD.md), set the two Vercel variables, then do one
+  owner upload, one worker invite and one feed log from each phone.
+- Item 5: watch one person who has never seen the app set up a farm and log a
+  feed session without asking a question.
 
 ## Working agreement
 
