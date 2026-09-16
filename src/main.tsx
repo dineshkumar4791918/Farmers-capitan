@@ -6,8 +6,14 @@ import './i18n'
 import './styles.css'
 import App from './App'
 import { ToastProvider } from './hooks/useToast'
+import { bindUpdater, markNeedRefresh, markOfflineReady } from './lib/appUpdate'
+import { captureInstallPrompt } from './lib/install'
 
-registerSW({ immediate: true })
+// Before React mounts, so Android Chrome's one-off beforeinstallprompt is not missed.
+captureInstallPrompt(window)
+
+// registerType 'prompt': a new build installs and waits; nothing reloads until the user taps Update.
+bindUpdater(registerSW({ immediate: true, onNeedRefresh: markNeedRefresh, onOfflineReady: markOfflineReady }))
 
 // Ask the browser not to evict our data under storage pressure.
 if (navigator.storage?.persist) void navigator.storage.persist()

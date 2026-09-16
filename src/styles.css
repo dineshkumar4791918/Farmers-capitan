@@ -202,3 +202,15 @@ h3 { font-size: 0.95rem; }
 .ration-row { display: grid; grid-template-columns: 1fr 88px 44px; gap: 8px; align-items: start; }
 .ration-row .btn { min-height: 46px; padding: 0; margin-top: 20px; }
 .card.clickable { cursor: pointer; }
+
+/* Item 10: update and install */
+.update-bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 15; padding: 8px 16px 0; max-width: 640px; margin: 0 auto; }
+.update-bar .banner { box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+.update-bar .btn.primary { min-height: 36px; padding: 6px 14px; white-space: nowrap; }
+.install-card h2 { font-size: 1rem; margin: 0; }
+.install-card .btn.ghost { min-height: 32px; padding: 4px 8px; color: var(--muted); }
+.install-card p { margin: 6px 0 0; line-height: 1.5; }
+.install-card .btn.block { margin-top: 10px; }
+.privacy .prose h2 { font-size: 1rem; margin: 0 0 6px; }
+.privacy .prose-links { margin: 0; padding-left: 18px; font-size: 0.95rem; line-height: 1.6; }
+.privacy .prose a { color: var(--green); font-weight: 600; overflow-wrap: anywhere; }
