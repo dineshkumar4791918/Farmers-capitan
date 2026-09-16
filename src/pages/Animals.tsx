@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSellSignals, VerdictPill } from '../components/SellSignal'
+import { verdictRank } from '../calc/sellSignal'
 import type { PageProps } from '../App'
 import { Chips, Empty, Money, PageHead, Seg } from '../components/ui'
 import { targetKey } from '../calc/snapshot'
-import { num } from '../lib/format'
+import { money, num } from '../lib/format'
+
+type SortKey = 'name' | 'verdict' | 'value'
 
 export default function Animals({ s, f }: PageProps) {
   const { t } = useTranslation()
@@ -13,13 +17,21 @@ export default function Animals({ s, f }: PageProps) {
   const [pen, setPen] = useState('all')
   const [showExited, setShowExited] = useState(false)
   const [q, setQ] = useState('')
+  const [params, setParams] = useSearchParams()
+  const sort: SortKey = params.get('sort') === 'verdict' ? 'verdict' : params.get('sort') === 'value' ? 'value' : 'name'
+  const setSort = (k: SortKey) => setParams(k === 'name' ? {} : { sort: k }, { replace: true })
+  const signals = useSellSignals(s)
 
   const rows = useMemo(() => {
     const list = mode === 'animal'
       ? s.animals.filter((a) => (showExited || a.status === 'active') && (pen === 'all' || a.penId === pen) && (!q || a.tagNo.toLowerCase().includes(q.toLowerCase())))
       : s.batches.filter((b) => (showExited || b.status === 'active') && (pen === 'all' || b.penId === pen) && (!q || b.name.toLowerCase().includes(q.toLowerCase())))
-    return list.map((row) => ({ row, sum: f.targets.get(targetKey(mode, row.id))! })).sort((a, b) => a.sum.name.localeCompare(b.sum.name, undefined, { numeric: true }))
-  }, [s, f, mode, pen, showExited, q])
+    const byName = (a: { sum: { name: string } }, b: { sum: { name: string } }) => a.sum.name.localeCompare(b.sum.name, undefined, { numeric: true })
+    const out = list.map((row) => ({ row, sum: f.targets.get(targetKey(mode, row.id))!, sig: mode === 'animal' ? signals.get(row.id) : undefined }))
+    if (mode === 'animal' && sort === 'verdict') return out.sort((a, b) => verdictRank(a.sig) - verdictRank(b.sig) || byName(a, b))
+    if (mode === 'animal' && sort === 'value') return out.sort((a, b) => (b.sig?.valueOnHand ?? -1) - (a.sig?.valueOnHand ?? -1) || byName(a, b))
+    return out.sort(byName)
+  }, [s, f, mode, pen, showExited, q, sort, signals])
 
   const penName = (id?: string) => s.pens.find((p) => p.id === id)?.name
 
@@ -32,21 +44,27 @@ export default function Animals({ s, f }: PageProps) {
         <Chips value={pen} onChange={setPen} options={[{ value: 'all', label: t('common.all') }, ...s.pens.map((p) => ({ value: p.id, label: p.name }))]} />
       )}
       <label className="row small muted"><input type="checkbox" checked={showExited} onChange={(e) => setShowExited(e.target.checked)} /> {t('animals.showExited')}</label>
+      {mode === 'animal' && (
+        <div className="row" style={{ gap: 8 }}>
+          <span className="small muted" style={{ flex: 'none' }}>{t('sell.sortBy')}</span>
+          <Chips value={sort} onChange={setSort} options={[{ value: 'name', label: t('sell.sortName') }, { value: 'verdict', label: t('sell.sortVerdict') }, { value: 'value', label: t('sell.sortValue') }]} />
+        </div>
+      )}
 
       {rows.length === 0 ? <Empty text={t('common.empty')} /> : (
         <div className="card pad0">
           <ul className="list">
-            {rows.map(({ row, sum }) => (
+            {rows.map(({ row, sum, sig }) => (
               <li key={row.id} className="clickable" onClick={() => nav(mode === 'animal' ? `/animals/${row.id}` : `/batches/${row.id}`)}>
                 <Avatar photo={'photo' in row ? row.photo : undefined} fallback={t(`species.${row.species}`).slice(0, 2)} />
                 <div className="grow">
-                  <div className="title">{sum.name} {!sum.active && <span className="pill dim">{mode === 'animal' ? t(`animals.${(row as { status: string }).status}`) : t('animals.closed')}</span>}</div>
+                  <div className="title">{sum.name} {!sum.active && <span className="pill dim">{mode === 'animal' ? t(`animals.${(row as { status: string }).status}`) : t('animals.closed')}</span>}{sig && <> <VerdictPill verdict={sig.verdict} /></>}</div>
                   <div className="meta">
                     {t(`species.${row.species}`)}{penName(row.penId) ? ` · ${penName(row.penId)}` : ''} · {sum.daysOnFarm} {t('common.days')}
                     {sum.type === 'batch' ? ` · ${sum.currentCount} ${t('common.count')}` : sum.lastWeight ? ` · ${num(sum.lastWeight.kg)} kg` : ''}
                   </div>
                 </div>
-                <div className="amt"><Money v={sum.profitAfter} sign /></div>
+                <div className="amt">{sort === 'value' && mode === 'animal' ? (sig?.valueOnHand !== undefined ? money(sig.valueOnHand) : '–') : <Money v={sum.profitAfter} sign />}</div>
               </li>
             ))}
           </ul>

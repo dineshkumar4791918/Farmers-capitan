@@ -36,6 +36,7 @@ erDiagram
 | language | `'en' \| 'ta'` | default `en` |
 | speciesWeights | `Record<species, number>` | defaults: cow/buffalo 5, goat/sheep 1, chicken/duck/quail 0.05 |
 | createdAt | datetime | |
+| marketRates | `Record<species, { perKgLive: int, enteredOn: date }>`? | buyer's rate per kg live weight (paise) keyed by species (`goat`, `sheep`), with the date it was entered; not indexed, no schema bump. Stale after 30 days. Drives the sell signal (REQUIREMENTS.md item 22). |
 
 Phase 1 has exactly one farm per phone. Every other table below still carries
 a `farmId` (omitted from the field lists for brevity) so that phase 3 sync and

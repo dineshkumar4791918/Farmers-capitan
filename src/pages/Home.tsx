@@ -9,6 +9,7 @@ import { dateShort, money } from '../lib/format'
 import { dueHealthItems, type DueItem } from '../calc/health'
 import { expectedBirths } from '../calc/breeding'
 import { HealthSheet } from '../components/sheets'
+import { SellSignalHome } from '../components/SellSignal'
 import { useMemo, useState } from 'react'
 
 export default function Home({ s, f }: PageProps) {
@@ -73,6 +74,8 @@ export default function Home({ s, f }: PageProps) {
           <button className="btn big" onClick={() => nav('/log?mode=output')}>{t('home.logOutput')}</button>
         </div>
       )}
+
+      {hasAny && <SellSignalHome s={s} />}
 
       {due.length > 0 && (
         <div className="card pad0">

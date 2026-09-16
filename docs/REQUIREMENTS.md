@@ -55,6 +55,10 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 18. **Export to CSV**: animals and batches summary, feed logs, output logs, and a money file with purchases, expenses and health. UTF-8 with BOM so Tamil opens correctly in spreadsheets.
 19. **Cloud backup with accounts** (optional, see CLOUD.md): email code sign-in, one document per farm, automatic upload after changes, conflict detection between two phones, several farms per account with "open on this phone".
 
+### Phase 4 – decisions (see PRODUCT_PLAN.md)
+
+22. **Sell signal for meat goats** (D3): a farm setting holds the buyer's rate per kg live weight for goats and sheep with the date it was entered (grey with an "update" prompt after 30 days; editable in Settings or through a quick "Update rate" sheet from Home and the animal page). For every active goat or sheep the app looks at the last 30 days: weight gain between a baseline weighing (the closest one on or before the window start, else the earliest inside it) and the latest weighing, at least 7 days apart; feed cost from direct and pen-shared feed logs dated inside the window; feed cost per kg gained; value of the gain at the rate; and value on hand (last weight × rate). Verdict: **paying** when gain value > 1.2 × feed cost, **break-even** when gain value ≥ feed cost, **costing** otherwise; no verdict (with a prompt) when the rate is missing or there are fewer than two usable weighings. The animal page shows the card, the animals list sorts by verdict (costing first) or by value on hand, and Home counts the goats costing more than they gain with a link to that sorted list. Log feed as dry weight or the cost per kg gained will be overstated (see PRODUCT_PLAN.md, deferred rations).
+
 ### Later
 
 20. Farm workers with limited access (needs record-level sync and roles).
