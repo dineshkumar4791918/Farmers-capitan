@@ -80,7 +80,7 @@ jobs:
       - run: npm ci
       # The build job's output, so `vite preview` (playwright.config.ts webServer)
       # serves the same bundle that was uploaded, without a second build.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
