@@ -20,6 +20,7 @@ import { dateShort, fromPaise, money, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { useRole } from '../sync/role'
 import { Field, NumberInput, Pill, Select, Sheet } from './ui'
+import { CollapsingBanner } from './CollapsingBanner'
 
 /** One result per snapshot, shared by Home, the animal list and the animal page, so moving between them does not recompute it. */
 const signalsCache = new WeakMap<Snapshot, Map<string, SellSignal>>()
@@ -238,18 +239,26 @@ export function SellSignalHome({ s }: { s: Snapshot }) {
           </ul>
         </div>
       )}
-      {(showNoRate || showStale) && (
-        <div className="banner warn">
-          <span className="grow">
-            {showNoRate
-              ? t('sell.homeNoRate')
-              : t('sell.homeStale', { days: goatRate ? rateAge(goatRate, s.today) : 0 })}
-          </span>
-          <button className="btn" onClick={() => setRateOpen(true)}>
-            {showNoRate ? t('sell.setRate') : t('sell.updateRate')}
-          </button>
-        </div>
-      )}
+      {/* The rate prompt is a banner, so it collapses with Home's other banners (item 12) and
+          leaves one line with a way back. The decision row above is not a banner: it belongs in
+          the middle of the page and stays whatever the farmer hid. */}
+      <CollapsingBanner id="rate" label={t('home.hiddenRate')} when={showNoRate || showStale}>
+        {(hide) => (
+          <div className="banner warn">
+            <span className="grow">
+              {showNoRate
+                ? t('sell.homeNoRate')
+                : t('sell.homeStale', { days: goatRate ? rateAge(goatRate, s.today) : 0 })}
+            </span>
+            <button className="btn" onClick={() => setRateOpen(true)}>
+              {showNoRate ? t('sell.setRate') : t('sell.updateRate')}
+            </button>
+            <button type="button" className="btn ghost" aria-label={t('onboard.hide')} onClick={hide}>
+              ✕
+            </button>
+          </div>
+        )}
+      </CollapsingBanner>
       {rateOpen && <RateSheet s={s} species="goat" open onClose={() => setRateOpen(false)} />}
     </>
   )

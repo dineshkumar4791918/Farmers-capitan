@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { CostBar, Money, PageHead, Pill, Tile } from '../components/ui'
-import { HealthSheet, MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
+import { MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
+import { healthLogPath } from '../components/HealthFields'
 import { Timeline } from '../components/Timeline'
 import { OnTrackTiles } from '../components/OnTrack'
 import { CostPerKiloCard } from '../components/SaleCalculator'
@@ -157,7 +158,7 @@ export default function BatchDetail({ s, f }: PageProps) {
               {t('detail.movePen')}
             </button>
           </div>
-          <button className="btn block" onClick={() => setSheet('health')}>
+          <button className="btn block" onClick={() => nav(healthLogPath({ type: 'batch', id }))}>
             {t('health.log')}
           </button>
         </div>
@@ -178,7 +179,6 @@ export default function BatchDetail({ s, f }: PageProps) {
       {sheet === 'weight' && <WeightSheet s={s} target={{ type: 'batch', id }} open onClose={close} />}
       {sheet === 'output' && <OutputSheet s={s} target={{ type: 'batch', id }} open onClose={close} />}
       {sheet === 'pen' && <MovePenSheet s={s} target={{ type: 'batch', id }} current={b.penId} open onClose={close} />}
-      {sheet === 'health' && <HealthSheet s={s} target={{ type: 'batch', id }} open onClose={close} />}
       {(sheet === 'died' || sheet === 'sold' || sheet === 'added') && (
         <BatchEventSheet
           s={s}

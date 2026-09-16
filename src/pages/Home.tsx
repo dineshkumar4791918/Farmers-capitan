@@ -8,105 +8,16 @@ import { SyncStatusLine } from '../components/SyncStatusLine'
 import type { TargetSummary } from '../calc/summary'
 import { dateShort, money } from '../lib/format'
 import type { DueItem } from '../calc/health'
+import { healthLogPath } from '../components/HealthFields'
 import { allHealthDue } from '../calc/healthSchedule'
 import { expectedBirths } from '../calc/breeding'
-import { HealthSheet } from '../components/sheets'
 import { OnTrackHome } from '../components/OnTrack'
 import { SellSignalHome } from '../components/SellSignal'
 import { DemoBanner } from '../components/Demo'
 import { InstallCard } from '../components/InstallCard'
 import { INSTALL_HINT_KEY, installHint, readInstallEnv, useInstallPrompt } from '../lib/install'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-
-/** Where a collapsed banner is remembered. Per-phone, so it never goes near the sync tables. */
-const bannerKey = (id: string) => `fc:banner:${id}`
-
-function bannerCollapsed(id: string): boolean {
-  // Storage throws in a private window and can be blocked outright; a banner is not worth a crash.
-  try {
-    return localStorage.getItem(bannerKey(id)) === '1'
-  } catch {
-    return false
-  }
-}
-
-function setBannerCollapsed(id: string, on: boolean): void {
-  try {
-    if (on) localStorage.setItem(bannerKey(id), '1')
-    else localStorage.removeItem(bannerKey(id))
-  } catch {
-    /* nothing to remember on a phone that refuses storage */
-  }
-}
-
-/**
- * A Home banner that collapses instead of disappearing. The banners keep their own hide
- * buttons; this watches the slot and, once the banner has taken itself off the screen,
- * leaves one line naming it with a way back. `when` says the banner is relevant at all
- * (no demo farm, no line about a demo farm), and `onShow` undoes whatever the banner
- * itself remembered so that tapping the line really does bring it back.
- */
-function CollapsingBanner({
-  id,
-  label,
-  when,
-  onShow,
-  children,
-}: {
-  id: string
-  label: string
-  when: boolean
-  onShow?: () => void
-  /** A banner with its own hide button gets `hide` to call instead of unmounting itself. */
-  children: ReactNode | ((hide: () => void) => ReactNode)
-}) {
-  const { t } = useTranslation()
-  const slot = useRef<HTMLDivElement>(null)
-  const [collapsed, setCollapsed] = useState(() => bannerCollapsed(id))
-  // Remount key: showing the banner again has to reset the hidden flag it holds in its own state.
-  const [gen, setGen] = useState(0)
-  const hide = () => {
-    setBannerCollapsed(id, true)
-    setCollapsed(true)
-  }
-  useEffect(() => {
-    const el = slot.current
-    if (!el) return
-    const check = () => {
-      if (el.childElementCount === 0) {
-        setBannerCollapsed(id, true)
-        setCollapsed(true)
-      }
-    }
-    check()
-    const mo = new MutationObserver(check)
-    mo.observe(el, { childList: true })
-    return () => mo.disconnect()
-  }, [id, collapsed, gen])
-
-  if (!when) return null
-  if (collapsed)
-    return (
-      <button
-        type="button"
-        className="banner mini row between"
-        onClick={() => {
-          setBannerCollapsed(id, false)
-          onShow?.()
-          setGen((g) => g + 1)
-          setCollapsed(false)
-        }}
-      >
-        <span className="grow">{label}</span>
-        <span className="more">{t('home.show')}</span>
-      </button>
-    )
-  return (
-    <div ref={slot} key={gen}>
-      {typeof children === 'function' ? children(hide) : children}
-    </div>
-  )
-}
+import { useMemo, useState } from 'react'
+import { CollapsingBanner } from '../components/CollapsingBanner'
 
 export default function Home({ s, f }: PageProps) {
   const { t } = useTranslation()
@@ -116,7 +27,6 @@ export default function Home({ s, f }: PageProps) {
   const link = (x: TargetSummary) => (x.type === 'animal' ? `/animals/${x.id}` : `/batches/${x.id}`)
   const due = useMemo(() => allHealthDue(s), [s])
   const births = useMemo(() => expectedBirths(s), [s])
-  const [doing, setDoing] = useState<DueItem | null>(null)
   // A farm that has not treated anything for a year can have twenty items due; five is the
   // compact list the plan asks for, and the rest are one tap away.
   const [allDue, setAllDue] = useState(false)
@@ -191,12 +101,26 @@ export default function Home({ s, f }: PageProps) {
                   <div className="title">
                     {d.targetName} · {d.log.name}
                   </div>
-                  <div className="meta">
-                    {t(`health.${d.log.type}`)} · <span className={d.status === 'soon' ? '' : 'neg'}>{dueText(d)}</span>{' '}
-                    · {dateShort(d.dueDate)}
+                  {/* Three facts, two lines (item 12): how late it is decides whether the
+                      farmer acts today, so it leads; the kind and the date follow. */}
+                  <div className="meta two-line">
+                    <span className={'lead' + (d.status === 'soon' ? '' : ' neg')}>{dueText(d)}</span>
+                    <span className="rest">
+                      {t(`health.${d.log.type}`)} · {dateShort(d.dueDate)}
+                    </span>
                   </div>
                 </div>
-                <button className="btn" style={{ minHeight: 36 }} onClick={() => setDoing(d)}>
+                {/* Done opens the health page prefilled: the kind, the medicine and the repeat
+                    the schedule row suggests travel as router state (item 12). */}
+                <button
+                  className="btn"
+                  style={{ minHeight: 36 }}
+                  onClick={() =>
+                    nav(healthLogPath({ type: d.log.targetType, id: d.log.targetId }), {
+                      state: { prefill: { type: d.log.type, name: d.log.name, repeatDays: d.repeatDays } },
+                    })
+                  }
+                >
                   {t('health.markDone')}
                 </button>
               </li>
@@ -322,16 +246,6 @@ export default function Home({ s, f }: PageProps) {
       >
         <InstallCard />
       </CollapsingBanner>
-
-      {doing && (
-        <HealthSheet
-          s={s}
-          target={{ type: doing.log.targetType, id: doing.log.targetId }}
-          open
-          onClose={() => setDoing(null)}
-          prefill={{ type: doing.log.type, name: doing.log.name, repeatDays: doing.repeatDays }}
-        />
-      )}
     </div>
   )
 }

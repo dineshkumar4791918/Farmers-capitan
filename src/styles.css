@@ -421,6 +421,11 @@ h3 {
   cursor: pointer;
   z-index: 5;
 }
+/* The button floats over the list, so the page reserves its height at the end: without this the
+   last row's money figure stayed under it however far the list was scrolled. */
+.page:has(> .fab) {
+  padding-bottom: 72px;
+}
 
 .field {
   display: block;
@@ -1046,8 +1051,27 @@ h3 {
 .sched-card .sched-row:first-of-type {
   border-top: 0;
 }
-.sched-card .sched-row .meta {
+/* A meta line that is allowed to take a second line rather than drop a fact behind an ellipsis.
+   `--lines: 2` is what the wrap guard (e2e/no-wrap.spec.ts) reads to permit it, and only here. */
+.meta.wrap2,
+.list li .meta.wrap2 {
+  --lines: 2;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
   overflow-wrap: anywhere;
+}
+
+/* "Vaccine · first at day 90 from birth · every 180 days" is three facts, and in Tamil it is
+   nearly twice the width of a 360 px row. Each fact is the answer to a different question, so the
+   line wraps to two rather than dropping the repeat behind an ellipsis; `--lines: 2` is what tells
+   the wrap guard (e2e/no-wrap.spec.ts) that the second line is deliberate. */
+.sched-card .sched-row .meta {
+  --lines: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 .plan-card h2 {
   font-size: var(--fs-md);
@@ -1180,7 +1204,10 @@ h3 {
 .datefield {
   position: relative;
 }
-.datefield > .datefield-view {
+/* The reading is generated content, not an element: a span here sat inside the wrapping
+   `<label class="field">` and joined its textContent, so the label read "Datedd/mm/yyyy". */
+.datefield::after {
+  content: attr(data-view);
   position: absolute;
   inset: 1px 34px 1px 1px;
   display: flex;
@@ -1193,10 +1220,10 @@ h3 {
   white-space: nowrap;
   pointer-events: none;
 }
-.datefield > .datefield-view.empty {
+.datefield[data-empty]::after {
   color: var(--muted);
 }
-.datefield:focus-within > .datefield-view {
+.datefield:focus-within::after {
   display: none;
 }
 
@@ -1388,4 +1415,89 @@ h3 {
 /* The ingredient rows of a ration wrap on a 360 px screen rather than squeezing the select. */
 .form-page .ration-row {
   align-items: end;
+}
+
+/* Item 12 cleanup: selects, two-field rows, and the meta lines that carry three facts.
+
+   Selects. A native <select> puts its chevron inside the control's content box, so the last
+   characters of a long option ("Weighing scale", "எடை போடும் இயந்திரம்") disappear under the
+   arrow with nothing to say they were cut. The arrow is drawn as a background image instead
+   and the right padding reserves its lane, so the text has the width it is given and an
+   ellipsis when even that is not enough. `text-overflow` on a select is honoured by Chromium
+   and WebKit and ignored harmlessly elsewhere. */
+.field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  text-overflow: ellipsis;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    right 16px top 50%,
+    right 11px top 50%;
+  background-size:
+    5px 5px,
+    5px 5px;
+  background-repeat: no-repeat;
+}
+
+/* Two-field rows. "Total price for the lot (INR)" is two lines at 360 px and "விலை…" is two
+   lines in half the rows, and a taller label used to push its own input below its neighbour's.
+   The label area is now two lines tall in a `.field-row` whether or not the text needs them,
+   so both inputs start on the same y whichever language is on; a label that would take a
+   third line is clamped with an ellipsis rather than moving the row again. */
+.field-row .field > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-height: calc(2 * 1.35 * var(--fs-xs));
+  line-height: 1.35;
+}
+
+/* Meta lines that are three facts. Truncating one would drop a fact the farmer needs, so the
+   line becomes two lines with the figure that decides the action on top. `--lines: 2` is what
+   the wrap guard (e2e/no-wrap.spec.ts) reads to allow the second line here and nowhere else. */
+.meta.two-line,
+.list li .meta.two-line {
+  --lines: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: visible;
+  white-space: normal;
+}
+.meta.two-line > .lead {
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta.two-line > .lead.neg {
+  color: var(--red);
+}
+.meta.two-line > .rest {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The Feed card's stock line was "In stock: 46.1 kg · ₹46 / kg · 4 days left" on one 360 px
+   line. Same three facts, two lines: the quantity on hand is what the farmer came to read, so
+   it leads in the body size, with the price and the days left under it. */
+.feed-stock .qty {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink);
+}
+.feed-stock .rest {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

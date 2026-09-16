@@ -43,6 +43,7 @@ const RationForm = lazy(() => import('./pages/RationForm'))
 const FeedItemForm = lazy(() => import('./pages/FeedItemForm'))
 const ExpenseForm = lazy(() => import('./pages/ExpenseForm'))
 const ScheduleForm = lazy(() => import('./pages/ScheduleForm'))
+const HealthForm = lazy(() => import('./pages/HealthForm'))
 
 export interface PageProps {
   s: Snapshot
@@ -105,7 +106,8 @@ export default function App() {
   // A full-screen form owns the whole screen: no tab bar under its sticky Save bar.
   const hideTabs =
     /^\/(animals|batches)\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
-    /^\/(feed\/(ration|item)|more\/expenses|more\/settings\/schedule)\/[^/]+$/.test(loc.pathname)
+    /^\/(feed\/(ration|item)|more\/expenses|more\/settings\/schedule)\/[^/]+$/.test(loc.pathname) ||
+    /^\/health\/[^/]+\/[^/]+$/.test(loc.pathname)
   return (
     <div className="shell">
       <UpdateBanner />
@@ -121,6 +123,16 @@ export default function App() {
             <Route path="/batches/:id/edit" element={<BatchForm {...p} />} />
             <Route path="/batches/:id" element={<BatchDetail {...p} />} />
             <Route path="/log" element={<Log {...p} />} />
+            {/* Logging a treatment is six fields, so it is a page (item 12). Lazy like the other
+                form pages, and inside the same ErrorBoundary. */}
+            <Route
+              path="/health/:targetType/:targetId"
+              element={
+                <Suspense fallback={null}>
+                  <HealthForm {...p} />
+                </Suspense>
+              }
+            />
             <Route path="/feed" element={<Feed {...p} />} />
             {/* One route each: `new` is an id no row can have, so the form reads it as "create". */}
             <Route

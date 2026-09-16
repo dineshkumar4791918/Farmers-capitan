@@ -41,6 +41,13 @@ interface Finding {
  * Runs in the page: measures every one-line element and reports the ones that broke the rule.
  * "wrapped" = the content box is taller than 1.6 line-heights; "clipped, no ellipsis" = the text
  * overflows its box and neither text-overflow nor overflow admits it.
+ *
+ * `.meta` lines are in too. They are not titles, so they slipped the guard while the Feed stock
+ * line and the Health due line each carried three facts onto one 360 px line; both are now two
+ * lines by design. A line that is meant to be more than one says so in CSS with `--lines: n`
+ * (see `.meta.two-line` in styles.css), which is the ONLY allowance: a `.meta` that grows a
+ * second line without declaring it still fails. Each of its own children is then measured as a
+ * one-line element in its own right, so the parts cannot quietly wrap either.
  */
 const PROBE = `(() => {
   const sels = [
@@ -49,6 +56,8 @@ const PROBE = `(() => {
     ['row title', '.title'],
     ['tile label', '.tile .label'],
     ['tile value', '.tile .value'],
+    ['meta', '.meta'],
+    ['meta part', '.meta > span, .feed-stock > div'],
   ]
   const out = []
   for (const [kind, sel] of sels) {
@@ -66,13 +75,33 @@ const PROBE = `(() => {
         parseFloat(cs.borderBottomWidth)
       const text = (el.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 40)
       if (!text) continue
-      if (inner > lh * 1.6) {
-        out.push({ kind, text, why: 'wrapped', got: Math.round(inner), limit: Math.round(lh * 1.6) })
+      // A line that declares itself multi-line (--lines) is allowed exactly that many lines; a
+      // parent of such lines is measured against the tallest stack its children can make.
+      const declared = parseFloat(cs.getPropertyValue('--lines')) || 1
+      let allowed = lh * declared
+      if (declared > 1) {
+        let stack = 0
+        for (const c of el.children) stack += c.getBoundingClientRect().height
+        allowed = Math.max(allowed, stack)
+      }
+      if (inner > allowed * 1.6) {
+        out.push({ kind, text, why: 'wrapped', got: Math.round(inner), limit: Math.round(allowed * 1.6) })
         continue
       }
-      const ell = cs.textOverflow === 'ellipsis' && cs.overflow !== 'visible'
+      // On a title or a button an ellipsis is an honest "there is more"; on a meta line it is a
+      // fact the farmer came for, quietly dropped, which is the fault this guard grew to catch.
+      // The one exception is \`.meta-soft\`, the species-and-pen half of an animal row that the
+      // density rules say may shrink so the weight never does.
+      const strict = kind.startsWith('meta') && !el.matches('.meta-soft')
+      const ell = !strict && cs.textOverflow === 'ellipsis' && cs.overflow !== 'visible'
       if (el.scrollWidth > el.clientWidth + 1 && !ell) {
-        out.push({ kind, text, why: 'clipped, no ellipsis', got: el.scrollWidth, limit: el.clientWidth })
+        out.push({
+          kind,
+          text,
+          why: strict ? 'truncated, a fact is lost' : 'clipped, no ellipsis',
+          got: el.scrollWidth,
+          limit: el.clientWidth,
+        })
       }
     }
   }
