@@ -10,12 +10,15 @@ import { GrowthCurvesCard } from '../components/GrowthCurves'
 import { isRateStale, marketRateFor, rateAge, SELL_SPECIES } from '../calc/sellSignal'
 import { dateShort, fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
+import { farmChangesFor } from '../db/farmSettings'
+import { useRole } from '../sync/role'
 
 const SPECIES = Object.keys(DEFAULT_SPECIES_WEIGHTS)
 
 export default function Settings({ s }: PageProps) {
   const { t } = useTranslation()
   const toast = useToast()
+  const role = useRole() // a worker may only change the language (item 7)
   const [name, setName] = useState(s.farm.name)
   const [currency, setCurrency] = useState(s.farm.currency)
   const [language, setLang] = useState<Language>(s.farm.language)
@@ -31,17 +34,21 @@ export default function Settings({ s }: PageProps) {
       if (v > 0 && v !== marketRates[k]?.perKgLive) marketRates[k] = { perKgLive: v, enteredOn: s.today }
       else if (v <= 0) delete marketRates[k]
     }
-    await db.farms.update(s.farm.id, { name: name.trim() || s.farm.name, currency, language, speciesWeights, marketRates })
+    await db.farms.update(s.farm.id, farmChangesFor(role, { name: name.trim() || s.farm.name, currency, language, speciesWeights, marketRates }))
     setLanguage(language)
     toast(t('settings.saved'))
   }
   return (
     <div className="page stack">
       <PageHead title={t('settings.title')} back />
+      <OwnerOnly fallback={<p className="hint" style={{ margin: 0 }}>{t('fixes.settingsWorker')}</p>}>
       <Field label={t('settings.farmName')}><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
+      </OwnerOnly>
       <div className="field-row">
         <Field label={t('settings.language')}><Select value={language} onChange={(e) => setLang(e.target.value as Language)} options={[{ value: 'en', label: t('settings.english') }, { value: 'ta', label: t('settings.tamil') }]} /></Field>
+        <OwnerOnly>
         <Field label={t('settings.currency')}><Select value={currency} onChange={(e) => setCurrency(e.target.value)} options={['INR', 'LKR', 'USD', 'EUR', 'GBP', 'AED'].map((c) => ({ value: c, label: c }))} /></Field>
+        </OwnerOnly>
       </div>
       <OwnerOnly>
       <div className="card">

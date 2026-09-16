@@ -223,6 +223,11 @@ export const en = {
     duplicateWeight: 'Already weighed on this date: {{what}}.',
     replace: 'Replace', addAnyway: 'Add anyway',
   },
+  fixes: {
+    yesterday: 'Yesterday', pickDate: 'Pick a date', dayEmpty: 'Nothing logged on {{date}}.',
+    pensReadOnly: 'Only the owner can add or change pens.',
+    settingsWorker: 'Only the owner can change the farm name, currency and rates. You can pick the language.',
+  },
 }
 
 type DeepString<T> = { [K in keyof T]: T[K] extends string ? string : DeepString<T[K]> }

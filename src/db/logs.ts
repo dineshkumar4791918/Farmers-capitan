@@ -12,6 +12,7 @@ import type {
   BatchCountEvent, FeedLog, HealthLog, OutputLog, PenMove, Role, SyncState, WeightLog,
 } from './types'
 import type { Snapshot } from '../calc/snapshot'
+import { addDays } from '../calc/dates'
 
 export type LogKind = 'feed' | 'weight' | 'output' | 'health' | 'batchEvent' | 'penMove'
 
@@ -70,6 +71,20 @@ export function entriesOn(s: Snapshot, date: string): LogEntry[] {
   for (const row of s.batchEvents) if (row.date === date) out.push({ kind: 'batchEvent', row })
   for (const row of s.penMoves) if (row.date === date) out.push({ kind: 'penMove', row })
   return out.sort((a, b) => (b.row.updatedAt ?? '').localeCompare(a.row.updatedAt ?? '') || b.row.id.localeCompare(a.row.id))
+}
+
+export type DayKind = 'today' | 'yesterday' | 'other'
+
+/** Which chip of the Today tab's date row a day belongs to (backlog item 7). */
+export function dayKind(date: string, today: string): DayKind {
+  if (date === today) return 'today'
+  if (date === addDays(today, -1)) return 'yesterday'
+  return 'other'
+}
+
+/** A day typed into the date input: a valid ISO date no later than today, else today. */
+export function pickDay(input: string, today: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(input) && input <= today ? input : today
 }
 
 /** The entry for a row id of the given kind, from the snapshot. */
