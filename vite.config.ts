@@ -49,7 +49,11 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'node',
-    include: ['src/**/*.test.ts'],
+    // Two projects in one run: unit tests (PGlite, fake-indexeddb) stay in node; component
+    // tests (*.test.tsx, React Testing Library) get jsdom and the jest-dom matchers.
+    projects: [
+      { extends: true, test: { name: 'unit', environment: 'node', include: ['src/**/*.test.ts'] } },
+      { extends: true, test: { name: 'dom', environment: 'jsdom', include: ['src/**/*.test.tsx'], setupFiles: ['./src/test/setup.ts'] } },
+    ],
   },
 })

@@ -15,15 +15,8 @@ import BatchDetail from './pages/BatchDetail'
 import Log from './pages/Log'
 import Feed from './pages/Feed'
 import More from './pages/More'
-import Pens from './pages/Pens'
-import Expenses from './pages/Expenses'
-import Settings from './pages/Settings'
-import Backup from './pages/Backup'
-import Reports from './pages/Reports'
-import Privacy from './pages/Privacy'
 import { WalkthroughHost } from './components/Walkthrough'
 import { UpdateBanner } from './components/UpdateBanner'
-const Cloud = lazy(() => import('./pages/Cloud'))
 import { useCloudSession } from './hooks/useCloud'
 import { useSyncScheduler } from './sync/useSync'
 import { OwnerOnly } from './components/OwnerOnly'
@@ -33,6 +26,17 @@ import { useAppUpdate } from './lib/appUpdate'
 import { useToast } from './hooks/useToast'
 import type { Snapshot } from './calc/snapshot'
 import type { FarmSummary } from './calc/summary'
+
+// The More screens load on first visit: their code (reports, charts, backup, settings) stays out
+// of the chunk a cold open downloads. Each is rendered inside the ErrorBoundary below, so a
+// crash while one renders, or a failed chunk download, still shows the "Your data is safe" card.
+const Cloud = lazy(() => import('./pages/Cloud'))
+const Pens = lazy(() => import('./pages/Pens'))
+const Expenses = lazy(() => import('./pages/Expenses'))
+const Settings = lazy(() => import('./pages/Settings'))
+const Backup = lazy(() => import('./pages/Backup'))
+const Reports = lazy(() => import('./pages/Reports'))
+const Privacy = lazy(() => import('./pages/Privacy'))
 
 export interface PageProps { s: Snapshot; f: FarmSummary }
 
@@ -90,15 +94,15 @@ export default function App() {
           <Route path="/log" element={<Log {...p} />} />
           <Route path="/feed" element={<Feed {...p} />} />
           <Route path="/more" element={<More {...p} />} />
-          <Route path="/more/pens" element={<Pens {...p} />} />
-          <Route path="/more/expenses" element={<OwnerOnly fallback={<Navigate to="/" replace />}><Expenses {...p} /></OwnerOnly>} />
-          <Route path="/more/settings" element={<Settings {...p} />} />
-          <Route path="/more/backup" element={<Backup {...p} />} />
-          <Route path="/more/reports" element={<OwnerOnly fallback={<Navigate to="/" replace />}><Reports {...p} /></OwnerOnly>} />
-        <Route path="/more/cloud" element={<Suspense fallback={null}><Cloud s={s} cloud={cloud} /></Suspense>} />
-        <Route path="/more/privacy" element={<Privacy {...p} cloud={cloud} />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+          <Route path="/more/pens" element={<Suspense fallback={null}><Pens {...p} /></Suspense>} />
+          <Route path="/more/expenses" element={<OwnerOnly fallback={<Navigate to="/" replace />}><Suspense fallback={null}><Expenses {...p} /></Suspense></OwnerOnly>} />
+          <Route path="/more/settings" element={<Suspense fallback={null}><Settings {...p} /></Suspense>} />
+          <Route path="/more/backup" element={<Suspense fallback={null}><Backup {...p} /></Suspense>} />
+          <Route path="/more/reports" element={<OwnerOnly fallback={<Navigate to="/" replace />}><Suspense fallback={null}><Reports {...p} /></Suspense></OwnerOnly>} />
+          <Route path="/more/cloud" element={<Suspense fallback={null}><Cloud s={s} cloud={cloud} /></Suspense>} />
+          <Route path="/more/privacy" element={<Suspense fallback={null}><Privacy {...p} cloud={cloud} /></Suspense>} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </ErrorBoundary>
       {!hideTabs && <TabBar />}
       <WalkthroughHost />
