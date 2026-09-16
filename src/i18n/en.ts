@@ -249,6 +249,13 @@ export const en = {
     dryEq: '{{kg}} kg dry', hint: 'Log {{unit}}s as fed. Cost, grain stock and FCR use the dry kg.',
     ingredientsLine: 'Per batch: {{list}} · yields {{wet}} kg wet',
   },
+  problem: {
+    title: 'Something went wrong', safe: 'Your data is safe. Nothing you logged is lost.',
+    home: 'Go Home', report: 'Report a problem',
+    willSend: 'This will send {{count}} error(s), app v{{version}}, your phone model and language.',
+    none: 'No errors recorded on this phone.', notUntil: 'Nothing is sent until you tap Send.',
+    sendEmail: 'Send by email', copy: 'Copy', copied: 'Copied.', copyFailed: 'Could not copy. Select the text and copy it yourself.',
+  },
 }
 
 type DeepString<T> = { [K in keyof T]: T[K] extends string ? string : DeepString<T[K]> }

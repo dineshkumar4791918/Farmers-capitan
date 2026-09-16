@@ -5,6 +5,7 @@ import type { Snapshot } from '../calc/snapshot'
 import { feedbackBody, mailtoUrl, whatsappUrl } from '../lib/feedback'
 import { Sheet } from './ui'
 import { requestWalkthrough } from './Walkthrough'
+import { ReportProblemRow } from './ReportProblem'
 
 /** Extra rows for the More list: feedback, the guide, and privacy. Rendered inside the same <ul>. */
 export function MoreExtras({ s }: { s: Snapshot }) {
@@ -20,6 +21,7 @@ export function MoreExtras({ s }: { s: Snapshot }) {
   return (
     <>
       <li><button type="button" className="row between grow linkish" onClick={() => setOpen(true)}><span className="title">{t('onboard.feedback')}</span><span className="meta">›</span></button></li>
+      <ReportProblemRow />
       <li><button type="button" className="row between grow linkish" onClick={requestWalkthrough}><span className="title">{t('onboard.guideAgain')}</span><span className="meta">›</span></button></li>
       <li><Link to="/more/privacy" className="row between grow"><span className="title">{t('onboard.privacy')}</span><span className="meta">›</span></Link></li>
       <Sheet open={open} onClose={() => setOpen(false)} title={t('onboard.feedback')}>

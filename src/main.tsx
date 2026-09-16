@@ -6,7 +6,10 @@ import './i18n'
 import './styles.css'
 import App from './App'
 import { ToastProvider } from './hooks/useToast'
+import { installErrorLog } from './lib/errorLog'
 
+// Last 20 errors stay on the phone for a user-sent problem report (item 10).
+installErrorLog()
 registerSW({ immediate: true })
 
 // Ask the browser not to evict our data under storage pressure.
