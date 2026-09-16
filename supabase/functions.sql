@@ -21,26 +21,26 @@
 
 -- Every synced table, in dependency order.
 create or replace function public.sync_tables() returns text[]
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   select array['farms', 'pens', 'animals', 'batches', 'batch_events', 'feed_items', 'feed_purchases',
                'feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'expenses', 'breedings', 'pen_moves']
 $$;
 
 -- Tables a worker may insert into and update (own rows only).
 create or replace function public.worker_writable_tables() returns text[]
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   select array['batch_events', 'feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'pen_moves']
 $$;
 
 -- Tables a worker never receives at all.
 create or replace function public.worker_hidden_tables() returns text[]
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   select array['feed_purchases', 'expenses']
 $$;
 
 -- Money columns per table: removed from a worker's pull, refused in a worker's push.
 create or replace function public.money_columns(p_table text) returns text[]
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   select case p_table
     when 'farms' then array['market_rates']
     when 'animals' then array['purchase_price', 'source', 'exit_rate_per_kg', 'exit_price']
