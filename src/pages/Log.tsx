@@ -104,17 +104,31 @@ export default function Log({ s }: PageProps) {
         <>
           <h2>{mode === 'feed' ? t('log.pickTarget') : t('log.whichOne')}</h2>
           {picks.length === 0 && <Empty text={t('log.noTargets')} />}
+          {/* "Recent" used to be a card of rows repeating the pens the full list shows right
+              below it. As chips it costs one line, and the animals start a card sooner. */}
           {recent.length > 0 && (
-            <TargetList
-              title={t('log.recent')}
-              items={recent}
-              onPick={setTarget}
-              done={(p) => loggedToday.has(`${p.type}:${p.id}:${sess}`)}
-            />
+            <div className="recent-chips">
+              <span className="label">{t('log.recent')}</span>
+              <div className="chips">
+                {recent.map((p) => {
+                  const ok = loggedToday.has(`${p.type}:${p.id}:${sess}`)
+                  return (
+                    <button
+                      key={`${p.type}:${p.id}`}
+                      type="button"
+                      className={'chip' + (ok ? ' done' : '')}
+                      onClick={() => setTarget(p)}
+                    >
+                      {p.name}
+                      {ok ? ' \u2713' : ''}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
           )}
           {picks.length > 0 && (
             <TargetList
-              title={t('common.all')}
               items={picks}
               onPick={setTarget}
               done={(p) => mode === 'feed' && loggedToday.has(`${p.type}:${p.id}:${sess}`)}
@@ -145,22 +159,9 @@ export default function Log({ s }: PageProps) {
   )
 }
 
-function TargetList({
-  title,
-  items,
-  onPick,
-  done,
-}: {
-  title: string
-  items: Pick[]
-  onPick: (p: Pick) => void
-  done: (p: Pick) => boolean
-}) {
+function TargetList({ items, onPick, done }: { items: Pick[]; onPick: (p: Pick) => void; done: (p: Pick) => boolean }) {
   return (
     <div className="card pad0">
-      <div className="muted small" style={{ padding: '10px 14px 0' }}>
-        {title}
-      </div>
       <ul className="list">
         {items.map((p) => (
           <li key={`${p.type}:${p.id}`} className="clickable">

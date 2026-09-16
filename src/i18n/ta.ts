@@ -39,6 +39,7 @@ export const ta: Translation = {
     animal: 'கால்நடை',
     batch: 'தொகுதி',
     farm: 'பண்ணை',
+    daysShort: 'நா',
   },
   species: {
     goat: 'ஆடு',
@@ -78,6 +79,12 @@ export const ta: Translation = {
     backupDue: 'கடந்த வாரம் காப்புப்பிரதி இல்லை.',
     backupNow: 'இப்போது காப்பு',
     noAnimals: 'தொடங்க முதல் கால்நடை அல்லது தொகுதியைச் சேர்க்கவும்.',
+    todayTitle: 'இன்றைய வேலை',
+    show: 'காட்டு',
+    hiddenDemo: 'மாதிரி பண்ணை',
+    hiddenBackup: 'காப்பு நினைவூட்டல்',
+    hiddenInstall: 'செயலியை நிறுவு',
+    showAll: 'அனைத்தையும் காட்டு ({{count}})',
   },
   animals: {
     title: 'கால்நடைகள்',

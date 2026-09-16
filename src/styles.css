@@ -1229,3 +1229,126 @@ h3 {
   background: var(--green-soft);
   object-fit: cover;
 }
+
+/* Item 12 density: list rows, home order */
+
+/* An animal or batch row is two lines: tag with its verdict, then species, pen, days and
+   weight, with the money figure right-aligned and centred across both lines. At 360 px the
+   four meta values do not all fit, so the row shortens rather than widens: `Animals` drops
+   the species when every visible row shares it, days read "91 d" and the weight "29.8 kg".
+   If something still cannot fit, only `.meta-soft` (species and pen) truncates — the plan
+   calls the weight the number a meat farmer reads, so `.meta-hard` never shrinks. */
+.list li .meta.split {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+  overflow: visible;
+}
+.list li .meta.split .meta-soft {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list li .meta.split .meta-hard {
+  flex: none;
+  white-space: nowrap;
+}
+/* A hairline between meta values: lighter than "·" and narrower, which buys back the width
+   the weight needs. */
+.sep {
+  display: inline-block;
+  width: 1px;
+  height: 0.75em;
+  margin: 0 var(--sp-2);
+  vertical-align: -0.05em;
+  background: var(--line);
+}
+.list li .amt {
+  flex: none;
+}
+
+/* Home, today's work first: the sessions, the quick log buttons and what is due sit in one
+   card above the numbers, so the first action is reachable without scrolling at 360x640. */
+.today-card {
+  padding: var(--sp-3);
+}
+.today-card .today-sessions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.today-card .today-sessions .pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px var(--sp-3);
+  min-height: 28px;
+}
+.today-card .today-sessions .pill .who {
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+/* A dismissed banner keeps one line with its own action rather than vanishing, so a farmer
+   who hid the backup reminder can still find "Back up now". */
+.banner.mini {
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-xs);
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  width: 100%;
+  text-align: left;
+  min-height: 36px;
+}
+.banner.mini .grow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.banner.mini .more {
+  flex: none;
+  color: var(--green);
+  font-weight: 600;
+}
+
+/* Feed form header: the target name owns the full row, because it is what tells the worker
+   who they are feeding; "Same as last time" drops to its own full-width button below. */
+.feed-target {
+  margin-bottom: var(--sp-2);
+}
+.feed-target .name {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.feed-target + .btn.block {
+  margin-bottom: var(--sp-3);
+}
+
+/* Log targets: "Recent" repeated the pens the "All" list shows right below it, so it is now
+   a row of chips and the full list starts one card sooner. */
+.recent-chips {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.recent-chips > .label {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.recent-chips .chips {
+  padding-bottom: 0;
+}
+.recent-chips .chip.done {
+  background: var(--green-soft);
+  border-color: var(--green-soft);
+  color: var(--green);
+}
