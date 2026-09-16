@@ -1,17 +1,25 @@
-# Cloud backup setup
+# Cloud sync setup
 
-Cloud backup is optional. Without it the app works fully offline and backs up
-to a file. With it, a signed-in farmer keeps a copy of the farm online, can
-restore it on a new phone, and can hold several farms in one account and open
-any of them on a phone.
+Cloud sync is optional. Without it the app works fully offline and backs up to a
+file. With it, the owner and the farm's workers use the same farm from several
+phones: every phone keeps its full local database, works offline, and exchanges
+changed records with the server whenever it is online. A worker never receives a
+price, cost or profit figure; that rule is enforced on the server, not only
+hidden in the app.
 
 It uses [Supabase](https://supabase.com) (free tier is enough): email one-time
-code sign-in and one Postgres table protected by row-level security.
+code sign-in and a Postgres database whose tables mirror the app's local tables.
+The design is in `docs/SYNC_DESIGN.md`.
 
 ## One-time setup
 
 1. Create a Supabase project.
-2. Open **SQL Editor**, paste the contents of `supabase/schema.sql`, run it.
+2. Open **SQL Editor** and run, in this order, the contents of:
+   1. `supabase/schema.sql` – tables, triggers, row-level security;
+   2. `supabase/functions.sql` – the functions the app calls;
+   3. `supabase/grants.sql` – what signed-in and signed-out clients may call.
+
+   All three can be re-run after an upgrade of the app.
 3. **Authentication → Providers → Email**: enabled. Turn off "Confirm email"
    if you want first sign-in to be a single step.
 4. **Authentication → Email Templates → Magic Link**: make sure the body
@@ -25,28 +33,52 @@ code sign-in and one Postgres table protected by row-level security.
    | `VITE_SUPABASE_URL` | the Project URL |
    | `VITE_SUPABASE_ANON_KEY` | the anon public key |
 
-7. Redeploy. The **More → Cloud backup** screen now shows the sign-in form.
+7. Redeploy. The **More → Cloud** screen now shows the sign-in form.
 
 For local development put the same two lines in a `.env.local` file.
 
+### Upgrading from the phase-3 cloud backup
+
+`schema.sql` keeps the old `farm_backups` table so phones still running the
+one-document backup keep working until they update. It is deprecated: the new
+app does not read or write it. Drop it once every phone has updated.
+
 ## How it behaves
 
-- **Sign in** with an email address; a 6-digit code arrives by email.
-- **Upload** stores the whole farm as one JSON document. With "upload
-  automatically" on, the app uploads about 20 seconds after the last change,
-  and again when the phone comes back online.
-- **Two phones, one farm.** Each upload only lands if the cloud copy is the
-  one this phone last saw. If another phone uploaded in between, the app shows
-  a conflict and the farmer chooses: download the other phone's copy, or
-  overwrite it. Nothing is merged silently.
-- **Several farms.** Every farm in the account is listed; "Open on this phone"
-  replaces the local data with that farm. Upload first if the phone has
-  changes.
-- **Delete from cloud** removes that farm's copy from the account only.
+- **Sign in** with an email address; a 6-digit code arrives by email. Any
+  invite waiting for that address is accepted automatically.
+- **Upload this farm.** The first time an owner signs in with a farm already on
+  the phone, the farm is created in the account and every record is pushed.
+- **Sync** runs in the background: on start, every few minutes, shortly after a
+  change, and when the phone comes back online. Changed records go up, changed
+  records come down; when the same record was edited on two phones the later
+  edit wins. Deletions are kept as "deleted" markers so they reach every phone.
+- **Members.** The owner invites a worker by email (More → Cloud → Members) and
+  can remove them later. A worker can log feed, weights, outputs, health
+  events, batch counts and pen moves, and can edit only what they logged. A
+  worker cannot delete records, and never receives purchase prices, sale
+  prices, feed purchases, expenses, market rates or any cost figure: the
+  server removes those columns before answering a worker and refuses any
+  write that contains them.
+- **Delete from cloud** (owner only) removes the farm and every record, member
+  and invite from the account.
+
+## What the server enforces
+
+The app never reads the tables directly; it calls SQL functions
+(`pull_changes`, `push_changes`, `create_farm`, `invite_member`,
+`accept_invites`, `my_farms`, `list_members`, `remove_member`, `delete_farm`).
+Each function checks the caller's membership and role. The tables also carry
+row-level security so that even a direct query only ever shows an owner their
+own farms. `src/sync/sql.test.ts` runs the real SQL in an embedded Postgres and
+checks these rules on every test run.
 
 ## Not included
 
-- Farm workers with limited access. That needs row-level sync of individual
-  records rather than one document per farm, and roles. Planned as a later
-  phase.
-- Photos are not part of the uploaded document (same as file backups).
+- Photos are not synced (same as file backups).
+- Fine-grained permissions beyond owner and worker (for example a
+  read-only accountant) are not planned.
+- Merging two edits of the same record: the later edit replaces the earlier
+  one in full. Records are logs, so this is rare in practice.
+- Realtime push: phones notice each other's changes at the next sync, not
+  instantly.
