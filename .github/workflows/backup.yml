@@ -131,7 +131,7 @@ jobs:
             echo "::error::public dump lists only $tables tables; expected the app's tables (supabase/schema.sql)"; exit 1
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: farmers-captain-db-${{ env.STAMP }}
           path: backup/
