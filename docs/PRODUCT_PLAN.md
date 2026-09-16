@@ -131,7 +131,7 @@ Reason: strangers must succeed without the owner's help.
 - Done when: a person who has never seen the app sets up a farm and logs a
   feed session without asking a question, observed once.
 
-### 6. Logging that can be corrected and trusted, offline first
+### 6. Logging that can be corrected and trusted, offline first — built, on main; live offline pass pending
 
 Reason: the live two-phone test on 2026-09-16 showed the flow works but has no
 way to fix a wrong entry, no duplicate warning, no author, and no per-entry
@@ -184,7 +184,8 @@ not an option, so this item also hardens the scheduler.
 ## Status (2026-09-16)
 
 Items 1–5 are merged to `main`; item 4's live round trip was verified on the
-real server (owner and worker, both directions). Item 6 is next. Done lines verified by tests and browser
+real server (owner and worker, both directions). Item 6 is built; its live
+offline check (network off, log, network on, auto-sync) is pending. Done lines verified by tests and browser
 checks in the build environment. Two done lines need the owner:
 
 - Item 4: run `supabase/schema.sql`, `functions.sql`, `grants.sql` on the
