@@ -3,15 +3,21 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_SPECIES_WEIGHTS } from '../db/types'
 import { softDelete } from '../db/db'
 import { RPC } from './contract'
-import { SyncEngine, SyncError } from './engine'
+import { SyncEngine, SyncError, type SyncApi } from './engine'
 import { FakeServer } from './fakeServer'
 import { assertWorkerTrafficClean, freshDb, OWNER, runCorrectionScenario, runDoneLine, sleep, WORKER, workerTraffic } from './testScenario'
 
-function server(): FakeServer {
-  const s = new FakeServer()
+const HOUR = 3_600_000
+
+/** A server whose clock is `skewMs` ahead of this process (the phone). */
+function server(skewMs = 0): FakeServer {
+  const s = new FakeServer(() => new Date(Date.now() + skewMs))
   s.addUser(OWNER); s.addUser(WORKER)
   return s
 }
+
+const quiet = { isOnline: () => true, log: () => {} }
+const farmRow = { id: 'f', name: 'Farm', currency: 'INR', language: 'en' as const, speciesWeights: {}, createdAt: '2026-01-01T00:00:00.000Z' }
 
 describe('sync engine against the in-memory server', () => {
   it('owner and worker log feed offline, sync, and both see both entries; the worker never receives money', async () => {
@@ -97,6 +103,70 @@ describe('sync engine against the in-memory server', () => {
     await a
     expect(engine.status.state).toBe('ok')
     expect(s.calls.filter((c) => c.name === RPC.pullChanges).length).toBe(1)
+  })
+
+  describe('clock skew (the server stamps updated_at with its own clock)', () => {
+    it('a phone whose clock lags the server by 2 h still gets its edits accepted', async () => {
+      const s = server(2 * HOUR)
+      const db1 = freshDb('lag')
+      const p1 = new SyncEngine(db1, s.as(OWNER), quiet)
+      await db1.farms.add(farmRow)
+      await db1.pens.add({ id: 'pen', farmId: 'f', name: 'A' })
+      await p1.uploadFarm(OWNER.id)
+      await sleep(5)
+      await db1.pens.update('pen', { name: 'renamed on the slow phone' })
+      const r = await p1.sync('f')
+      expect(r.rejected).toEqual([])
+      expect(r.pushed).toBe(1)
+      expect(s.farms.get('f')!.tables.get('pens')!.get('pen')!.name).toBe('renamed on the slow phone')
+      expect(await db1.pens.get('pen')).toMatchObject({ name: 'renamed on the slow phone' })
+      expect(await p1.countPending('f')).toBe(0)
+    })
+
+    it('a phone whose clock runs 2 h ahead does not beat a newer edit made on a correct clock', async () => {
+      const s = server(-2 * HOUR) // the server (and the other phone) keep the correct time; this phone is ahead
+      const db1 = freshDb('ahead')
+      const p1 = new SyncEngine(db1, s.as(OWNER), quiet)
+      await db1.farms.add(farmRow)
+      await db1.pens.add({ id: 'pen', farmId: 'f', name: 'A' })
+      await p1.uploadFarm(OWNER.id)
+      await sleep(5)
+      await db1.pens.update('pen', { name: 'older edit, fast clock' }) // offline for now
+      await sleep(5)
+      // The owner's other phone, on a correct clock, edits the same pen later and syncs first.
+      const correctNow = new Date(Date.now() - 2 * HOUR).toISOString()
+      await s.as(OWNER).rpc(RPC.pushChanges, { p_farm_id: 'f', p_changes: { pens: [{ id: 'pen', client_updated_at: correctNow, name: 'newer edit, correct clock' }] } })
+      await sleep(5)
+      const r = await p1.sync('f')
+      expect(r.rejected).toEqual([{ table: 'pens', id: 'pen', reason: 'stale' }])
+      expect(s.farms.get('f')!.tables.get('pens')!.get('pen')!.name).toBe('newer edit, correct clock')
+      expect(await db1.pens.get('pen')).toMatchObject({ name: 'newer edit, correct clock' })
+    })
+
+    it('a write made while a run is in flight is kept and pushed by the next run, whatever the clocks', async () => {
+      const s = server(2 * HOUR)
+      const db1 = freshDb('inflight')
+      const base = s.as(OWNER)
+      let typed = false
+      const api: SyncApi = {
+        rpc: async (name, args) => {
+          if (name === RPC.pullChanges && !typed) { typed = true; await db1.pens.update('pen', { name: 'typed during sync' }) }
+          return base.rpc(name, args)
+        },
+      }
+      const p1 = new SyncEngine(db1, api, quiet)
+      await db1.farms.add(farmRow)
+      await db1.pens.add({ id: 'pen', farmId: 'f', name: 'A' })
+      await p1.uploadFarm(OWNER.id) // the pull of this run lands after the in-flight write
+      expect(await db1.pens.get('pen')).toMatchObject({ name: 'typed during sync' })
+      expect(await p1.countPending('f')).toBe(1)
+      await sleep(5)
+      const r = await p1.sync('f')
+      expect(r.rejected).toEqual([])
+      expect(r.pushed).toBe(1)
+      expect(s.farms.get('f')!.tables.get('pens')!.get('pen')!.name).toBe('typed during sync')
+      expect(await p1.countPending('f')).toBe(0)
+    })
   })
 
   it('deleteFarm removes the farm on the server and wipes the phone', async () => {
