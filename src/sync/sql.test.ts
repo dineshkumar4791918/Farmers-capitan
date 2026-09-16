@@ -1,10 +1,14 @@
-// Runs supabase/schema.sql and supabase/functions.sql in a real Postgres (PGlite)
-// and proves the worker rules at the API level. grants.sql is Supabase-only and
-// is not loaded; auth.uid() / auth.jwt() are stubbed to read session settings.
+// Brings up the cloud schema from supabase/migrations/*.sql alone in a real Postgres (PGlite)
+// and proves the worker rules at the API level. The Supabase roles anon and authenticated are
+// created empty so grants apply; auth.uid() / auth.jwt() are stubbed to read session settings.
+// The last block proves that schema.sql + functions.sql + grants.sql (the readable snapshot)
+// build the very same database as the migrations: edit a migration and it tells you the
+// snapshot is stale, and the other way round.
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import schemaSql from '../../supabase/schema.sql?raw'
 import functionsSql from '../../supabase/functions.sql?raw'
+import grantsSql from '../../supabase/grants.sql?raw'
 import rationsMigrationSql from '../../supabase/migrations/0002_rations.sql?raw'
 import schedulesMigrationSql from '../../supabase/migrations/0003_health_schedules.sql?raw'
 import healthSchedulesMigrationSql from '../../supabase/migrations/0003_health_schedules.sql?raw'
@@ -13,7 +17,20 @@ import pingMigrationSql from '../../supabase/migrations/0005_ping.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
+/** Every migration in file-name order (0001_initial.sql first): the single source of truth for the cloud schema. */
+const MIGRATIONS = Object.entries(
+  import.meta.glob('../../supabase/migrations/*.sql', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
+).map(([path, sql]) => [path.split('/').pop()!, sql] as const).sort(([a], [b]) => a.localeCompare(b))
+
+async function applyMigrations(pg: PGlite): Promise<void> {
+  for (const [, sql] of MIGRATIONS) await pg.exec(sql)
+}
+
 const AUTH_STUB = `
+  do $$ begin
+    if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+    if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+  end $$;
   create schema if not exists auth;
   create table if not exists auth.users (id uuid primary key, email text);
   create or replace function auth.uid() returns uuid language sql stable as $$
@@ -83,8 +100,7 @@ const OWNER_WEIGHT_LOG = 'weightlog-owner-1'
 beforeAll(async () => {
   db = new PGlite()
   await db.exec(AUTH_STUB)
-  await db.exec(schemaSql)
-  await db.exec(functionsSql)
+  await applyMigrations(db)
   for (const u of [OWNER, WORKER, STRANGER]) {
     await db.query('insert into auth.users (id, email) values ($1, $2)', [u.id, u.email])
   }
@@ -253,7 +269,7 @@ describe('owner push and pull', () => {
 
   it('a ration feed item round-trips with its recipe jsonb, and migration 0002 is idempotent (item 9)', async () => {
     await signIn(OWNER)
-    // schema.sql already declares the columns; the migration must be a no-op on top of it.
+    // The database already has the columns; the migration must be a no-op on top of it.
     await db.exec(rationsMigrationSql)
     const recipe = [{ feedItemId: FEED_ITEM, dryKg: 10 }, { feedItemId: 'feed-millet', dryKg: 5 }]
     const r = await push(FARM, {
@@ -605,8 +621,7 @@ describe('keep-alive ping (migration 0005)', () => {
     await db.query(`select set_config('app.user_id', '', false)`)
     const r = await db.query<{ r: string }>('select public.ping() as r')
     expect(r.rows[0].r).toBe('ok')
-    // grants.sql lines need the Supabase roles; PGlite has none, so only the function part runs here.
-    await db.exec(pingMigrationSql.split('\n').filter((l) => !l.startsWith('grant ')).join('\n'))
+    await db.exec(pingMigrationSql)
     const again = await db.query<{ r: string }>('select public.ping() as r')
     expect(again.rows[0].r).toBe('ok')
   })
@@ -702,4 +717,66 @@ describe('row-level security (defence in depth)', () => {
     const r = await db.query(`select 1 from public.farm_backups`)
     expect(r.rows).toEqual([])
   })
+})
+
+/** What a database looks like, facet by facet, in a shape that diffs readably. */
+async function catalog(pg: PGlite): Promise<Record<string, unknown[]>> {
+  const q = async (sql: string) => (await pg.query<Record<string, unknown>>(sql)).rows
+  return {
+    // Ordinal positions are left out: `add column` appends, so a migrated table may order its columns differently.
+    columns: await q(`select table_name, column_name, data_type, udt_name, is_nullable, column_default, character_maximum_length
+                      from information_schema.columns where table_schema = 'public' order by table_name, column_name`),
+    tables: await q(`select relname, relrowsecurity, relforcerowsecurity from pg_class
+                     where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`),
+    constraints: await q(`select conrelid::regclass::text as "table", conname, contype, pg_get_constraintdef(oid) as definition
+                          from pg_constraint where connamespace = 'public'::regnamespace order by 1, 2`),
+    indexes: await q(`select tablename, indexname, indexdef from pg_indexes where schemaname = 'public' order by 1, 2`),
+    triggers: await q(`select event_object_table, trigger_name, action_timing, event_manipulation, action_orientation, action_statement
+                       from information_schema.triggers where trigger_schema = 'public' order by 1, 2, 4`),
+    policies: await q(`select tablename, policyname, permissive, roles::text, cmd, qual, with_check from pg_policies where schemaname = 'public' order by 1, 2`),
+    functions: await q(`select p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' as signature, pg_get_functiondef(p.oid) as definition
+                        from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' order by 1`),
+    tableGrants: await q(`select grantee, table_name, privilege_type from information_schema.role_table_grants
+                          where table_schema = 'public' and grantee in ('anon', 'authenticated') order by 1, 2, 3`),
+    routineGrants: await q(`select grantee, routine_name, privilege_type from information_schema.role_routine_grants
+                            where routine_schema = 'public' and grantee in ('anon', 'authenticated') order by 1, 2, 3`),
+    schemaGrants: await q(`select grantee, privilege_type from information_schema.role_usage_grants
+                           where object_schema = 'public' and object_type = 'SCHEMA' and grantee in ('anon', 'authenticated') order by 1, 2`),
+    defaultPrivileges: await q(`select defaclrole::regrole::text as "role", defaclobjtype as kind, defaclacl::text as acl
+                                from pg_default_acl where defaclnamespace = 'public'::regnamespace order by 1, 2`),
+  }
+}
+
+describe('migrations are the single source of truth for the cloud schema (item 11)', () => {
+  it('the migrations are numbered 0001.. without a gap, 0001_initial.sql first', () => {
+    const names = MIGRATIONS.map(([name]) => name)
+    expect(names[0]).toBe('0001_initial.sql')
+    names.forEach((name, i) => expect(name, `migration ${i + 1}`).toMatch(new RegExp(`^${String(i + 1).padStart(4, '0')}_[a-z0-9_]+\\.sql$`)))
+    expect(names.length).toBeGreaterThanOrEqual(6)
+  })
+
+  it('schema.sql + functions.sql + grants.sql (the readable snapshot) build exactly the database the migrations build', async () => {
+    const fromMigrations = new PGlite()
+    const fromSnapshot = new PGlite()
+    try {
+      await fromMigrations.exec(AUTH_STUB)
+      await applyMigrations(fromMigrations)
+      await fromSnapshot.exec(AUTH_STUB)
+      await fromSnapshot.exec(schemaSql)
+      await fromSnapshot.exec(functionsSql)
+      await fromSnapshot.exec(grantsSql)
+      const migrated = await catalog(fromMigrations)
+      const snapshot = await catalog(fromSnapshot)
+      // Facet by facet, so a failure names what drifted (a column, a function body, a grant).
+      for (const facet of Object.keys(migrated)) expect(snapshot[facet], facet).toEqual(migrated[facet])
+      // Sanity: the comparison looked at the real thing.
+      expect(migrated.tables.map((t) => (t as { relname: string }).relname)).toContain('feed_items')
+      expect(migrated.functions.map((f) => (f as { signature: string }).signature)).toContain('push_changes(p_farm_id text, p_changes jsonb)')
+      expect(migrated.routineGrants).toContainEqual({ grantee: 'anon', routine_name: 'ping', privilege_type: 'EXECUTE' })
+      expect(migrated.policies.length).toBeGreaterThan(50)
+    } finally {
+      await fromMigrations.close()
+      await fromSnapshot.close()
+    }
+  }, 120_000)
 })

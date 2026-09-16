@@ -7,7 +7,11 @@ import { localMoneyFields, TABLES, toLocal, toRemote } from './mapping'
 /** Columns the server adds to every synced row; never part of the field mapping. */
 const SERVER_COLUMNS = new Set(['farm_id', 'created_by', 'updated_at', 'deleted_at'])
 
-/** Column names declared in the `create table if not exists public.<table> (...)` block of schema.sql. */
+/**
+ * Column names declared in the `create table if not exists public.<table> (...)` block of schema.sql.
+ * schema.sql is the readable snapshot of supabase/migrations/ (the single source of truth); sql.test.ts
+ * proves the two build the same database, so reading the snapshot here reads the migrations.
+ */
 function tableColumns(table: string): string[] {
   const m = schemaSql.match(new RegExp(`create table if not exists public\\.${table} \\(([\\s\\S]*?)\\n\\);`))
   if (!m) throw new Error(`table ${table} not found in schema.sql`)

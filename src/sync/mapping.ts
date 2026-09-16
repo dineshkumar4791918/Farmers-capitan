@@ -2,7 +2,8 @@
 //
 // The maps are typed against the TypeScript row types, so adding a field to a type without
 // deciding its column name is a compile error, and mapping.test.ts checks every column name
-// against schema.sql and the money lists in contract.ts, so a rename cannot drift.
+// against schema.sql (the readable snapshot of supabase/migrations/, which sql.test.ts proves
+// identical to the migrations) and the money lists in contract.ts, so a rename cannot drift.
 // Photos are not synced. farm_id, created_by, updated_at and deleted_at are the server's
 // columns (contract.ts ServerMeta) and are handled by toRemote / toLocal, not listed here.
 
