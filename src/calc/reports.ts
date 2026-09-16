@@ -1,6 +1,7 @@
 import type { Snapshot } from './snapshot'
 import { addDays, inclusiveDays, maxDate, minDate } from './dates'
 import { feedCoster } from './feed'
+import { feedLogDryKg, isRation } from './ration'
 
 export interface MonthRow { month: string; revenue: number; cost: number; profit: number }
 
@@ -53,7 +54,17 @@ export function monthlyCashFlow(s: Snapshot, months: string[]): MonthRow[] {
   return months.map((m) => rows.get(m)!)
 }
 
-export interface FeedUsageRow { itemId: string; name: string; unit: string; qty: number; cost: number }
+export interface FeedUsageRow {
+  itemId: string
+  name: string
+  unit: string
+  /** Quantity logged, in the item's unit (trough units for a ration). */
+  qty: number
+  cost: number
+  /** Kg the logs represent (calc/ration.ts feedLogDryKg): qty for a kg item, dry-equivalent kg for a ration, 0 otherwise. */
+  dryKg: number
+  ration: boolean
+}
 
 export function feedUsage(s: Snapshot, from: string, to: string): FeedUsageRow[] {
   const map = new Map<string, FeedUsageRow>()
@@ -63,9 +74,10 @@ export function feedUsage(s: Snapshot, from: string, to: string): FeedUsageRow[]
     const item = s.feedItems.find((f) => f.id === l.feedItemId)
     if (!item) continue
     let r = map.get(item.id)
-    if (!r) { r = { itemId: item.id, name: item.name, unit: item.unit, qty: 0, cost: 0 }; map.set(item.id, r) }
+    if (!r) { r = { itemId: item.id, name: item.name, unit: item.unit, qty: 0, cost: 0, dryKg: 0, ration: isRation(item) }; map.set(item.id, r) }
     r.qty += l.qty
     r.cost += costOf(l)
+    r.dryKg += feedLogDryKg(s, l)
   }
   return [...map.values()].sort((a, b) => b.cost - a.cost)
 }

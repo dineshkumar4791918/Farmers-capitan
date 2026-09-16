@@ -32,6 +32,7 @@ create table if not exists public.farms (
   species_weights jsonb       not null default '{}'::jsonb,
   growth_curves   jsonb,
   market_rates    jsonb,                       -- money: stripped for workers
+  health_schedules jsonb,                      -- per-species health schedule rows (migration 0003)
   created_at      timestamptz not null default now(),
   created_by      uuid        references auth.users (id) on delete set null,
   updated_at      timestamptz not null default now(),
@@ -143,6 +144,12 @@ create table if not exists public.feed_items (
   farm_id    text not null references public.farms (id) on delete cascade,
   name       text not null,
   unit       text not null default 'kg',
+  -- Rations (migrations/0002_rations.sql): 'ration' or null; recipe = [{feedItemId, dryKg}];
+  -- wet kg one batch yields; wet kg of one trough unit. Not money: workers see them.
+  kind         text,
+  recipe       jsonb,
+  yield_wet_kg double precision,
+  unit_wet_kg  double precision,
   created_by uuid references auth.users (id) on delete set null,
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,

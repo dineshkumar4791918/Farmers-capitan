@@ -96,7 +96,7 @@ export default function Reports({ s, f }: PageProps) {
       {usage.length > 0 && (
         <div className="card">
           <h2>{t('reports.feedUsage')}</h2>
-          <ul className="timeline">{usage.map((u) => <li key={u.itemId}><span className="d">{num(u.qty)} {t(`units.${u.unit}`)}</span><span>{u.name}</span><span className="right">{money(u.cost)}</span></li>)}</ul>
+          <ul className="timeline">{usage.map((u) => <li key={u.itemId}><span className="d">{num(u.qty)} {t(`units.${u.unit}`)}</span><span>{u.name}{u.ration && <span className="muted"> · {t('ration.dryEq', { kg: num(u.dryKg, 2) })}</span>}</span><span className="right">{money(u.cost)}</span></li>)}</ul>
         </div>
       )}
       {outputs.length > 0 && (

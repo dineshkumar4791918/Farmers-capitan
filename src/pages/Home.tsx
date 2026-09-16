@@ -7,7 +7,8 @@ import { OwnerOnly } from '../components/OwnerOnly'
 import { SyncStatusLine } from '../components/SyncStatusLine'
 import type { TargetSummary } from '../calc/summary'
 import { dateShort, money } from '../lib/format'
-import { dueHealthItems, type DueItem } from '../calc/health'
+import type { DueItem } from '../calc/health'
+import { allHealthDue } from '../calc/healthSchedule'
 import { expectedBirths } from '../calc/breeding'
 import { HealthSheet } from '../components/sheets'
 import { OnTrackHome } from '../components/OnTrack'
@@ -21,7 +22,7 @@ export default function Home({ s, f }: PageProps) {
   const hasAny = s.animals.length + s.batches.length > 0
   const sessions = ['morning', 'evening'] as const
   const link = (x: TargetSummary) => (x.type === 'animal' ? `/animals/${x.id}` : `/batches/${x.id}`)
-  const due = useMemo(() => dueHealthItems(s), [s])
+  const due = useMemo(() => allHealthDue(s), [s])
   const births = useMemo(() => expectedBirths(s), [s])
   const [doing, setDoing] = useState<DueItem | null>(null)
   const dueText = (d: DueItem) => d.status === 'overdue' ? `${-d.daysLeft} ${t('health.daysLate')}` : d.status === 'today' ? t('health.today') : `${t('health.inDays')} ${d.daysLeft} ${t('common.days')}`
@@ -110,7 +111,7 @@ export default function Home({ s, f }: PageProps) {
 
       {doing && (
         <HealthSheet s={s} target={{ type: doing.log.targetType, id: doing.log.targetId }} open onClose={() => setDoing(null)}
-          prefill={{ type: doing.log.type, name: doing.log.name, repeatDays: doing.log.nextDueDate ? Math.max(0, Math.round((new Date(doing.log.nextDueDate).getTime() - new Date(doing.log.date).getTime()) / 86400000)) : 0 }} />
+          prefill={{ type: doing.log.type, name: doing.log.name, repeatDays: doing.repeatDays }} />
       )}
 
       <OwnerOnly>{(f.best || f.worst) && (

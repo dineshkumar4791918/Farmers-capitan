@@ -56,7 +56,7 @@ the feed. Implement that fallback in `src/calc/feed.ts` and use it in
 ## Schema (supabase/schema.sql, replaces the phase-3 file)
 
 - `farms(id text pk, name, currency, language, species_weights jsonb,
-  growth_curves jsonb, market_rates jsonb, created_at, updated_at, deleted_at)`
+  growth_curves jsonb, market_rates jsonb, health_schedules jsonb, created_at, updated_at, deleted_at)`
 - `farm_members(farm_id, user_id uuid, role text check in ('owner','worker'),
   created_at, primary key (farm_id, user_id))`
 - `farm_invites(id uuid pk, farm_id, email text, role, created_by, created_at,
@@ -180,7 +180,12 @@ and why:
 - **Feed cost of a worker's log** is priced on the owner's phone by
   `calc/feed.ts` (`feedCoster`): purchases of that item dated on or before the
   log, else the overall average, else 0; the summary, reports and timeline all
-  use it, so feed cost does not depend on who logged the feed.
+  use it, so feed cost does not depend on who logged the feed. A ration log
+  (backlog item 9) is priced the same way through its ingredients: its
+  dry-equivalent kg split in recipe proportion, each share at that ingredient's
+  cost per kg on the log date. The ration's own columns (`kind`, `recipe`,
+  `yield_wet_kg`, `unit_wet_kg`, migration `0002_rations.sql`) are not money, so
+  a worker's phone can show the dry kg per bucket; only the cost stays owner-side.
 - **"Upload this farm"** is offered whenever the phone's farm is not one of
   the account's farms (a superset of "the account has no farms"), so an owner
   with a second farm can still upload. A signed-in account with no farms also
@@ -213,4 +218,8 @@ and why:
   that mirrors `functions.sql` (`fakeServer.ts`); `e2e.test.ts` runs the very
   same scenario (`testScenario.ts`) against the real SQL in PGlite through the
   same `SyncApi` interface.
+- **Health schedules** (backlog item 8) travel on the farm row as `farms.health_schedules`
+  jsonb (`Farm.healthSchedules`, not money, so workers receive them; null = built-in
+  defaults); `supabase/migrations/0003_health_schedules.sql` adds the column to an
+  existing project and `create_farm` inserts it like `growth_curves`.
 

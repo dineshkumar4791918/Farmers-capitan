@@ -38,6 +38,7 @@ erDiagram
 | createdAt | datetime | |
 | growthCurves | `GrowthCurve[]`? | curves typed or edited by the farmer; an entry with a built-in id (`cobb500`, `generic-broiler`) replaces that built-in |
 | marketRates | `Record<species, { perKgLive: int, enteredOn: date }>`? | buyer's rate per kg live weight (paise) keyed by species (`goat`, `sheep`), with the date it was entered; not indexed, no schema bump. Stale after 30 days. Drives the sell signal (REQUIREMENTS.md item 22). |
+| healthSchedules | `HealthScheduleRow[]`? | per-species health schedule rows `{ id, species, type: vaccine\|deworm\|treatment, name, firstDueDays, basis: birth\|entry\|age, repeatDays? }`; undefined = the built-in defaults in `calc/healthSchedule.ts`, `[]` = none. Not indexed, no schema bump; synced as `farms.health_schedules` jsonb (REQUIREMENTS.md item 25). |
 
 Phase 1 has exactly one farm per phone. Every other table below still carries
 a `farmId` (omitted from the field lists for brevity) so that sync and
@@ -153,9 +154,15 @@ Computed on demand, not stored.
 |---|---|---|
 | id | string | |
 | name | string | e.g. "Groundnut cake" |
-| unit | `'kg' \| 'bundle' \| 'litre'` | |
+| unit | `'kg' \| 'bundle' \| 'litre' \| 'bucket' \| 'mug'` | bucket and mug are trough units of a ration |
 | stockQty | number | updated by purchases and logs |
 | costPerUnit | int | latest weighted average from purchases |
+| kind | `'ration'`? | a prepared feed (soaked or sprouted grain, item 25); absent for a plain item |
+| recipe | `{ feedItemId, dryKg }[]`? | ration only: dry kg of each ingredient (a kg feed item) in one prepared batch |
+| yieldWetKg | number? | ration only: wet kg one batch yields |
+| unitWetKg | number? | ration only: wet kg of one bucket or mug (1 when the unit is kg) |
+
+A ration's feed logs stay in trough units; `calc/ration.ts` derives the dry-equivalent kg, the ingredient stock deductions and the cost from the ingredients' purchases. None of the four fields is money, so workers receive them. They are not indexed (no Dexie version bump); the cloud columns are added by `supabase/migrations/0002_rations.sql`.
 
 ### FeedPurchase
 | field | type | notes |

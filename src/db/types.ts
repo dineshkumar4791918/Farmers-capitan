@@ -32,6 +32,8 @@ export interface Farm {
   deletedAt?: string
   /** Auth user id that first pushed the row; workers may only edit rows they created. */
   createdBy?: string
+  /** Per-species health schedules (see calc/healthSchedule.ts); undefined = the built-in defaults, [] = none. Not indexed. */
+  healthSchedules?: HealthScheduleRow[]
 }
 
 export interface Pen {
@@ -124,13 +126,29 @@ export interface BatchCountEvent {
   createdBy?: string
 }
 
-export type FeedUnit = 'kg' | 'bundle' | 'litre'
+/** 'bucket' and 'mug' are the trough units of a ration (see below); plain items use kg, bundle or litre. */
+export type FeedUnit = 'kg' | 'bundle' | 'litre' | 'bucket' | 'mug'
+
+/** One dry ingredient of a ration: an existing kg feed item and the dry kg of it in one prepared batch. */
+export interface RationIngredient { feedItemId: string; dryKg: number }
 
 export interface FeedItem {
   id: string
   farmId: string
   name: string
   unit: FeedUnit
+  /**
+   * 'ration' marks a prepared feed (soaked or sprouted grain, see calc/ration.ts): a recipe of
+   * dry ingredients per batch, the wet kg one batch yields, and a trough unit. Feed logs stay in
+   * trough units; cost, stock and FCR use the dry-equivalent kg. Absent for a plain feed item.
+   */
+  kind?: 'ration'
+  /** Ration only: dry kg of each ingredient in one prepared batch. Not indexed. */
+  recipe?: RationIngredient[]
+  /** Ration only: wet kg one prepared batch yields. */
+  yieldWetKg?: number
+  /** Ration only: wet kg of one trough unit when the unit is 'bucket' or 'mug' (1 when the unit is 'kg'). */
+  unitWetKg?: number
   /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
   updatedAt?: string
   /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
@@ -344,4 +362,21 @@ export interface SyncState {
   userId?: string
   /** True while there are local changes not yet pushed. */
   dirty?: boolean
+}
+
+export type HealthScheduleType = 'vaccine' | 'deworm' | 'treatment'
+/** What the first due day counts from: birth (dob, else entry), entry to the farm, or age (batches: days since entry plus age at arrival). */
+export type HealthScheduleBasis = 'birth' | 'entry' | 'age'
+
+/** One line of a species' health schedule, stored on the farm (see calc/healthSchedule.ts). */
+export interface HealthScheduleRow {
+  id: string
+  species: Species
+  type: HealthScheduleType
+  name: string
+  /** Days after the basis date when it is first due. */
+  firstDueDays: number
+  basis: HealthScheduleBasis
+  /** Repeat interval after the last matching log; missing or 0 = once only. */
+  repeatDays?: number
 }

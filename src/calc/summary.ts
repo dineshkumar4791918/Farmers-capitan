@@ -3,6 +3,7 @@ import { allTargets, targetKey } from './snapshot'
 import { countOn, currentCount, daysOnFarm, headDays, targetsInPenOn, weightedHeadDays, weightedHeadDaysInPen } from './headcount'
 import type { FeedLog, Session } from '../db/types'
 import { feedCoster } from './feed'
+import { feedLogDryKg } from './ration'
 
 export interface WeightPoint { date: string; kg: number }
 
@@ -76,11 +77,11 @@ export interface FeedShare { feedCost: number; feedQtyKg: number }
 export function allocateFeed(s: Snapshot, logs: FeedLog[], targets: Target[]): { byTarget: Map<string, FeedShare>; unallocatedCost: number } {
   const byTarget = new Map<string, FeedShare>()
   for (const t of targets) byTarget.set(targetKey(t.type, t.row.id), { feedCost: 0, feedQtyKg: 0 })
-  const kgItems = new Set(s.feedItems.filter((f) => f.unit === 'kg').map((f) => f.id))
   const costOf = feedCoster(s)
   let unallocatedCost = 0
   for (const log of logs) {
-    const isKg = kgItems.has(log.feedItemId)
+    // Kg for FCR: the quantity of a kg item, the dry-equivalent kg of a ration, 0 for the rest.
+    const kg = feedLogDryKg(s, log)
     if (log.targetType === 'pen') {
       const members = targetsInPenOn(s, log.targetId, log.date, targets)
       const counts = members.map((m) => countOn(s, m, log.date))
@@ -90,13 +91,13 @@ export function allocateFeed(s: Snapshot, logs: FeedLog[], targets: Target[]): {
         const a = byTarget.get(targetKey(m.type, m.row.id))!
         const share = counts[i] / total
         a.feedCost += costOf(log) * share
-        if (isKg) a.feedQtyKg += log.qty * share
+        a.feedQtyKg += kg * share
       })
     } else {
       const a = byTarget.get(targetKey(log.targetType, log.targetId))
       if (!a) { unallocatedCost += costOf(log); continue }
       a.feedCost += costOf(log)
-      if (isKg) a.feedQtyKg += log.qty
+      a.feedQtyKg += kg
     }
   }
   return { byTarget, unallocatedCost }

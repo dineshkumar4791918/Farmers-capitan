@@ -85,7 +85,7 @@ export const en = {
     never: 'Never', warning: 'Restoring replaces everything on this phone with the file contents.', restored: 'Restored.',
     failed: 'Could not read that file.', hint: 'Save the file to Google Drive or send it to yourself on WhatsApp.',
   },
-  units: { kg: 'kg', bundle: 'bundle', litre: 'litre', count: 'nos' },
+  units: { kg: 'kg', bundle: 'bundle', litre: 'litre', count: 'nos', bucket: 'bucket', mug: 'mug' },
   health: {
     title: 'Health', log: 'Log health', type: 'Type', vaccine: 'Vaccine', deworm: 'Deworming', treatment: 'Treatment', checkup: 'Check-up',
     name: 'Medicine / vaccine', cost: 'Cost', nextDue: 'Next due', repeatIn: 'Repeat in', days: 'days', none: 'No repeat',
@@ -222,6 +222,32 @@ export const en = {
     duplicateFeed: 'Already logged for this session: {{what}}.', duplicateOutput: 'Already logged for this session: {{what}}.',
     duplicateWeight: 'Already weighed on this date: {{what}}.',
     replace: 'Replace', addAnyway: 'Add anyway',
+  },
+  fixes: {
+    yesterday: 'Yesterday', pickDate: 'Pick a date', dayEmpty: 'Nothing logged on {{date}}.',
+    pensReadOnly: 'Only the owner can add or change pens.',
+    settingsWorker: 'Only the owner can change the farm name, currency and rates. You can pick the language.',
+  },
+  schedule: {
+    title: 'Health schedules', hint: "Starting points, edit to match your vet's advice.",
+    plan: 'Health plan', planHint: 'Next 60 days', planEmpty: 'Nothing due in the next 60 days.', log: 'Log',
+    add: 'Add schedule', edit: 'Edit schedule', delete: 'Delete schedule', reset: 'Reset to defaults',
+    resetConfirm: 'Replace all schedules with the built-in defaults?', noRows: 'No schedules. Add one or reset to the defaults.',
+    species: 'Species', type: 'Type', name: 'Vaccine / medicine', firstDue: 'First due (days)', basis: 'Counted from', repeat: 'Repeat every (days)',
+    birth: 'Birth (entry date if unknown)', entry: 'Entry to the farm', age: 'Age (days since hatch)',
+    firstAt: 'first at day {{n}}', fromBirth: 'from birth', fromEntry: 'from entry', fromAge: 'of age', every: 'every {{n}} days', once: 'once',
+    needName: 'Enter a name and the first due day.', fromSchedule: 'Schedule', reminder: 'Reminder',
+  },
+  ration: {
+    add: 'Add ration', title: 'Ration', edit: 'Edit ration', name: 'Ration name', unit: 'Trough unit',
+    unitWetKg: 'Wet kg per {{unit}}', ingredients: 'Dry ingredients in one batch', ingredient: 'Ingredient', dryKg: 'Dry kg',
+    addIngredient: 'Add ingredient', remove: 'Remove', yieldWetKg: 'Wet kg one batch yields',
+    noKgItems: 'Add the dry grains as kg feed items first, then build the ration from them.',
+    dryPerBatch: 'Dry per batch', dryPerUnit: 'Dry per {{unit}}', costPerUnit: 'Cost per {{unit}} today',
+    uncosted: 'Not bought yet: {{names}}. Counted as 0 until a purchase is recorded.',
+    row: 'Ration · {{dry}} kg dry per {{unit}}', madeToOrder: 'Made to order from its ingredients',
+    dryEq: '{{kg}} kg dry', hint: 'Log {{unit}}s as fed. Cost, grain stock and FCR use the dry kg.',
+    ingredientsLine: 'Per batch: {{list}} · yields {{wet}} kg wet',
   },
 }
 

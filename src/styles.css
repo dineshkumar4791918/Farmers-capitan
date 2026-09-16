@@ -183,3 +183,22 @@ h3 { font-size: 0.95rem; }
 .timeline .who { color: var(--muted); font-size: 0.8rem; }
 .timeline .chev { color: var(--muted); margin-left: 6px; }
 .banner.col .btn-row .btn { min-height: 40px; }
+
+/* Daily-use fixes (backlog item 7): Today / Yesterday / date row on the Today tab */
+.day-row { display: flex; gap: 8px; align-items: center; }
+.day-row .chip { min-height: 40px; }
+.day-row input[type=date] { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: 0.875rem; }
+.day-row input[type=date].on { border-color: var(--green); color: var(--green); font-weight: 600; }
+/* Health schedules (backlog item 8): Settings card grouped by species, Health plan card */
+.sched-card .list li.sched-group { flex-direction: column; align-items: stretch; gap: 0; }
+.sched-card .list li.sched-group > .grow { width: 100%; }
+.sched-card .group-head { font-size: 0.76rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 4px; }
+.sched-card .sched-row { padding: 8px 0; border-top: 1px solid var(--line); }
+.sched-card .sched-row:first-of-type { border-top: 0; }
+.sched-card .sched-row .meta { overflow-wrap: anywhere; }
+.plan-card h2 { font-size: 1rem; }
+.plan-src { font-size: 0.7rem; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; margin-left: 6px; white-space: nowrap; }
+/* Rations (item 9): one ingredient row of the ration sheet. */
+.ration-row { display: grid; grid-template-columns: 1fr 88px 44px; gap: 8px; align-items: start; }
+.ration-row .btn { min-height: 46px; padding: 0; margin-top: 20px; }
+.card.clickable { cursor: pointer; }
