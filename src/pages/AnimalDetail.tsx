@@ -12,6 +12,8 @@ import { LineChart } from '../components/charts'
 import { SellSignalCard, useSellSignals } from '../components/SellSignal'
 import { HealthPlanCard } from '../components/HealthPlan'
 import { db } from '../db/db'
+import { exitAnimal } from '../db/animals'
+import { markBreedingFailed } from '../db/breedings'
 import type { Animal, ExitType } from '../db/types'
 import { dateShort, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
@@ -36,7 +38,7 @@ export default function AnimalDetail({ s, f }: PageProps) {
   const mother = a.motherId ? s.animals.find((x) => x.id === a.motherId) : undefined
   const kids = offspringOf(s, id)
   const pregnancy = s.breedings.find((b) => b.motherId === id && b.status === 'expecting')
-  const markFailed = async () => { if (pregnancy && confirm(t('common.confirm'))) await db.breedings.update(pregnancy.id, { status: 'failed' }) }
+  const markFailed = async () => { if (pregnancy && confirm(t('common.confirm'))) await markBreedingFailed(db, pregnancy.id) }
 
   return (
     <div className="page stack">
@@ -153,9 +155,8 @@ function ExitSheet({ s, a, lastKg, open, onClose }: { s: PageProps['s']; a: Anim
   const finalPrice = price ? parseFloat(price) : computed
   const [busy, run] = useBusy()
   const save = () => run(async () => {
-    const status: Animal['status'] = type === 'dead' ? 'dead' : type === 'transferred' ? 'transferred' : 'sold'
-    await db.animals.update(a.id, {
-      status, exitDate: date, exitType: type,
+    await exitAnimal(db, a.id, {
+      exitDate: date, exitType: type,
       exitWeightKg: isSale && parseFloat(kg) > 0 ? parseFloat(kg) : undefined,
       exitWeightBasis: type === 'meat' ? basis : undefined,
       exitRatePerKg: isSale && parseFloat(rate) > 0 ? toPaise(rate) : undefined,

@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next'
 import type { Snapshot } from '../calc/snapshot'
 import { COBB500_CURVE, curvesFor, isBuiltInCurve, normalizePoints } from '../calc/growthCurve'
 import { db, newId } from '../db/db'
+import { deleteGrowthCurve, saveGrowthCurve } from '../db/farm'
 import type { GrowthCurve } from '../db/types'
 import { num } from '../lib/format'
 import { useToast } from '../hooks/useToast'
+import { useRole } from '../sync/role'
 import { Field, Input, Sheet } from './ui'
 
 type Row = { day: string; weightKg: string; fcr: string; mortalityPct: string }
@@ -50,24 +52,24 @@ export function GrowthCurvesCard({ s }: { s: Snapshot }) {
 function CurveSheet({ s, curve, isNew, onClose }: { s: Snapshot; curve: GrowthCurve; isNew: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const toast = useToast()
+  const role = useRole()
   const [name, setName] = useState(curve.name)
   const [rows, setRows] = useState<Row[]>(toRows(curve))
   const [err, setErr] = useState<string>()
   const builtIn = isBuiltInCurve(curve.id)
   const overridden = (s.farm.growthCurves ?? []).some((c) => c.id === curve.id)
   const setCell = (i: number, k: keyof Row, v: string) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
-  const others = () => (s.farm.growthCurves ?? []).filter((c) => c.id !== curve.id)
 
   const save = async () => {
-    const points = normalizePoints(rows.map((r) => ({ day: parseFloat(r.day), weightKg: parseFloat(r.weightKg), fcr: parseFloat(r.fcr), mortalityPct: parseFloat(r.mortalityPct) })))
-    if (points.length === 0) { setErr(t('onTrack.needRow')); return }
+    const points = rows.map((r) => ({ day: parseFloat(r.day), weightKg: parseFloat(r.weightKg), fcr: parseFloat(r.fcr), mortalityPct: parseFloat(r.mortalityPct) }))
     const row: GrowthCurve = { id: curve.id, name: name.trim() || curve.name || t('onTrack.custom'), points }
-    await db.farms.update(s.farm.id, { growthCurves: [...others(), row] })
+    const r = await saveGrowthCurve(db, role, s.farm, row) // drops empty rows; refused when none is left
+    if (!r.ok) { setErr(t('onTrack.needRow')); return }
     toast(t('settings.saved')); onClose()
   }
   const remove = async () => {
     if (!confirm(t('common.confirm'))) return
-    await db.farms.update(s.farm.id, { growthCurves: others() })
+    await deleteGrowthCurve(db, role, s.farm, curve.id)
     toast(t('settings.saved')); onClose()
   }
 

@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { db, newId } from '../db/db'
+import { db } from '../db/db'
+import { recordBirth, saveMating } from '../db/breedings'
 import type { Snapshot } from '../calc/snapshot'
 import type { Animal, Breeding } from '../db/types'
-import { buildOffspring, expectedDateFor, suggestKidTags, type NewbornSpec } from '../calc/breeding'
+import { expectedDateFor, suggestKidTags, type NewbornSpec } from '../calc/breeding'
 import { Field, Input, NumberInput, Select, Sheet } from './ui'
 import { useToast } from '../hooks/useToast'
 import { useBusy } from '../hooks/useBusy'
@@ -19,7 +20,7 @@ export function MatingSheet({ s, mother, onClose }: { s: Snapshot; mother: Anima
   const males = s.animals.filter((a) => a.sex === 'male' && a.status === 'active' && a.species === mother.species)
   const [busy, run] = useBusy()
   const save = () => run(async () => {
-    await db.breedings.add({ id: newId(), farmId: s.farm.id, motherId: mother.id, sireId: sireId || undefined, sireNote: sireNote.trim() || undefined, matingDate: date, expectedDate: expected, status: 'expecting' })
+    await saveMating(db, { farmId: s.farm.id, motherId: mother.id, sireId: sireId || undefined, sireNote: sireNote.trim() || undefined, matingDate: date, expectedDate: expected })
     toast(t('log.saved')); onClose()
   })
   return (
@@ -56,14 +57,8 @@ export function BirthSheet({ s, mother, breeding, onClose }: { s: Snapshot; moth
   const [busy, run] = useBusy()
   const save = () => run(async () => {
     if (dup) return
-    const rows = buildOffspring(mother, date, kids, kids.map(() => newId()))
-    await db.transaction('rw', db.animals, db.breedings, async () => {
-      if (rows.length) await db.animals.bulkAdd(rows)
-      const rec: Breeding = breeding
-        ? { ...breeding, status: 'delivered', birthDate: date, bornAlive: rows.length, stillborn: parseInt(stillborn, 10) || 0 }
-        : { id: newId(), farmId: s.farm.id, motherId: mother.id, status: 'delivered', birthDate: date, bornAlive: rows.length, stillborn: parseInt(stillborn, 10) || 0 }
-      await db.breedings.put(rec)
-    })
+    const r = await recordBirth(db, { mother, birthDate: date, kids, stillborn: parseInt(stillborn, 10) || 0, breeding })
+    if (!r.ok) return
     toast(t('log.saved')); onClose()
   })
   return (

@@ -264,6 +264,37 @@ A ration's feed logs stay in trough units; `calc/ration.ts` derives the dry-equi
 
 The pen a target was in on a date is the latest move on or before that date; before the first move it is that move's `fromPenId`; with no moves it is the current `penId` on the row.
 
+## Write path
+
+Every write from a screen goes through one module per table in `src/db/`
+(backlog item 11). Screens keep their forms and messages; the module owns the
+validation and the rules, returns `{ ok: true, id }` or `{ ok: false, reason }`
+instead of throwing, and is single-flight: a second identical call while the
+first is still running shares its promise, so a double tap writes one row.
+`updatedAt`, `createdBy` and the worker money stripping stay in the Dexie hooks
+(`db.ts`); the modules never duplicate them. Deletes are soft (`deletedAt`).
+`src/db/writePath.test.ts` scans `src/pages` and `src/components` and fails on
+any `db.<table>.add/put/update/delete/bulk*`, `db.table(`, `db.transaction(` or
+`softDelete(`; demo and seed loaders inside `src/db` keep their bulk writes.
+
+| module | functions | rules it owns |
+|---|---|---|
+| `farm.ts` | `createFarm`, `saveFarmSettings(db, role, farmId, changes)`, `saveHealthScheduleRow` / `deleteHealthScheduleRow` / `resetHealthSchedules`, `saveGrowthCurve` / `deleteGrowthCurve`, `saveMarketRate`, `farmChangesFor` | farm name required; a worker's save is filtered to the language (`forbidden` when nothing is left); a schedule row needs a name and a first due day ≥ 0, repeat 0 = once; a curve needs one valid point; a rate must be > 0 |
+| `pens.ts` | `savePen`, `deletePen`, `findDuplicatePen`, `penOccupants` | name required and unique in the farm (case-insensitive); delete refused (`in_use`) while an active animal or batch is in the pen |
+| `animals.ts` | `saveAnimal`, `exitAnimal`, `deleteAnimal`, `findDuplicateTag`, `statusForExit` | tag and entry date required; tag unique in the farm (case-insensitive); the form never touches status or exit fields; a born animal has purchase price 0; exit only from `active` |
+| `batches.ts` | `saveBatch`, `closeBatch`, `reopenBatch`, `deleteBatch` | name, count > 0 and entry date required; the form never changes status or closed date (closed batch immutability); close only an active batch, reopen only a closed one |
+| `breedings.ts` | `saveMating`, `recordBirth`, `markBreedingFailed`, `expectingOf`, `findDuplicateKid` | one expecting pregnancy per mother; a birth writes the kids (as `born` animals) and the delivery in one transaction, refused (`duplicate`) when a kid tag is empty, on the farm already or repeated in the litter; only an expecting pregnancy can fail |
+| `feedItems.ts` | `saveFeedItem`, `deleteFeedItem`, `findDuplicateFeedItem`, `rationComplete`, `feedItemInUse` | name required and unique in the farm (case-insensitive); a ration needs an ingredient, a batch yield and a unit weight; delete refused (`in_use`) while a live ration recipe, feed log or purchase references the item |
+| `purchases.ts` | `saveFeedPurchase`, `deleteFeedPurchase` | feed item, date and quantity > 0 required |
+| `expenses.ts` | `saveExpense`, `deleteExpense` | amount > 0 and both dates required; `period` when the end is before the start; a direct charge needs a target id, a farm charge never keeps one |
+| `logs.ts` | `saveFeedLog`, `saveWeightLog`, `saveOutputLog`, `saveHealthLog`, `saveBatchEvent`, `savePenMove`, `deleteLog`, `findDuplicate*`, `canEditLog`, `canDeleteLog` | duplicate detection per log type, worker edit and delete permission, pen move keeps the target's current pen in step (item 6) |
+
+Shared pieces live in `writePath.ts` (`singleFlight`, `keyOf`, `markDeleted`,
+the `SaveResult` / `DeleteResult` types). Screens map a reason to the message
+they already had: `required` → `common.required`, `duplicate` →
+`animals.tagExists` (also reused for a pen or feed item name), the farm helpers
+to `schedule.needName` / `onTrack.needRow`.
+
 ## Head-days
 
 Head-days for a target over a period = number of days the target was on the

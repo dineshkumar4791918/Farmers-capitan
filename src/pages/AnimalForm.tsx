@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { db, newId } from '../db/db'
+import { db } from '../db/db'
+import { saveAnimal } from '../db/animals'
 import { ANIMAL_SPECIES, type Animal, type AnimalSpecies } from '../db/types'
 import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { fromPaise, toPaise } from '../lib/format'
@@ -29,21 +30,16 @@ export default function AnimalForm({ s }: PageProps) {
   const set = <K extends keyof Animal>(k: K, val: Animal[K]) => setV((o) => ({ ...o, [k]: val }))
 
   const save = async () => {
-    const tag = (v.tagNo ?? '').trim()
-    if (!tag || !v.entryDate) { setErr(t('common.required')); return }
-    const dup = s.animals.find((a) => a.tagNo.toLowerCase() === tag.toLowerCase() && a.id !== id)
-    if (dup) { setErr(t('animals.tagExists')); return }
-    const row: Animal = {
-      id: existing?.id ?? newId(), farmId: s.farm.id, tagNo: tag, species: v.species as AnimalSpecies, breed: v.breed?.trim() || undefined,
-      sex: v.sex ?? 'female', dob: v.dob || undefined, entryDate: v.entryDate, entryType: v.entryType ?? 'purchased',
+    // Required fields and tag uniqueness are checked in db/animals.ts; status and exit fields stay as stored.
+    const r = await saveAnimal(db, {
+      farmId: s.farm.id, tagNo: v.tagNo ?? '', species: v.species as AnimalSpecies, breed: v.breed?.trim() || undefined,
+      sex: v.sex ?? 'female', dob: v.dob || undefined, entryDate: v.entryDate ?? '', entryType: v.entryType ?? 'purchased',
       purchasePrice: v.entryType === 'born' ? 0 : toPaise(price), source: v.source?.trim() || undefined, motherId: v.motherId || undefined,
       penId: v.penId || undefined, photo: v.photo, notes: v.notes?.trim() || undefined,
-      status: existing?.status ?? 'active', exitDate: existing?.exitDate, exitType: existing?.exitType, exitWeightKg: existing?.exitWeightKg,
-      exitWeightBasis: existing?.exitWeightBasis, exitRatePerKg: existing?.exitRatePerKg, exitPrice: existing?.exitPrice, exitNotes: existing?.exitNotes,
-    }
-    await db.animals.put(row)
+    }, { replaceId: existing?.id })
+    if (!r.ok) { setErr(r.reason === 'duplicate' ? t('animals.tagExists') : t('common.required')); return }
     if (existing) nav(-1)
-    else nav(`/animals/${row.id}`, { replace: true })
+    else nav(`/animals/${r.id}`, { replace: true })
   }
 
   const mothers = s.animals.filter((a) => a.sex === 'female' && a.id !== id)

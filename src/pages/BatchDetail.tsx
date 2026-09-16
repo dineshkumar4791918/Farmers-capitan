@@ -10,6 +10,7 @@ import { CostPerKiloCard } from '../components/SaleCalculator'
 import { BatchEventSheet } from '../components/BatchEventSheet'
 import { HealthPlanCard } from '../components/HealthPlan'
 import { db } from '../db/db'
+import { closeBatch, reopenBatch } from '../db/batches'
 import { num } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { OwnerOnly } from '../components/OwnerOnly'
@@ -26,8 +27,8 @@ export default function BatchDetail({ s, f }: PageProps) {
   const pen = s.pens.find((p) => p.id === b.penId)
   const close = () => setSheet(null)
   const toggleClose = async () => {
-    if (b.status === 'active') { if (!confirm(t('common.confirm'))) return; await db.batches.update(id, { status: 'closed', closedDate: s.today }) }
-    else await db.batches.update(id, { status: 'active', closedDate: undefined })
+    if (b.status === 'active') { if (!confirm(t('common.confirm'))) return; await closeBatch(db, id, s.today) }
+    else await reopenBatch(db, id)
     toast(t('log.saved'))
   }
 

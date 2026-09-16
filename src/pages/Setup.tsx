@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { db, newId } from '../db/db'
-import { DEFAULT_SPECIES_WEIGHTS, type Language } from '../db/types'
+import { db } from '../db/db'
+import { createFarm } from '../db/farm'
+import type { Language } from '../db/types'
 import { Field, Input, Select } from '../components/ui'
 import { setLanguage } from '../i18n'
 import { DemoStart } from '../components/Demo'
@@ -20,10 +21,7 @@ export default function Setup() {
     if (!name.trim()) return
     setBusy(true)
     markWalkthroughPending()
-    const id = newId()
-    await db.transaction('rw', db.farms, db.pens, async () => {
-      await db.farms.add({ id, name: name.trim(), currency, language, speciesWeights: { ...DEFAULT_SPECIES_WEIGHTS }, createdAt: new Date().toISOString() })
-    })
+    await createFarm(db, { name, currency, language })
   }
 
   return (

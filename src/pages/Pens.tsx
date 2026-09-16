@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PageProps } from '../App'
 import { Empty, Field, Input, PageHead, Sheet } from '../components/ui'
-import { db, newId, softDelete } from '../db/db'
+import { db } from '../db/db'
+import { deletePen, savePen } from '../db/pens'
 import type { Pen } from '../db/types'
 import { countOn } from '../calc/headcount'
 import { allTargets } from '../calc/snapshot'
@@ -16,15 +17,17 @@ export default function Pens({ s }: PageProps) {
   const targets = allTargets(s)
   const heads = (penId: string) => targets.filter((x) => x.row.penId === penId).reduce((a, x) => a + countOn(s, x, s.today), 0)
   const [busy, run] = useBusy()
+  const [err, setErr] = useState<string>()
   const save = () => run(async () => {
     if (!edit?.name?.trim()) return
-    if (edit.id) await db.pens.update(edit.id, { name: edit.name.trim() })
-    else await db.pens.add({ id: newId(), farmId: s.farm.id, name: edit.name.trim() })
+    const r = await savePen(db, { farmId: s.farm.id, name: edit.name }, { replaceId: edit.id })
+    if (!r.ok) { if (r.reason === 'duplicate') setErr(t('animals.tagExists')); return }
     setEdit(null)
   })
   const remove = () => run(async () => {
     if (!edit?.id || heads(edit.id) > 0 || !confirm(t('common.confirm'))) return
-    await softDelete('pens', edit.id); setEdit(null)
+    const r = await deletePen(db, edit.id)
+    if (r.ok) setEdit(null)
   })
   return (
     <div className="page stack">
@@ -43,7 +46,7 @@ export default function Pens({ s }: PageProps) {
         </div>
       )}
       <Sheet open={owner && !!edit} onClose={() => setEdit(null)} title={edit?.id ? t('common.edit') : t('pens.add')}>
-        <Field label={t('pens.name')}><Input value={edit?.name ?? ''} onChange={(e) => setEdit({ ...edit, name: e.target.value })} autoFocus /></Field>
+        <Field label={t('pens.name')} error={err}><Input value={edit?.name ?? ''} onChange={(e) => { setErr(undefined); setEdit({ ...edit, name: e.target.value }) }} autoFocus /></Field>
         <div className="btn-row">
           {edit?.id && heads(edit.id) === 0 && <button className="btn danger" disabled={busy} onClick={remove}>{t('common.delete')}</button>}
           <button className="btn" onClick={() => setEdit(null)}>{t('common.cancel')}</button>
