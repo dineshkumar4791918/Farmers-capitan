@@ -24,6 +24,15 @@ jobs:
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
+      - name: List the secret and variable names this job can see (values stay masked)
+        shell: bash
+        env:
+          SECRET_NAMES: ${{ toJSON(secrets) }}
+          VARIABLE_NAMES: ${{ toJSON(vars) }}
+        run: |
+          echo "secrets:   $(echo "$SECRET_NAMES" | jq -r 'keys | join(", ")')"
+          echo "variables: $(echo "$VARIABLE_NAMES" | jq -r 'keys | join(", ")')"
+
       - name: Check that the SUPABASE_DB_URL secret is set
         shell: bash
         run: |
