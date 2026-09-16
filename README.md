@@ -42,12 +42,15 @@ npm test           # calculation engine tests
 npm run build      # typecheck + production build to dist/
 ```
 
-## Deploy to Vercel
+## Deploy
 
-1. Sign in at vercel.com and choose **Add New → Project**.
-2. Import the `Farmers-capitan` GitHub repository.
-3. Framework preset **Vite**. Build command `npm run build`, output directory `dist`. No environment variables.
-4. Deploy. Open the URL on a phone, then use the browser menu **Add to Home screen** to install.
-5. Optional: follow [docs/CLOUD.md](docs/CLOUD.md) to enable cloud backup.
+The repository is linked to the Vercel project `farmers-capitan`. Every push to
+`main` deploys to production; every push to another branch gets a preview URL.
+Framework preset Vite, build `npm run build`, output `dist`, no environment
+variables required. Optional cloud backup needs the two variables described in
+[docs/CLOUD.md](docs/CLOUD.md).
+
+On a phone, open the deployed URL and use the browser menu **Add to Home screen**
+to install.
 
 Routing for the single-page app is handled by `vercel.json`.
