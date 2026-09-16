@@ -275,7 +275,7 @@ error reports are sent only when the user chooses to send one.
   dump artifact (backup) on the owner's repository; the Privacy page states
   the facts above; Tamil strings present.
 
-### 11. Engineering baseline — in build
+### 11. Engineering baseline — built, on main
 
 Reason: strangers will run this and other people will change it. Nothing here
 adds a feature; each line makes the next change safer, or closes a way for bad
@@ -386,12 +386,19 @@ its live offline check; items 7–9's cloud columns (`farms.health_schedules`,
 ration columns on `feed_items`) are applied on the Supabase project. Done lines
 verified by tests and browser checks in the build environment.
 
-Item 10 (production readiness) and the hardening pass are merged to `main`
-and live; migration 0004 is applied. The next step is a week of real use by
+Item 10 (production readiness), the hardening pass and item 11 (engineering
+baseline: CI, lint, browser tests in the repository, one write path per
+table, boundary validation, migrations as the source of truth, per-table live
+queries, lazy screens, component tests) are merged to `main` and live.
+Test count 320 unit and component, 22 browser. The next step is a week of real use by
 the owner and the worker, with friction noted as it happens, before the
 Deferred list is re-ranked.
 
 Open on the owner's side:
+
+- Item 11: protect `main` in the repository settings so it merges only when
+  the CI workflow passes (the check names are the CI jobs: "Typecheck, lint,
+  format", "Unit tests", "Build", "Browser tests").
 
 - Item 5: watch one person who has never seen the app set up a farm and log a
   feed session without asking a question.
