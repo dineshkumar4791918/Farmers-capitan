@@ -33,6 +33,14 @@ Docs: [Product plan](docs/PRODUCT_PLAN.md) · [Requirements](docs/REQUIREMENTS.m
 - CSV export of animals, feed logs, output logs and money records
 - Optional cloud backup with email sign-in, automatic upload, two-phone conflict detection and several farms per account. Setup in [docs/CLOUD.md](docs/CLOUD.md)
 
+## Distribution
+
+- First-run walkthrough: four screens (pens, animals vs batches, feed logging, backup) after the farm is created; **More → Show the guide again** replays it
+- **Try with a demo farm** on the setup screen: six goats, a broiler batch, feed, a month of logs, milk and a health reminder, marked with a banner on Home and deletable in one tap
+- **More → Send feedback**: a prefilled email or WhatsApp message with the app version and farm size
+- **More → Privacy & data**: plain-language privacy note, "Delete all data on this phone" and, when signed in, "Delete my farm from the cloud"
+- Play Store: the same build wrapped with Capacitor, see [docs/PLAY_STORE.md](docs/PLAY_STORE.md)
+
 ## Run locally
 
 ```
@@ -40,6 +48,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # calculation engine tests
 npm run build      # typecheck + production build to dist/
+npm run cap:sync   # build and copy into the Android project (docs/PLAY_STORE.md)
 ```
 
 ## Deploy

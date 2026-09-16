@@ -19,6 +19,8 @@ export interface Farm {
   growthCurves?: GrowthCurve[]
   /** Market rate per kg live weight by species (paise), with the date it was entered. Not indexed. */
   marketRates?: Record<string, { perKgLive: number; enteredOn: string }>
+  /** True for the sample farm seeded by "Try with a demo farm"; Home shows a banner with a delete button. */
+  demo?: boolean
 }
 
 export interface Pen {

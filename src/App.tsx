@@ -19,6 +19,8 @@ import Expenses from './pages/Expenses'
 import Settings from './pages/Settings'
 import Backup from './pages/Backup'
 import Reports from './pages/Reports'
+import Privacy from './pages/Privacy'
+import { WalkthroughHost } from './components/Walkthrough'
 const Cloud = lazy(() => import('./pages/Cloud'))
 import { useAutoCloudBackup, useCloudSession } from './hooks/useCloud'
 import type { Snapshot } from './calc/snapshot'
@@ -66,9 +68,11 @@ export default function App() {
         <Route path="/more/backup" element={<Backup {...p} />} />
         <Route path="/more/reports" element={<Reports {...p} />} />
         <Route path="/more/cloud" element={<Suspense fallback={null}><Cloud {...p} cloud={cloud} /></Suspense>} />
+        <Route path="/more/privacy" element={<Privacy {...p} cloud={cloud} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {!hideTabs && <TabBar />}
+      <WalkthroughHost />
     </>
   )
 }

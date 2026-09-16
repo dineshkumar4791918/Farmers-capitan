@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { PageHead } from '../components/ui'
+import { MoreExtras } from '../components/MoreExtras'
 
 export default function More({ s }: PageProps) {
   const { t } = useTranslation()
@@ -21,6 +22,7 @@ export default function More({ s }: PageProps) {
           {items.map((i) => (
             <li key={i.to}><Link to={i.to} className="row between grow"><span className="title">{i.label}</span><span className="meta">{i.sub} ›</span></Link></li>
           ))}
+          <MoreExtras s={s} />
         </ul>
       </div>
       <p className="muted small">{t('more.about')}</p>

@@ -11,6 +11,7 @@ import { expectedBirths } from '../calc/breeding'
 import { HealthSheet } from '../components/sheets'
 import { OnTrackHome } from '../components/OnTrack'
 import { SellSignalHome } from '../components/SellSignal'
+import { DemoBanner } from '../components/Demo'
 import { useMemo, useState } from 'react'
 
 export default function Home({ s, f }: PageProps) {
@@ -28,6 +29,7 @@ export default function Home({ s, f }: PageProps) {
     <div className="page stack">
       <div className="page-head"><h1>{s.farm.name}</h1></div>
 
+      <DemoBanner s={s} />
       {cloudConflict() && (
         <div className="banner warn">
           <span className="grow">{t('cloud.conflictBanner')}</span>
