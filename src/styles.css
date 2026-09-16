@@ -11,6 +11,24 @@
   --amber: #b7791f;
   --amber-soft: #fbeed6;
   --tab-h: 60px;
+
+  /* Type scale (item 12). One scale for the whole app; rem stays 16px-based, so
+     13 / 15 / 17 / 22 px. The body sits at --fs-sm so more fits on a 360 px phone;
+     form controls stay at --fs-md (17px) because anything under 16px makes iOS
+     Safari zoom the page when a field takes focus. */
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.9375rem;
+  --fs-md: 1.0625rem;
+  --fs-lg: 1.375rem;
+
+  /* Spacing scale (item 12). Use these for padding, margin and gap. */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
   color-scheme: light;
 }
 * {
@@ -23,7 +41,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font:
-    16px/1.4 system-ui,
+    var(--fs-sm) / 1.4 system-ui,
     -apple-system,
     'Segoe UI',
     Roboto,
@@ -74,40 +92,118 @@ h3 {
   margin: 0;
 }
 h1 {
-  font-size: 1.35rem;
+  font-size: var(--fs-lg);
 }
 h2 {
-  font-size: 1.05rem;
+  font-size: var(--fs-md);
 }
 h3 {
-  font-size: 0.95rem;
+  font-size: var(--fs-sm);
 }
 
 .page {
-  padding: 12px 16px 24px;
+  padding: var(--sp-3) var(--sp-4) var(--sp-5);
   max-width: 640px;
   margin: 0 auto;
 }
+/* One-line rule (item 12). Every button label, page title, tile title and row title
+   renders on one line and truncates with an ellipsis rather than wrapping. Anything
+   that needs to truncate also needs `min-width: 0` on itself and on its flex parent,
+   which is why `.grow` and the flex children below set it. */
+.u-1line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Page header (item 12): the title owns the full width; actions are compact 44px icon
+   buttons, never text buttons beside the title. Pages pass `actions` to PageHead:
+
+     <PageHead title={t('feed.title')} actions={[
+       { icon: 'list', label: t('ration.add'), onClick: openRation },
+       { icon: 'add',  label: t('feed.addItem'), onClick: openItem },
+     ]} />
+
+   The `label` becomes the button's aria-label, so getByRole('button', { name }) in the
+   browser tests keeps working after a text button becomes an icon. Two actions is the
+   maximum that fits beside a title at 360 px; a third belongs in the page body. */
 .page-head {
+  display: grid;
+  /* The title keeps at least 40% of the row, so a page that still has text buttons
+     beside it shrinks the buttons rather than the title. */
+  grid-template-columns: minmax(40%, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  min-height: 44px;
+}
+.page-head .head-title {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 2px;
+  min-width: 0;
+}
+.page-head h1 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-head .head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  overflow: hidden;
+}
+/* A page that still passes text buttons as `right` wraps them in a .row; without this
+   the wrapper refuses to shrink and the buttons run off the right edge. */
+.page-head .head-actions > * {
+  min-width: 0;
 }
 .page-head .back {
   background: none;
   border: 0;
   padding: 6px 10px 6px 0;
-  font-size: 1.1rem;
+  font-size: var(--fs-md);
+  flex: none;
+}
+.icon-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.icon-btn:active {
+  background: var(--bg);
+}
+.icon-btn:disabled {
+  opacity: 0.5;
+}
+.icon-btn svg {
+  width: 22px;
+  height: 22px;
+}
+.icon-btn.primary {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
 }
 .stack > * + * {
-  margin-top: 12px;
+  margin-top: var(--sp-3);
 }
 .row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .row.between {
   justify-content: space-between;
@@ -121,10 +217,10 @@ h3 {
 }
 .muted {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 .small {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 .right {
   text-align: right;
@@ -137,25 +233,25 @@ h3 {
 }
 .hint {
   color: var(--muted);
-  font-size: 0.8rem;
-  margin-top: 4px;
+  font-size: var(--fs-xs);
+  margin-top: var(--sp-1);
 }
 
 .card {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 14px;
-  padding: 14px;
+  padding: var(--sp-3);
 }
 .card.pad0 {
   padding: 0;
   overflow: hidden;
 }
 .card + .card {
-  margin-top: 12px;
+  margin-top: var(--sp-3);
 }
 .card h2 {
-  margin-bottom: 8px;
+  margin-bottom: var(--sp-2);
 }
 
 .tiles {
@@ -167,23 +263,30 @@ h3 {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 14px;
-  padding: 12px;
+  padding: var(--sp-3);
   min-height: 76px;
 }
 .tile .label {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tile .value {
-  font-size: 1.3rem;
+  font-size: var(--fs-lg);
   font-weight: 700;
   margin-top: 2px;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tile .sub {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   margin-top: 2px;
 }
 
@@ -195,8 +298,8 @@ h3 {
 .list li {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   border-top: 1px solid var(--line);
   min-height: 56px;
 }
@@ -208,10 +311,18 @@ h3 {
 }
 .list li .title {
   font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .list li .meta {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .list li .amt {
   font-weight: 600;
@@ -224,15 +335,15 @@ h3 {
   background: var(--bg);
 }
 .avatar {
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   background: var(--green-soft);
   color: var(--green);
   display: grid;
   place-items: center;
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   flex: none;
   overflow: hidden;
 }
@@ -248,12 +359,18 @@ h3 {
   justify-content: center;
   gap: 6px;
   min-height: 44px;
-  padding: 10px 16px;
+  min-width: 0;
+  padding: 10px var(--sp-3);
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--card);
   font-weight: 600;
   cursor: pointer;
+  /* One-line rule: a button label never wraps. Give the button room in the grid or
+     flex row instead, or use a shorter label. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .btn.primary {
   background: var(--green);
@@ -270,7 +387,7 @@ h3 {
 }
 .btn.big {
   min-height: 56px;
-  font-size: 1.05rem;
+  font-size: var(--fs-md);
 }
 .btn:disabled {
   opacity: 0.5;
@@ -281,10 +398,11 @@ h3 {
 }
 .btn-row {
   display: flex;
-  gap: 10px;
+  gap: var(--sp-2);
 }
 .btn-row .btn {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .fab {
@@ -306,23 +424,24 @@ h3 {
 
 .field {
   display: block;
-  margin-bottom: 12px;
+  margin-bottom: var(--sp-3);
 }
 .field > span {
   display: block;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
-  margin-bottom: 4px;
+  margin-bottom: var(--sp-1);
 }
 .field input,
 .field select,
 .field textarea {
   width: 100%;
   min-height: 46px;
-  padding: 10px 12px;
+  padding: 10px var(--sp-3);
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--card);
+  font-size: var(--fs-md);
 }
 .field textarea {
   min-height: 70px;
@@ -335,8 +454,8 @@ h3 {
 }
 .field .err {
   color: var(--red);
-  font-size: 0.8rem;
-  margin-top: 4px;
+  font-size: var(--fs-xs);
+  margin-top: var(--sp-1);
 }
 .field-row {
   display: grid;
@@ -367,9 +486,9 @@ h3 {
 
 .chips {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding-bottom: var(--sp-1);
   scrollbar-width: none;
 }
 .chips::-webkit-scrollbar {
@@ -382,7 +501,7 @@ h3 {
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--card);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 .chip.on {
   background: var(--green);
@@ -392,9 +511,9 @@ h3 {
 
 .pill {
   display: inline-block;
-  padding: 2px 8px;
+  padding: 2px var(--sp-2);
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 .pill.ok {
@@ -429,8 +548,8 @@ h3 {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 14px;
-  margin-top: 8px;
-  font-size: 0.8rem;
+  margin-top: var(--sp-2);
+  font-size: var(--fs-xs);
 }
 .legend i {
   display: inline-block;
@@ -457,7 +576,7 @@ h3 {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 .tabbar a.on {
@@ -492,10 +611,10 @@ h3 {
   height: 4px;
   background: var(--line);
   border-radius: 2px;
-  margin: 0 auto 12px;
+  margin: 0 auto var(--sp-3);
 }
 .sheet h2 {
-  margin-bottom: 12px;
+  margin-bottom: var(--sp-3);
 }
 
 .banner {
@@ -504,7 +623,7 @@ h3 {
   gap: 10px;
   padding: 10px 14px;
   border-radius: 12px;
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 .banner.warn {
   background: var(--amber-soft);
@@ -516,13 +635,13 @@ h3 {
 }
 .banner .btn {
   min-height: 36px;
-  padding: 6px 12px;
+  padding: 6px var(--sp-3);
 }
 
 .empty {
   text-align: center;
   color: var(--muted);
-  padding: 28px 16px;
+  padding: 28px var(--sp-4);
 }
 .toast {
   position: fixed;
@@ -531,9 +650,9 @@ h3 {
   bottom: calc(var(--tab-h) + 20px + env(safe-area-inset-bottom, 0px));
   background: var(--ink);
   color: #fff;
-  padding: 10px 16px;
+  padding: 10px var(--sp-4);
   border-radius: 999px;
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
   z-index: 30;
 }
 .timeline {
@@ -547,28 +666,35 @@ h3 {
   gap: 10px;
   padding: 10px 0;
   border-top: 1px solid var(--line);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 .timeline li:first-child {
   border-top: 0;
 }
 .timeline .d {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 
 /* Batch on track (growth curve) */
 .tiles.three {
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .tiles.three .tile {
-  padding: 10px 8px;
+  padding: 10px var(--sp-2);
   min-height: 84px;
 }
 .tile .value.verdict {
-  font-size: 0.98rem;
+  font-size: var(--fs-sm);
   line-height: 1.25;
+}
+.tiles.three .tile .label,
+.tiles.three .tile .sub {
+  font-size: var(--fs-xs);
+}
+.tiles.three .tile .sub {
+  white-space: normal;
 }
 .tile .value.ok {
   color: var(--green);
@@ -591,7 +717,7 @@ h3 {
   margin-bottom: 6px;
 }
 .curve-grid .h {
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 .curve-grid input {
@@ -615,11 +741,11 @@ h3 {
 .calc-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 .calc-table th,
 .calc-table td {
-  padding: 7px 4px;
+  padding: 7px var(--sp-1);
   border-top: 1px solid var(--line);
   text-align: right;
   vertical-align: top;
@@ -627,7 +753,7 @@ h3 {
 .calc-table th {
   font-weight: 600;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   border-top: 0;
 }
 .calc-table th:first-child,
@@ -650,12 +776,12 @@ h3 {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--sp-3);
   padding: 3px 0;
 }
 .kv .k {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 .kv .v {
   text-align: right;
@@ -667,12 +793,12 @@ h3 {
   color: var(--muted);
 }
 .tile .value.perkg {
-  font-size: 1.15rem;
+  font-size: var(--fs-lg);
 }
 .day-input {
   width: 72px;
   min-height: 36px;
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--card);
@@ -711,7 +837,7 @@ h3 {
   align-items: center;
   text-align: center;
   touch-action: pan-y;
-  padding: 8px 0;
+  padding: var(--sp-2) 0;
 }
 .walk-art {
   width: 100%;
@@ -720,12 +846,12 @@ h3 {
   margin-bottom: 20px;
 }
 .walk-body h2 {
-  font-size: 1.3rem;
+  font-size: var(--fs-lg);
   margin-bottom: 10px;
 }
 .walk-body p {
   color: var(--muted);
-  font-size: 1rem;
+  font-size: var(--fs-md);
   line-height: 1.5;
   margin: 0;
   max-width: 340px;
@@ -733,8 +859,8 @@ h3 {
 .walk-dots {
   display: flex;
   justify-content: center;
-  gap: 8px;
-  margin: 12px 0 16px;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0 var(--sp-4);
 }
 .walk-dots i {
   display: block;
@@ -754,10 +880,10 @@ h3 {
 .or {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--sp-3);
   color: var(--muted);
-  font-size: 0.8rem;
-  margin-bottom: 12px;
+  font-size: var(--fs-xs);
+  margin-bottom: var(--sp-3);
 }
 .or::before,
 .or::after {
@@ -773,11 +899,11 @@ h3 {
 .banner.col {
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .banner.col .btn.ghost {
   min-height: 32px;
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
   color: inherit;
 }
 .banner.col .btn.block {
@@ -803,8 +929,8 @@ h3 {
   align-self: stretch;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   min-height: 56px;
   text-align: start;
 }
@@ -813,7 +939,7 @@ h3 {
 }
 .prose p {
   margin: 0 0 10px;
-  font-size: 0.95rem;
+  font-size: var(--fs-sm);
   line-height: 1.5;
 }
 .prose p:last-child {
@@ -822,8 +948,8 @@ h3 {
 
 /* Correctable logs (backlog item 6): Today list, tappable timeline rows, four-way segment */
 .seg.compact button {
-  font-size: 0.8rem;
-  padding: 0 4px;
+  font-size: var(--fs-xs);
+  padding: 0 var(--sp-1);
   min-height: 38px;
   white-space: nowrap;
   flex: 1 1 0;
@@ -831,7 +957,10 @@ h3 {
 }
 .list.today li .title {
   font-weight: 600;
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .list.today li .title .what {
   font-weight: 400;
@@ -859,7 +988,7 @@ h3 {
 }
 .timeline .who {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 .timeline .chev {
   color: var(--muted);
@@ -872,7 +1001,7 @@ h3 {
 /* Daily-use fixes (backlog item 7): Today / Yesterday / date row on the Today tab */
 .day-row {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: center;
 }
 .day-row .chip {
@@ -882,11 +1011,11 @@ h3 {
   flex: 1 1 0;
   min-width: 0;
   min-height: 40px;
-  padding: 0 12px;
+  padding: 0 var(--sp-3);
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--card);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 .day-row input[type='date'].on {
   border-color: var(--green);
@@ -903,15 +1032,15 @@ h3 {
   width: 100%;
 }
 .sched-card .group-head {
-  font-size: 0.76rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  margin-bottom: 4px;
+  margin-bottom: var(--sp-1);
 }
 .sched-card .sched-row {
-  padding: 8px 0;
+  padding: var(--sp-2) 0;
   border-top: 1px solid var(--line);
 }
 .sched-card .sched-row:first-of-type {
@@ -921,10 +1050,10 @@ h3 {
   overflow-wrap: anywhere;
 }
 .plan-card h2 {
-  font-size: 1rem;
+  font-size: var(--fs-md);
 }
 .plan-src {
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -936,7 +1065,7 @@ h3 {
 .ration-row {
   display: grid;
   grid-template-columns: 1fr 88px 44px;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: start;
 }
 .ration-row .btn {
@@ -951,14 +1080,14 @@ h3 {
 /* Item 10: crash and report */
 .crash-card {
   text-align: center;
-  padding: 28px 16px;
+  padding: 28px var(--sp-4);
 }
 .crash-card h2 {
-  margin-bottom: 8px;
+  margin-bottom: var(--sp-2);
 }
 .crash-card p {
   color: var(--muted);
-  margin-bottom: 16px;
+  margin-bottom: var(--sp-4);
 }
 .crash-card .btn-row {
   flex-wrap: wrap;
@@ -971,10 +1100,10 @@ h3 {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 10px;
-  margin: 8px 0 12px;
+  margin: var(--sp-2) 0 var(--sp-3);
   max-height: 40vh;
   overflow: auto;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -986,7 +1115,7 @@ h3 {
   position: sticky;
   top: env(safe-area-inset-top, 0px);
   z-index: 15;
-  padding: 8px 16px 0;
+  padding: var(--sp-2) var(--sp-4) 0;
   max-width: 640px;
   margin: 0 auto;
 }
@@ -999,12 +1128,12 @@ h3 {
   white-space: nowrap;
 }
 .install-card h2 {
-  font-size: 1rem;
+  font-size: var(--fs-md);
   margin: 0;
 }
 .install-card .btn.ghost {
   min-height: 32px;
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
   color: var(--muted);
 }
 .install-card p {
@@ -1015,17 +1144,88 @@ h3 {
   margin-top: 10px;
 }
 .privacy .prose h2 {
-  font-size: 1rem;
+  font-size: var(--fs-md);
   margin: 0 0 6px;
 }
 .privacy .prose-links {
   margin: 0;
   padding-left: 18px;
-  font-size: 0.95rem;
+  font-size: var(--fs-sm);
   line-height: 1.6;
 }
 .privacy .prose a {
   color: var(--green);
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/* Item 12 foundations: date and photo controls (DateField / PhotoField in ui.tsx).
+
+   Dates. Chromium renders a native date input in the format of the BROWSER's UI
+   language, not the page's: `lang="en-GB"` on the input and `locale: 'en-GB'` on the
+   context both still show mm/dd/yyyy (measured 2026-09-16 in the preinstalled
+   Chromium). So DateField keeps the native input for the picker and paints its own
+   dd/mm/yyyy reading on top of the native text. The overlay takes no pointer events,
+   so taps still reach the input, and it hides on focus so the real editable segments
+   show while the field is being typed into. */
+.field input[type='date'] {
+  min-height: 46px;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.field input[type='date']::-webkit-calendar-picker-indicator {
+  opacity: 0.55;
+  cursor: pointer;
+}
+.datefield {
+  position: relative;
+}
+.datefield > .datefield-view {
+  position: absolute;
+  inset: 1px 34px 1px 1px;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--sp-3);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.datefield > .datefield-view.empty {
+  color: var(--muted);
+}
+.datefield:focus-within > .datefield-view {
+  display: none;
+}
+
+/* Photo. A labelled "Add photo" button instead of the browser's grey Choose File, with
+   a thumbnail and Remove once a picture is chosen. The file input stays in the DOM with
+   the same type/accept/capture semantics, only visually hidden, so screen readers and
+   the browser tests still find it by its label. */
+.photofield {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.photofield input[type='file'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.photofield .thumb {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--green-soft);
+  object-fit: cover;
 }

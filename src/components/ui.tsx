@@ -1,13 +1,82 @@
-import { useEffect, type ReactNode, type SelectHTMLAttributes, type InputHTMLAttributes } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type InputHTMLAttributes,
+} from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { money } from '../lib/format'
+import { dateDisplay, money } from '../lib/format'
 
-export function PageHead({ title, back, right }: { title: string; back?: boolean; right?: ReactNode }) {
+/**
+ * Icons a page header action can use. Same inline-SVG style as the tab bar: a 24-box
+ * stroked path that takes its colour from the button.
+ */
+export const headIcons = {
+  add: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  ),
+  edit: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M4 20h4l10-10-4-4L4 16z" />
+      <path d="M14 6l4 4" />
+    </svg>
+  ),
+  list: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
+    </svg>
+  ),
+  share: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="M12 16V4M8 8l4-4 4 4" />
+      <path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" />
+    </svg>
+  ),
+  settings: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6l1.4 1.4m10 10l1.4 1.4m0-12.8l-1.4 1.4m-10 10l-1.4 1.4" />
+    </svg>
+  ),
+} as const
+
+export interface HeadAction {
+  icon: keyof typeof headIcons
+  /** Accessible name of the button: what the old text button said, e.g. "Add feed item". */
+  label: string
+  onClick: () => void
+  primary?: boolean
+  disabled?: boolean
+}
+
+/**
+ * A page header: the title takes the full width and truncates on one line; up to two
+ * compact 44px icon buttons sit beside it. Prefer `actions` over `right`: two text
+ * buttons beside a title wrap the title at 360 px, which is what `actions` exists to
+ * stop. Each action's `label` becomes the button's aria-label, so a page can swap a
+ * text button for an icon without changing what getByRole('button', { name }) finds.
+ */
+export function PageHead({
+  title,
+  back,
+  right,
+  actions,
+}: {
+  title: string
+  back?: boolean
+  right?: ReactNode
+  actions?: HeadAction[]
+}) {
   const nav = useNavigate()
   return (
     <div className="page-head">
-      <div className="row">
+      <div className="head-title">
         {back && (
           <button className="back" aria-label="back" onClick={() => nav(-1)}>
             ‹
@@ -15,7 +84,24 @@ export function PageHead({ title, back, right }: { title: string; back?: boolean
         )}
         <h1>{title}</h1>
       </div>
-      {right}
+      {(actions?.length || right) && (
+        <div className="head-actions">
+          {actions?.map((a) => (
+            <button
+              key={a.label}
+              type="button"
+              className={'icon-btn' + (a.primary ? ' primary' : '')}
+              aria-label={a.label}
+              title={a.label}
+              disabled={a.disabled}
+              onClick={a.onClick}
+            >
+              {headIcons[a.icon]}
+            </button>
+          ))}
+          {right}
+        </div>
+      )}
     </div>
   )
 }
@@ -45,8 +131,99 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} />
 }
 
+/**
+ * A number field for money, weights and counts. It opens the decimal keypad and shows a
+ * "done" return key. Pass an empty string for "not filled in yet" — never the string
+ * "0", which reads as a real answer the farmer then has to clear.
+ */
 export function NumberInput(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input type="number" inputMode="decimal" step="any" min="0" {...props} />
+  return <input type="number" inputMode="decimal" enterKeyHint="done" step="any" min="0" {...props} />
+}
+
+/**
+ * A date field. The native input keeps the picker and the value stays ISO (yyyy-mm-dd),
+ * but the value is read back as dd/mm/yyyy: Chromium shows mm/dd/yyyy whatever the page
+ * or element language says, so the reading is painted over the native text and hides
+ * while the field has focus. Drop-in for a bare <input type="date"> inside <Field>.
+ */
+export function DateField(props: InputHTMLAttributes<HTMLInputElement>) {
+  const { value, className, ...rest } = props
+  const iso = typeof value === 'string' ? value : ''
+  const shown = dateDisplay(iso)
+  return (
+    <div className="datefield">
+      <input type="date" className={className} value={value} {...rest} />
+      <span className={'datefield-view' + (shown ? '' : ' empty')} aria-hidden="true">
+        {shown || 'dd/mm/yyyy'}
+      </span>
+    </div>
+  )
+}
+
+/**
+ * A photo field: an "Add photo" button instead of the browser's grey Choose File, and a
+ * thumbnail with Remove once a picture is chosen. The file input keeps its type, accept
+ * and capture semantics and stays labelled, only visually hidden.
+ *
+ * AnimalForm adopts it by replacing its <input type="file"> block with:
+ *   <PhotoField label={...} value={v.photo} onPick={async (f) => set('photo', await shrinkPhoto(f))}
+ *               onClear={() => set('photo', undefined)} />
+ */
+export function PhotoField({
+  label,
+  value,
+  onPick,
+  onClear,
+  hint,
+}: {
+  label: string
+  value?: Blob | string
+  onPick: (file: File) => void | Promise<void>
+  onClear: () => void
+  hint?: string
+}) {
+  const { t } = useTranslation()
+  const ref = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const src = useMemo(() => (value instanceof Blob ? URL.createObjectURL(value) : (value ?? '')), [value])
+  useEffect(() => {
+    if (value instanceof Blob && src) return () => URL.revokeObjectURL(src)
+  }, [value, src])
+  return (
+    // Not a <label>: a label would re-open the file picker when Remove is tapped.
+    <div className="field">
+      <span>{label}</span>
+      <div className="photofield">
+        <input
+          ref={ref}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={async (e) => {
+            const f = e.target.files?.[0]
+            if (!f) return
+            setBusy(true)
+            try {
+              await onPick(f)
+            } finally {
+              setBusy(false)
+              e.target.value = ''
+            }
+          }}
+        />
+        {src && <img className="thumb" src={src} alt="" />}
+        <button type="button" className="btn" disabled={busy} onClick={() => ref.current?.click()}>
+          {t('common.addPhoto')}
+        </button>
+        {src && (
+          <button type="button" className="btn ghost" onClick={onClear}>
+            {t('common.remove')}
+          </button>
+        )}
+      </div>
+      {hint && <div className="hint">{hint}</div>}
+    </div>
+  )
 }
 
 export function Select({
