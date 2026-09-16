@@ -16,10 +16,11 @@ function nf(key: string, opts: Intl.NumberFormatOptions): Intl.NumberFormat {
   return f
 }
 
-/** Format paise as a currency string with no decimals. */
-export function money(paise: number, opts: { sign?: boolean } = {}): string {
+/** Format paise as a currency string with no decimals (or a fixed number of them). */
+export function money(paise: number, opts: { sign?: boolean; decimals?: number } = {}): string {
+  const d = opts.decimals ?? 0
   const rupees = Math.round(paise) / 100
-  const s = nf(`cur|${currency}`, { style: 'currency', currency, maximumFractionDigits: 0 }).format(Math.abs(rupees))
+  const s = nf(`cur|${currency}|${d}`, { style: 'currency', currency, minimumFractionDigits: d, maximumFractionDigits: d }).format(Math.abs(rupees))
   if (rupees < 0) return `-${s}`
   return opts.sign && rupees > 0 ? `+${s}` : s
 }
