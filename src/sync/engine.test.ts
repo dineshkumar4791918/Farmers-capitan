@@ -5,7 +5,7 @@ import { softDelete } from '../db/db'
 import { RPC } from './contract'
 import { SyncEngine, SyncError } from './engine'
 import { FakeServer } from './fakeServer'
-import { assertWorkerTrafficClean, freshDb, OWNER, runDoneLine, sleep, WORKER, workerTraffic } from './testScenario'
+import { assertWorkerTrafficClean, freshDb, OWNER, runCorrectionScenario, runDoneLine, sleep, WORKER, workerTraffic } from './testScenario'
 
 function server(): FakeServer {
   const s = new FakeServer()
@@ -17,6 +17,13 @@ describe('sync engine against the in-memory server', () => {
   it('owner and worker log feed offline, sync, and both see both entries; the worker never receives money', async () => {
     const s = server()
     await runDoneLine((u) => s.as(u))
+    const { pulls, pushes } = workerTraffic(s.calls)
+    assertWorkerTrafficClean(pulls, pushes)
+  })
+
+  it('a worker corrects a wrong quantity before syncing; the owner sees the corrected row with the worker as author; the owner\'s rows stay read-only for the worker', async () => {
+    const s = server()
+    await runCorrectionScenario((u) => s.as(u))
     const { pulls, pushes } = workerTraffic(s.calls)
     assertWorkerTrafficClean(pulls, pushes)
   })

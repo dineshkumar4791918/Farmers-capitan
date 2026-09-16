@@ -1,29 +1,32 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Snapshot } from '../calc/snapshot'
 import { dateShort, money, num } from '../lib/format'
 import { Empty } from './ui'
 import { feedCoster } from '../calc/feed'
 import { useIsOwner } from '../sync/role'
+import type { LogEntry } from '../db/logs'
+import { entryText, LogEditor, useLogAuthor } from './LogEditor'
 
-interface Ev { date: string; text: string; amt?: string; key: string }
+interface Ev { date: string; text: string; amt?: string; key: string; entry?: LogEntry; who?: string }
 
+/** Every event of an animal or batch, newest first. Logged entries open the correction sheet when tapped. */
 export function Timeline({ s, type, id }: { s: Snapshot; type: 'animal' | 'batch'; id: string }) {
   const { t } = useTranslation()
   const isOwner = useIsOwner()
+  const { label } = useLogAuthor()
+  const [editing, setEditing] = useState<LogEntry | null>(null)
   const costOf = feedCoster(s)
   const ev: Ev[] = []
-  const feedName = (fid: string) => s.feedItems.find((f) => f.id === fid)?.name ?? '?'
-  const penName = (pid?: string) => s.pens.find((p) => p.id === pid)?.name ?? t('common.none')
-  for (const l of s.feedLogs) if (l.targetType === type && l.targetId === id)
-    ev.push({ key: l.id, date: l.date, text: `${t(`session.${l.session}`)} · ${feedName(l.feedItemId)} ${num(l.qty)}`, amt: money(-costOf(l)) })
-  for (const w of s.weightLogs) if (w.targetType === type && w.targetId === id)
-    ev.push({ key: w.id, date: w.date, text: `${t('log.weight')} ${num(w.weightKg)} kg${w.method === 'estimate' ? ` (${t('log.estimate')})` : ''}` })
-  for (const o of s.outputLogs) if (o.targetType === type && o.targetId === id)
-    ev.push({ key: o.id, date: o.date, text: `${t(`log.${o.type}`)} ${num(o.qty)} ${t(`units.${o.unit}`)} · ${t(`log.${o.disposition === 'fed_back' ? 'fedBack' : o.disposition}`)}`, amt: o.disposition === 'sold' ? money(o.qty * (o.pricePerUnit ?? 0)) : undefined })
-  for (const h of s.healthLogs) if (h.targetType === type && h.targetId === id)
-    ev.push({ key: h.id, date: h.date, text: `${t(`health.${h.type}`)} · ${h.name}${h.nextDueDate ? ` · ${t('health.nextDue')} ${dateShort(h.nextDueDate)}` : ''}`, amt: h.cost ? money(-h.cost) : undefined })
-  for (const m of s.penMoves) if (m.targetType === type && m.targetId === id)
-    ev.push({ key: m.id, date: m.date, text: `${t('detail.movePen')}: ${penName(m.fromPenId)} → ${penName(m.penId)}` })
+  const add = (entry: LogEntry, amt?: string) => {
+    const x = entryText(s, entry, t)
+    ev.push({ key: entry.row.id, date: entry.row.date, text: x.session ? `${x.session} · ${x.what}` : x.what, amt, entry, who: label(entry.row) })
+  }
+  for (const l of s.feedLogs) if (l.targetType === type && l.targetId === id) add({ kind: 'feed', row: l }, money(-costOf(l)))
+  for (const w of s.weightLogs) if (w.targetType === type && w.targetId === id) add({ kind: 'weight', row: w })
+  for (const o of s.outputLogs) if (o.targetType === type && o.targetId === id) add({ kind: 'output', row: o }, o.disposition === 'sold' ? money(o.qty * (o.pricePerUnit ?? 0)) : undefined)
+  for (const h of s.healthLogs) if (h.targetType === type && h.targetId === id) add({ kind: 'health', row: h }, h.cost ? money(-h.cost) : undefined)
+  for (const m of s.penMoves) if (m.targetType === type && m.targetId === id) add({ kind: 'penMove', row: m })
   for (const e of s.expenses) if (e.targetType === type && e.targetId === id)
     ev.push({ key: e.id, date: e.periodStart, text: t(`expenses.${e.category}`), amt: money(-e.amount) })
   if (type === 'animal') {
@@ -43,15 +46,23 @@ export function Timeline({ s, type, id }: { s: Snapshot; type: 'animal' | 'batch
   if (type === 'batch') {
     const b = s.batches.find((x) => x.id === id)
     if (b) ev.push({ key: 'entry', date: b.entryDate, text: `${t('animals.purchased')} · ${b.initialCount} ${t('common.count')}`, amt: b.purchasePrice ? money(-b.purchasePrice) : undefined })
+    for (const e of s.batchEvents) if (e.batchId === id) add({ kind: 'batchEvent', row: e }, e.price ? money(e.price) : undefined)
   }
-  if (type === 'batch') for (const b of s.batchEvents) if (b.batchId === id)
-    ev.push({ key: b.id, date: b.date, text: `${t(`batchEvent.${b.type}`)} ${b.count}${b.totalWeightKg ? ` · ${num(b.totalWeightKg)} kg` : ''}`, amt: b.price ? money(b.price) : undefined })
   if (!isOwner) for (const e of ev) e.amt = undefined // workers never see amounts
   ev.sort((a, b) => b.date.localeCompare(a.date))
   if (!ev.length) return <Empty text={t('detail.noData')} />
   return (
-    <ul className="timeline">
-      {ev.map((e) => <li key={e.key}><span className="d">{dateShort(e.date)}</span><span>{e.text}</span><span className="right">{e.amt}</span></li>)}
-    </ul>
+    <>
+      <ul className="timeline">
+        {ev.map((e) => (
+          <li key={e.key} className={e.entry ? 'clickable' : ''} onClick={e.entry ? () => setEditing(e.entry!) : undefined} role={e.entry ? 'button' : undefined}>
+            <span className="d">{dateShort(e.date)}</span>
+            <span>{e.text}{e.who && <span className="who"> · {t('logs.by', { who: e.who })}</span>}</span>
+            <span className="right">{e.amt}{e.entry && <span className="chev">›</span>}</span>
+          </li>
+        ))}
+      </ul>
+      {editing && <LogEditor s={s} entry={editing} onClose={() => setEditing(null)} />}
+    </>
   )
 }

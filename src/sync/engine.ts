@@ -31,6 +31,8 @@ export interface SyncStatus {
   at?: string
   /** Rows the server refused in the last run (reverted locally). */
   rejected?: PushRejection[]
+  /** Local rows not yet pushed (updatedAt after lastPushedAt), refreshed after every local write and every run. */
+  pendingCount?: number
 }
 
 export class SyncError extends Error {
@@ -137,13 +139,29 @@ export class SyncEngine {
 
       await this.db.syncState.update(farmId, { lastPulledAt: pull.server_time, dirty: this.db.dirty })
       const outcome = { pushed: result.applied, rejected: result.rejected, pulled: applied, serverTime: pull.server_time }
-      this.setStatus({ state: 'ok', at: this.now().toISOString(), rejected: result.rejected.length ? result.rejected : undefined })
+      const pendingCount = await this.countPending(farmId)
+      this.setStatus({ state: 'ok', at: this.now().toISOString(), rejected: result.rejected.length ? result.rejected : undefined, pendingCount })
       return outcome
     } catch (e) {
       const err = this.classify(e)
       this.setStatus({ ...this.status, state: err.kind, message: err.message })
       throw err
     }
+  }
+
+  /** Number of local rows still to be pushed (what the next push would send). 0 when the farm is not linked. */
+  async countPending(farmId?: string): Promise<number> {
+    const state = farmId ? await this.db.syncState.get(farmId) : await this.linked()
+    if (!state) return 0
+    const changes = await this.collectChanges(state.farmId, state)
+    return Object.values(changes).reduce((n, rows) => n + (rows?.length ?? 0), 0)
+  }
+
+  /** Recounts the pending rows and publishes the count in the status (after a local write or a failed run). */
+  async refreshPendingCount(): Promise<number> {
+    const pendingCount = await this.countPending()
+    if (pendingCount !== this.status.pendingCount) this.setStatus({ ...this.status, pendingCount })
+    return pendingCount
   }
 
   /** Rows changed since the last push, table by table in contract order, as push_changes input. */

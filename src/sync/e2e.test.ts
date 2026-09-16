@@ -8,7 +8,7 @@ import schemaSql from '../../supabase/schema.sql?raw'
 import functionsSql from '../../supabase/functions.sql?raw'
 import { RPC } from './contract'
 import type { SyncApi } from './engine'
-import { assertWorkerTrafficClean, OWNER, runDoneLine, WORKER, workerTraffic, type User } from './testScenario'
+import { assertWorkerTrafficClean, OWNER, runCorrectionScenario, runDoneLine, WORKER, workerTraffic, type User } from './testScenario'
 
 const AUTH_STUB = `
   create schema if not exists auth;
@@ -76,5 +76,9 @@ describe('sync engine against the real SQL in PGlite', () => {
     await runDoneLine(pgliteApi)
     const { pulls, pushes } = workerTraffic(calls)
     assertWorkerTrafficClean(pulls, pushes)
+  }, 60_000)
+
+  it('a worker corrects a wrong quantity and the owner sees it; the server refuses the worker\'s edit of the owner\'s row', async () => {
+    await runCorrectionScenario(pgliteApi)
   }, 60_000)
 })
