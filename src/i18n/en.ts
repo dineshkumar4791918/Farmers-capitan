@@ -147,6 +147,21 @@ export const en = {
     costingSheep_one: '{{count}} sheep costing more than it gains', costingSheep_other: '{{count}} sheep costing more than they gain',
     homeNoRate: 'Set the goat market rate to see which goats to sell.', homeStale: 'Goat market rate is {{days}} days old.',
   },
+  breakeven: {
+    title: 'Cost per kilo', perKg: 'Cost per live kilo', perKgSold: 'Cost per kilo sold', today: 'Today', dayN: 'Day {{n}}',
+    afterShared: 'after shared costs', beforeShared: 'before shared costs', perKgUnit: '/kg',
+    noWeight: 'Log an average weight to get the cost per kilo.', noKilos: 'No live kilos on hand.',
+    costToDate: 'Cost to date', liveKg: 'Live kilos on hand', soldKg: 'Kilos sold', birds: 'birds',
+    projected: 'Projected', saleDay: 'Sale day', onSaleDay: 'On sale day', extraFeed: 'Feed still to give', projectedCost: 'Projected cost',
+    noCurve: 'Choose a growth curve for this batch (Edit) to project a sale day.',
+    assumptions: 'Assumes birds follow the {{curve}} curve for weight, feed and deaths from today, feed at {{rate}}/kg{{source}}, and shared costs continue at today\'s daily rate.',
+    rateFromFarm: ' (farm average)', rateUnknown: ' (no feed cost known yet: log kg feed or a purchase)',
+    calculator: 'Sale calculator', rate: "Buyer's rate per kg live weight", enterRate: 'Enter the rate to see revenue and profit.',
+    revenue: 'Revenue', cost: 'Cost', profit: 'Profit', margin: 'Margin', breakEven: 'Break-even rate',
+    calcHint: 'Break-even rate = cost per live kilo after shared costs. Sales already made from this batch are not deducted.',
+    prefillHint: 'Weight = birds × last average weight ({{kg}} kg); price = weight × the rate from the sale calculator. Both can be changed.',
+    prefillNoRate: 'Weight = birds × last average weight ({{kg}} kg). Enter a rate in the sale calculator to pre-fill the price too.',
+  },
 }
 
 type DeepString<T> = { [K in keyof T]: T[K] extends string ? string : DeepString<T[K]> }
