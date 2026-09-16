@@ -150,3 +150,25 @@ h3 { font-size: 0.95rem; }
 .kv .v .small { display: block; font-weight: 400; color: var(--muted); }
 .tile .value.perkg { font-size: 1.15rem; }
 .day-input { width: 72px; min-height: 36px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); text-align: center; font-weight: 600; }
+
+/* Distribution: walkthrough, demo farm, feedback, privacy */
+.walk { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; padding: calc(12px + env(safe-area-inset-top, 0px)) 20px calc(20px + env(safe-area-inset-bottom, 0px)); max-width: 640px; margin: 0 auto; overflow-y: auto; }
+.walk-top { display: flex; align-items: center; justify-content: space-between; }
+.walk-top .btn { min-height: 40px; padding: 6px 10px; color: var(--muted); }
+.walk-body { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; touch-action: pan-y; padding: 8px 0; }
+.walk-art { width: 100%; max-width: 280px; height: auto; margin-bottom: 20px; }
+.walk-body h2 { font-size: 1.3rem; margin-bottom: 10px; }
+.walk-body p { color: var(--muted); font-size: 1rem; line-height: 1.5; margin: 0; max-width: 340px; }
+.walk-dots { display: flex; justify-content: center; gap: 8px; margin: 12px 0 16px; }
+.walk-dots i { display: block; width: 8px; height: 8px; border-radius: 4px; background: var(--line); transition: width 0.2s; }
+.walk-dots i.on { background: var(--green); width: 22px; }
+.demo-start { margin-top: 20px; }
+.or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 0.8rem; margin-bottom: 12px; }
+.or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.banner.info { background: #e6eef8; color: #2c4a73; }
+.banner.col { flex-direction: column; align-items: stretch; gap: 8px; }
+.banner.col .btn.ghost { min-height: 32px; padding: 4px 8px; color: inherit; }
+.banner.col .btn.block { min-height: 40px; }
+.list li .linkish { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.prose p { margin: 0 0 10px; font-size: 0.95rem; line-height: 1.5; }
+.prose p:last-child { margin-bottom: 0; }

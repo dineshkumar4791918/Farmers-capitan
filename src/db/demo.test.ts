@@ -1,0 +1,108 @@
+import 'fake-indexeddb/auto'
+import { describe, expect, it } from 'vitest'
+import { db, TABLE_NAMES } from './db'
+import { buildDemoFarm, DEMO_FARM_ID, seedDemoFarm } from './demo'
+import { wipeAllTables } from './wipe'
+import { computeFarm } from '../calc/summary'
+import { computeSellSignals } from '../calc/sellSignal'
+import { checkBatch } from '../calc/growthCurve'
+import { dueHealthItems } from '../calc/health'
+import type { Snapshot } from '../calc/snapshot'
+
+const TODAY = '2026-09-16'
+
+function snapshotOf(today: string): Snapshot {
+  const d = buildDemoFarm(today, 'en')
+  return { ...d, farm: d.farms[0], today }
+}
+
+describe('demo farm seed', () => {
+  it('seeds every table with the expected counts and marks the farm as demo', async () => {
+    await seedDemoFarm(TODAY, 'ta')
+    const counts: Record<string, number> = {}
+    for (const n of TABLE_NAMES) counts[n] = await db.table(n).count()
+    expect(counts.farms).toBe(1)
+    expect(counts.pens).toBe(2)
+    expect(counts.animals).toBe(6)
+    expect(counts.batches).toBe(1)
+    expect(counts.batchEvents).toBe(3)
+    expect(counts.feedItems).toBe(2)
+    expect(counts.feedPurchases).toBe(4)
+    expect(counts.feedLogs).toBeGreaterThan(100)
+    expect(counts.weightLogs).toBeGreaterThan(20)
+    expect(counts.outputLogs).toBeGreaterThan(10)
+    expect(counts.healthLogs).toBe(2)
+    expect(counts.expenses).toBe(1)
+    expect(counts.breedings).toBe(1)
+    const farm = await db.farms.get(DEMO_FARM_ID)
+    expect(farm?.demo).toBe(true)
+    expect(farm?.language).toBe('ta')
+    expect(farm?.name).toBe('Demo farm')
+  })
+
+  it('is deterministic and relative to today', () => {
+    const a = buildDemoFarm(TODAY)
+    const b = buildDemoFarm(TODAY)
+    expect(a).toEqual(b)
+    expect(a.batches[0].entryDate).toBe('2026-08-23')
+    const c = buildDemoFarm('2027-01-01')
+    expect(c.batches[0].entryDate).toBe('2026-12-08')
+    // Every row belongs to the demo farm and every id is unique.
+    const ids = new Set<string>()
+    for (const n of TABLE_NAMES) {
+      for (const row of a[n] as { id: string; farmId?: string }[]) {
+        expect(ids.has(row.id)).toBe(false); ids.add(row.id)
+        if (n !== 'farms') expect(row.farmId).toBe(DEMO_FARM_ID)
+      }
+    }
+  })
+
+  it('has one goat sold for meat and one born on the farm with a mother link', () => {
+    const s = snapshotOf(TODAY)
+    const sold = s.animals.filter((a) => a.status === 'sold' && a.exitType === 'meat')
+    expect(sold).toHaveLength(1)
+    expect(sold[0].exitPrice).toBeGreaterThan(0)
+    const born = s.animals.filter((a) => a.entryType === 'born')
+    expect(born).toHaveLength(1)
+    expect(s.animals.some((a) => a.id === born[0].motherId)).toBe(true)
+    expect(s.breedings[0].motherId).toBe(born[0].motherId)
+  })
+
+  it('computes a farm summary, sell signals and an on-track verdict without throwing', () => {
+    const s = snapshotOf(TODAY)
+    const f = computeFarm(s)
+    expect(f.activeAnimals).toBe(5)
+    expect(f.activeBatches).toBe(1)
+    expect(f.activeBirds).toBe(196)
+    expect(f.feedLoggedToday.morning).toBe(true)
+    expect(f.feedLoggedToday.evening).toBe(false)
+    expect(f.totalRevenue).toBeGreaterThan(0)
+
+    // Sell signal: at least one goat has two usable weighings in the window and the rate is set.
+    const signals = computeSellSignals(s)
+    const withVerdict = [...signals.values()].filter((sig) => sig.verdict !== 'noData')
+    expect(withVerdict.length).toBeGreaterThan(0)
+    expect(withVerdict.some((sig) => sig.verdict === 'costing')).toBe(true)
+    expect(withVerdict.some((sig) => sig.verdict === 'paying')).toBe(true)
+
+    // Batch: weekly weights and a verdict against the Cobb 500 curve.
+    const batch = s.batches[0]
+    expect(s.weightLogs.filter((w) => w.targetType === 'batch' && w.targetId === batch.id)).toHaveLength(4)
+    const ot = checkBatch(s, batch, f.targets.get(`batch:${batch.id}`))
+    expect(ot?.weight.verdict).toBe('warn')
+    expect(ot?.mortality.verdict).toBe('ok')
+    expect(ot?.fcr.verdict).toBeDefined()
+    expect(ot?.fcr.verdict).not.toBe('bad')
+
+    // Health reminder appears on Home.
+    expect(dueHealthItems(s).length).toBeGreaterThan(0)
+  })
+
+  it('wipe leaves every table empty', async () => {
+    await seedDemoFarm(TODAY)
+    expect(await db.animals.count()).toBeGreaterThan(0)
+    await wipeAllTables()
+    for (const n of TABLE_NAMES) expect(await db.table(n).count(), n).toBe(0)
+    expect(await db.farms.toCollection().first()).toBeUndefined()
+  })
+})

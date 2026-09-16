@@ -62,10 +62,14 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 
 22. **Cost per kilo and break-even price** (D2): the batch page of every chicken, duck or quail batch shows a "Cost per kilo" card with cost to date (before and after shared costs), live kilos on hand (current count × last average sample weight) and **cost per live kilo** = cost to date ÷ live kilos on hand, after shared costs with the before-shared figure in smaller text; it is blank with a prompt until a weight is logged, and a closed batch with nothing on hand divides by the kilos recorded on its sale events instead. Beside it the same figure is projected to an editable sale day (default: the last row of the batch's growth curve, 42 for Cobb 500) using the curve from today on: birds left after the curve's mortality, expected weight per bird, feed still to give from the cumulative FCR, feed priced at the batch's average feed cost per kg (else the farm's average kg feed price, else 0 and the card says so) and shared costs continued at today's daily rate; the assumptions are stated on the card and a batch without a curve gets a hint instead. A "Sale calculator" sheet takes the buyer's rate per kg live weight (remembered per farm on the phone) and shows live kilos, break-even rate, revenue, cost, profit and margin for today and for the sale day. "Sell birds" pre-fills total weight = birds × last average weight (recomputed as the count changes) and, when a rate was entered in the calculator, price = weight × rate; both stay editable.
 
+### Phase 5 – distribution
+
+23. **Distribution readiness** (built): a four-screen walkthrough after the farm is created (pens; animals vs batches; feed logging in three taps; backup), skippable, replayable from More; "Try with a demo farm" on the setup screen seeds a farm flagged `demo: true` (two pens, six goats over 90 days including one sold for meat and one born on the farm, a 24-day Cobb 500 batch with deaths and weekly weights, two feed items with purchases and a month of pen-level feed logs, milk, a deworming due soon, a farm-wide labour expense and a goat market rate) with a Home banner and "Delete demo and start my farm"; More → Send feedback opens a prefilled email or WhatsApp message (app version, farm counts, language, device); More → Privacy & data explains that data stays on the phone unless cloud backup is on, what the cloud stores, no analytics, no ads, and offers "Delete all data on this phone" (double confirmation) and, when signed in, "Delete my farm from the cloud"; a Capacitor Android wrapper (`android/`, `capacitor.config.ts`, `npm run cap:sync`) for the Play Store, documented in PLAY_STORE.md. Same web code, no schema change.
+
 ### Later
 
-23. Farm workers with limited access (needs record-level sync and roles).
-24. Photos in cloud and file backups.
+24. Farm workers with limited access (needs record-level sync and roles).
+25. Photos in cloud and file backups.
 
 ## 4. Formulas
 
