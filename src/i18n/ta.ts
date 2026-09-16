@@ -121,6 +121,8 @@ export const ta: Translation = {
     targetBy: 'சுமார் இந்த தேதியில் எட்டும்',
     targetNoGain: 'தேதியைக் கணிக்க இன்னொரு எடையைப் பதிவு செய்யவும்.',
     targetReached: 'இலக்கை எட்டிவிட்டது.',
+    photo: 'புகைப்படம்',
+    batchNameEg: 'பிராய்லர் தொகுதி 1',
   },
   detail: {
     adg: 'நாள் வளர்ச்சி',
@@ -215,6 +217,7 @@ export const ta: Translation = {
     count: 'எத்தனை',
     weight: 'மொத்த எடை',
     price: 'பெற்ற தொகை',
+    maxCount: 'அதிகபட்சம் {{n}}',
   },
   feed: {
     title: 'தீவன இருப்பு',
@@ -313,6 +316,7 @@ export const ta: Translation = {
     dueOn: 'தேதி',
     daysLate: 'நாட்கள் தாமதம்',
     inDays: 'இன்னும்',
+    nameEg: 'PPR, ஆல்பெண்டசோல்…',
   },
   breeding: {
     title: 'இனப்பெருக்கம்',

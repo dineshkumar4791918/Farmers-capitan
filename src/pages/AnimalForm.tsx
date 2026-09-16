@@ -5,12 +5,14 @@ import type { PageProps } from '../App'
 import { db } from '../db/db'
 import { findEntryWeightLog, saveAnimal } from '../db/animals'
 import { ANIMAL_SPECIES, type Animal, type AnimalSpecies } from '../db/types'
-import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
+import { DateField, Field, Input, NumberInput, PageHead, PhotoField, Select } from '../components/ui'
 import { fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
 
+/** Shrinks a picked photo to fit IndexedDB. An image the browser cannot decode is kept as it is. */
 async function shrinkPhoto(file: File): Promise<Blob> {
-  const bmp = await createImageBitmap(file)
+  const bmp = await createImageBitmap(file).catch(() => undefined)
+  if (!bmp) return file
   const max = 480
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height))
   const c = document.createElement('canvas')
@@ -36,7 +38,7 @@ export default function AnimalForm({ s }: PageProps) {
       penId: s.pens[0]?.id,
     },
   )
-  const [price, setPrice] = useState(fromPaise(existing?.purchasePrice ?? 0))
+  const [price, setPrice] = useState(fromPaise(existing?.purchasePrice))
   // The entry weight is a weight log, not a field of the row: show the one dated the entry date
   // (or the date of birth) when there is exactly one, so editing corrects it instead of adding.
   const [entryWeight, setEntryWeight] = useState(() => {
@@ -125,7 +127,7 @@ export default function AnimalForm({ s }: PageProps) {
           <Input value={v.breed ?? ''} onChange={(e) => set('breed', e.target.value)} />
         </Field>
         <Field label={t('animals.dob')}>
-          <Input type="date" value={v.dob ?? ''} max={s.today} onChange={(e) => set('dob', e.target.value)} />
+          <DateField value={v.dob ?? ''} max={s.today} onChange={(e) => set('dob', e.target.value)} />
         </Field>
       </div>
       <div className="field-row">
@@ -141,12 +143,7 @@ export default function AnimalForm({ s }: PageProps) {
           />
         </Field>
         <Field label={t('animals.entryDate')}>
-          <Input
-            type="date"
-            value={v.entryDate ?? ''}
-            max={s.today}
-            onChange={(e) => set('entryDate', e.target.value)}
-          />
+          <DateField value={v.entryDate ?? ''} max={s.today} onChange={(e) => set('entryDate', e.target.value)} />
         </Field>
       </div>
       <div className="field-row">
@@ -185,17 +182,12 @@ export default function AnimalForm({ s }: PageProps) {
           options={[{ value: '', label: t('common.none') }, ...s.pens.map((p) => ({ value: p.id, label: p.name }))]}
         />
       </Field>
-      <Field label={`Photo (${t('common.optional')})`}>
-        <input
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={async (e) => {
-            const f = e.target.files?.[0]
-            if (f) set('photo', await shrinkPhoto(f))
-          }}
-        />
-      </Field>
+      <PhotoField
+        label={`${t('animals.photo')} (${t('common.optional')})`}
+        value={v.photo}
+        onPick={async (f) => set('photo', await shrinkPhoto(f))}
+        onClear={() => set('photo', undefined)}
+      />
       <Field label={t('common.notes')}>
         <textarea value={v.notes ?? ''} onChange={(e) => set('notes', e.target.value)} />
       </Field>

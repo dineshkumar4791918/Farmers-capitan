@@ -5,7 +5,7 @@ import { recordBirth, saveMating } from '../db/breedings'
 import type { Snapshot } from '../calc/snapshot'
 import type { Animal, Breeding } from '../db/types'
 import { expectedDateFor, suggestKidTags, type NewbornSpec } from '../calc/breeding'
-import { Field, Input, NumberInput, Select, Sheet } from './ui'
+import { DateField, Field, Input, NumberInput, Select, Sheet } from './ui'
 import { useToast } from '../hooks/useToast'
 import { useBusy } from '../hooks/useBusy'
 import { dateShort } from '../lib/format'
@@ -36,8 +36,7 @@ export function MatingSheet({ s, mother, onClose }: { s: Snapshot; mother: Anima
     <Sheet open onClose={onClose} title={t('breeding.mating')}>
       <div className="field-row">
         <Field label={t('breeding.matingDate')}>
-          <Input
-            type="date"
+          <DateField
             value={date}
             max={s.today}
             onChange={(e) => {
@@ -47,7 +46,7 @@ export function MatingSheet({ s, mother, onClose }: { s: Snapshot; mother: Anima
           />
         </Field>
         <Field label={t('breeding.expected')}>
-          <Input type="date" value={expected} onChange={(e) => setExpected(e.target.value)} />
+          <DateField value={expected} onChange={(e) => setExpected(e.target.value)} />
         </Field>
       </div>
       {males.length > 0 && (
@@ -90,7 +89,7 @@ export function BirthSheet({
   const { t } = useTranslation()
   const toast = useToast()
   const [date, setDate] = useState(s.today)
-  const [stillborn, setStillborn] = useState('0')
+  const [stillborn, setStillborn] = useState('')
   const existing = new Set(s.animals.map((a) => a.tagNo.toLowerCase()))
   const [kids, setKids] = useState<NewbornSpec[]>(() =>
     suggestKidTags(mother.tagNo, 1, existing).map((tagNo) => ({ tagNo, sex: 'female' as const })),
@@ -136,7 +135,7 @@ export function BirthSheet({
       )}
       <div className="field-row">
         <Field label={t('breeding.birthDate')}>
-          <Input type="date" value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
+          <DateField value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Field label={t('breeding.bornAlive')}>
           <NumberInput

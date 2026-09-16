@@ -5,7 +5,7 @@ import type { PageProps } from '../App'
 import { db } from '../db/db'
 import { saveBatch } from '../db/batches'
 import { BATCH_SPECIES, type Batch, type BatchSpecies } from '../db/types'
-import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
+import { DateField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { fromPaise, toPaise } from '../lib/format'
 import { curveIdFor, curvesFor, NO_CURVE_ID } from '../calc/growthCurve'
 import { OwnerOnly } from '../components/OwnerOnly'
@@ -25,7 +25,7 @@ export default function BatchForm({ s }: PageProps) {
       penId: s.pens[0]?.id,
     },
   )
-  const [price, setPrice] = useState(fromPaise(existing?.purchasePrice ?? 0))
+  const [price, setPrice] = useState(fromPaise(existing?.purchasePrice))
   const [count, setCount] = useState(existing ? String(existing.initialCount) : '')
   const [age, setAge] = useState(existing?.ageAtArrivalDays !== undefined ? String(existing.ageAtArrivalDays) : '')
   const [err, setErr] = useState<string>()
@@ -65,7 +65,7 @@ export default function BatchForm({ s }: PageProps) {
           value={v.name ?? ''}
           onChange={(e) => set('name', e.target.value)}
           autoFocus
-          placeholder="Broiler lot 1"
+          placeholder={t('animals.batchNameEg')}
         />
       </Field>
       <div className="field-row">
@@ -77,12 +77,7 @@ export default function BatchForm({ s }: PageProps) {
           />
         </Field>
         <Field label={t('animals.entryDate')}>
-          <Input
-            type="date"
-            value={v.entryDate ?? ''}
-            max={s.today}
-            onChange={(e) => set('entryDate', e.target.value)}
-          />
+          <DateField value={v.entryDate ?? ''} max={s.today} onChange={(e) => set('entryDate', e.target.value)} />
         </Field>
       </div>
       <div className="field-row">
@@ -97,7 +92,7 @@ export default function BatchForm({ s }: PageProps) {
       </div>
       <div className="field-row">
         <Field label={t('onTrack.ageAtArrival')} hint={t('onTrack.ageHint')}>
-          <NumberInput step="1" value={age} placeholder="0" onChange={(e) => setAge(e.target.value)} />
+          <NumberInput step="1" value={age} onChange={(e) => setAge(e.target.value)} />
         </Field>
         <Field label={t('onTrack.curve')}>
           <Select

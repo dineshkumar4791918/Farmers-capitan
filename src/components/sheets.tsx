@@ -23,7 +23,7 @@ import {
 } from '../db/types'
 import { addDays } from '../calc/dates'
 import { dateShort, fromPaise, num } from '../lib/format'
-import { Field, Input, NumberInput, Select, Sheet } from './ui'
+import { DateField, Field, Input, NumberInput, Select, Sheet } from './ui'
 import { toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { useBusy } from '../hooks/useBusy'
@@ -174,8 +174,7 @@ export function WeightSheet({
     <Sheet open={open} onClose={onClose} title={existing ? t('logs.editTitle') : t('detail.logWeight')}>
       <div className="field-row">
         <Field label={t('common.date')}>
-          <Input
-            type="date"
+          <DateField
             value={date}
             max={s.today}
             onChange={(e) => {
@@ -184,7 +183,7 @@ export function WeightSheet({
             }}
           />
         </Field>
-        <Field label={target.type === 'batch' ? t('detail.avgWeight') + ' (kg)' : t('log.weight') + ' (kg)'}>
+        <Field label={`${target.type === 'batch' ? t('detail.avgWeight') : t('log.weight')} (${t('units.kg')})`}>
           <NumberInput
             value={kg}
             onChange={(e) => {
@@ -214,7 +213,7 @@ export function WeightSheet({
       </div>
       {dup ? (
         <DuplicatePrompt
-          text={t('logs.duplicateWeight', { what: `${num(dup.weightKg)} kg` })}
+          text={t('logs.duplicateWeight', { what: `${num(dup.weightKg)} ${t('units.kg')}` })}
           busy={busy}
           onReplace={() => write(dup.id)}
           onAdd={() => write()}
@@ -319,8 +318,7 @@ export function OutputSheet({
     <Sheet open={open} onClose={onClose} title={existing ? t('logs.editTitle') : t('log.output')}>
       <div className="field-row">
         <Field label={t('common.date')}>
-          <Input
-            type="date"
+          <DateField
             value={date}
             max={s.today}
             onChange={(e) => {
@@ -466,7 +464,7 @@ export function MovePenSheet({
           />
         </Field>
         <Field label={t('penMove.date')}>
-          <Input type="date" value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
+          <DateField value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
         </Field>
       </div>
       <SheetActions busy={busy} onCancel={onClose} onSave={save} onDelete={onDelete} note={note} />
@@ -542,11 +540,11 @@ export function HealthSheet({
           />
         </Field>
         <Field label={t('common.date')}>
-          <Input type="date" value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
+          <DateField value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
         </Field>
       </div>
       <Field label={t('health.name')}>
-        <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder="PPR, Albendazole…" />
+        <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder={t('health.nameEg')} />
       </Field>
       <div className="field-row">
         <OwnerOnly fallback={<div />}>

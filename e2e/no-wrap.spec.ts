@@ -1,0 +1,109 @@
+// Backlog item 12, the one-line rule: no button label, page title, row title or tile label may
+// wrap to a second line, and nothing may be clipped without an ellipsis to say so. Ported from the
+// ad-hoc wrap-check script used while item 12 was being built.
+//
+// Tamil is the hard case: the same label is routinely half again as long as the English one, so
+// every route is walked in both languages, at the two phone widths the app is designed for.
+
+import { test, expect, dismissWalkthrough, setLanguage } from './helpers'
+
+const ROUTES = [
+  '/',
+  '/animals',
+  '/animals/new',
+  '/log',
+  '/log?mode=today',
+  '/feed',
+  '/more',
+  '/more/settings',
+  '/more/reports',
+  '/more/pens',
+  '/more/expenses',
+  '/more/backup',
+  '/more/cloud',
+  '/more/privacy',
+]
+
+const SIZES = [
+  { width: 360, height: 640 },
+  { width: 390, height: 844 },
+]
+
+interface Finding {
+  kind: string
+  text: string
+  why: string
+  got: number
+  limit: number
+}
+
+/**
+ * Runs in the page: measures every one-line element and reports the ones that broke the rule.
+ * "wrapped" = the content box is taller than 1.6 line-heights; "clipped, no ellipsis" = the text
+ * overflows its box and neither text-overflow nor overflow admits it.
+ */
+const PROBE = `(() => {
+  const sels = [
+    ['btn', '.btn'],
+    ['page title', '.page-head h1'],
+    ['row title', '.title'],
+    ['tile label', '.tile .label'],
+    ['tile value', '.tile .value'],
+  ]
+  const out = []
+  for (const [kind, sel] of sels) {
+    for (const el of document.querySelectorAll(sel)) {
+      const r = el.getBoundingClientRect()
+      if (!r.width || !r.height) continue
+      const cs = getComputedStyle(el)
+      let lh = parseFloat(cs.lineHeight)
+      if (!Number.isFinite(lh)) lh = parseFloat(cs.fontSize) * 1.4
+      const inner =
+        r.height -
+        parseFloat(cs.paddingTop) -
+        parseFloat(cs.paddingBottom) -
+        parseFloat(cs.borderTopWidth) -
+        parseFloat(cs.borderBottomWidth)
+      const text = (el.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 40)
+      if (!text) continue
+      if (inner > lh * 1.6) {
+        out.push({ kind, text, why: 'wrapped', got: Math.round(inner), limit: Math.round(lh * 1.6) })
+        continue
+      }
+      const ell = cs.textOverflow === 'ellipsis' && cs.overflow !== 'visible'
+      if (el.scrollWidth > el.clientWidth + 1 && !ell) {
+        out.push({ kind, text, why: 'clipped, no ellipsis', got: el.scrollWidth, limit: el.clientWidth })
+      }
+    }
+  }
+  return out
+})()`
+
+for (const lang of ['en', 'ta'] as const) {
+  test(`nothing wraps or is clipped in ${lang === 'en' ? 'English' : 'Tamil'}`, async ({ page }) => {
+    test.slow() // two viewports × 14 routes in one test
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Try with a demo farm' }).click()
+    await expect(page.locator('#root h1').first()).toBeVisible()
+    await dismissWalkthrough(page)
+    if (lang === 'ta') await setLanguage(page, 'ta')
+
+    const lines: string[] = []
+    const seen = new Set<string>()
+    for (const size of SIZES) {
+      await page.setViewportSize(size)
+      for (const route of ROUTES) {
+        await page.goto(route)
+        await expect(page.locator('#root h1, #root h2').first()).toBeVisible()
+        const bad = (await page.evaluate(PROBE)) as Finding[]
+        for (const f of bad) {
+          const key = `${f.kind}|${f.text}|${f.why}`
+          if (seen.has(key)) continue
+          seen.add(key)
+          lines.push(`${size.width}x${size.height} ${route} — ${f.kind} "${f.text}": ${f.why} (${f.got} vs ${f.limit})`)
+        }
+      }
+    }
+    expect(lines, `one-line rule broken in ${lang}:\n${lines.join('\n')}`).toEqual([])
+  })
+}
