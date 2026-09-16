@@ -1,7 +1,17 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { FarmDB } from './db'
-import { deleteAnimal, exitAnimal, findDuplicateTag, saveAnimal, statusForExit, type AnimalInput } from './animals'
+import {
+  deleteAnimal,
+  entryWeightDate,
+  exitAnimal,
+  findDuplicateTag,
+  findEntryWeightLog,
+  saveAnimal,
+  statusForExit,
+  type AnimalInput,
+} from './animals'
+import { saveWeightLog } from './logs'
 
 let n = 0
 const fresh = () => new FarmDB(`animals-test-${Date.now()}-${++n}`)
@@ -117,5 +127,83 @@ describe('saveAnimal', () => {
     const row = (await db.animals.get(r.id))!
     expect(row.purchasePrice).toBeUndefined()
     expect(row.source).toBeUndefined()
+  })
+})
+
+describe('entry weight and target weight (item 12)', () => {
+  const weightsOf = async (db: FarmDB, id: string) =>
+    (await db.weightLogs.toArray())
+      .filter((w) => w.targetId === id && !w.deletedAt)
+      .sort((a, b) => a.date.localeCompare(b.date))
+
+  it('writes one weight log dated the entry date, and nothing when the field is left empty', async () => {
+    const db = fresh()
+    const r = await saveAnimal(db, input('G-1', { entryWeightKg: 22 }))
+    if (!r.ok) throw new Error('setup')
+    expect(await weightsOf(db, r.id)).toMatchObject([
+      { date: '2026-09-01', targetType: 'animal', targetId: r.id, weightKg: 22, method: 'scale', farmId: FARM },
+    ])
+    const none = await saveAnimal(db, input('G-2'))
+    if (!none.ok) throw new Error('setup')
+    expect(await weightsOf(db, none.id)).toEqual([])
+  })
+
+  it("dates a born animal's birth weight at its date of birth, and at the entry date when it has none", async () => {
+    const db = fresh()
+    const kid = await saveAnimal(db, input('K-1', { entryType: 'born', dob: '2026-08-20', entryWeightKg: 3.2 }))
+    if (!kid.ok) throw new Error('setup')
+    expect(await weightsOf(db, kid.id)).toMatchObject([{ date: '2026-08-20', weightKg: 3.2 }])
+    const noDob = await saveAnimal(db, input('K-2', { entryType: 'born', entryWeightKg: 3 }))
+    if (!noDob.ok) throw new Error('setup')
+    expect(await weightsOf(db, noDob.id)).toMatchObject([{ date: '2026-09-01', weightKg: 3 }])
+    expect(entryWeightDate({ entryType: 'born', entryDate: '2026-09-01', dob: '2026-08-20' })).toBe('2026-08-20')
+    expect(entryWeightDate({ entryType: 'purchased', entryDate: '2026-09-01', dob: '2026-08-20' })).toBe('2026-09-01')
+  })
+
+  it('editing the entry weight updates the same log and leaves later weight logs alone', async () => {
+    const db = fresh()
+    const r = await saveAnimal(db, input('G-1', { entryWeightKg: 22 }))
+    if (!r.ok) throw new Error('setup')
+    await saveWeightLog(db, {
+      farmId: FARM,
+      date: '2026-09-08',
+      targetType: 'animal',
+      targetId: r.id,
+      weightKg: 24,
+      method: 'scale',
+    })
+    expect(await saveAnimal(db, input('G-1', { entryWeightKg: 23 }), { replaceId: r.id })).toEqual({
+      ok: true,
+      id: r.id,
+    })
+    const after = await weightsOf(db, r.id)
+    expect(after).toHaveLength(2)
+    expect(after).toMatchObject([
+      { date: '2026-09-01', weightKg: 23 },
+      { date: '2026-09-08', weightKg: 24 },
+    ])
+    // The entry log kept its id: it was corrected, not replaced.
+    expect(findEntryWeightLog(after, { ...input('G-1'), id: r.id })?.id).toBe((await weightsOf(db, r.id))[0].id)
+  })
+
+  it('refuses zero, a negative and an absurd weight, and writes nothing at all', async () => {
+    const db = fresh()
+    for (const kg of [0, -5, 2001]) {
+      expect(await saveAnimal(db, input('G-1', { entryWeightKg: kg }))).toEqual({ ok: false, reason: 'bad_weight' })
+      expect(await db.animals.count()).toBe(0)
+      expect(await db.weightLogs.count()).toBe(0)
+    }
+    expect(await saveAnimal(db, input('G-1', { entryWeightKg: 2000 }))).toMatchObject({ ok: true })
+  })
+
+  it('round-trips the target sale weight on the row', async () => {
+    const db = fresh()
+    const r = await saveAnimal(db, input('G-1', { targetWeightKg: 35 }))
+    if (!r.ok) throw new Error('setup')
+    expect((await db.animals.get(r.id))!.targetWeightKg).toBe(35)
+    await saveAnimal(db, input('G-1', { targetWeightKg: 40 }), { replaceId: r.id })
+    expect((await db.animals.get(r.id))!.targetWeightKg).toBe(40)
+    await saveAnimal(db, input('G-1'), { replaceId: r.id })
+    expect((await db.animals.get(r.id))!.targetWeightKg).toBeUndefined()
   })
 })

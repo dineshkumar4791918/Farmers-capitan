@@ -82,6 +82,11 @@ export interface Animal {
   deletedAt?: string
   /** Auth user id that first pushed the row; workers may only edit rows they created. */
   createdBy?: string
+  /**
+   * Optional sale target (kg live weight, backlog item 12). The animal page shows progress
+   * towards it and the date it is reached at the current daily gain. Not money: workers see it.
+   */
+  targetWeightKg?: number
 }
 
 export interface Batch {

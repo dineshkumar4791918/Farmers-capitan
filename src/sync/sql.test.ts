@@ -14,6 +14,7 @@ import schedulesMigrationSql from '../../supabase/migrations/0003_health_schedul
 import healthSchedulesMigrationSql from '../../supabase/migrations/0003_health_schedules.sql?raw'
 import deleteWinsMigrationSql from '../../supabase/migrations/0004_delete_wins.sql?raw'
 import pingMigrationSql from '../../supabase/migrations/0005_ping.sql?raw'
+import targetWeightMigrationSql from '../../supabase/migrations/0007_animal_target_weight.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -272,6 +273,7 @@ describe('owner push and pull', () => {
           exit_rate_per_kg: null,
           exit_price: null,
           exit_notes: null,
+          target_weight_kg: 35,
           deleted_at: null,
         },
       ],
@@ -431,6 +433,7 @@ describe('owner push and pull', () => {
       farm_id: FARM,
       purchase_price: 850000,
       source: 'Ooty market',
+      target_weight_kg: 35,
       created_by: OWNER.id,
       deleted_at: null,
     })
@@ -596,13 +599,56 @@ describe('worker pull', () => {
     const keys = allKeys(res)
     for (const k of ALL_MONEY_KEYS) expect([...keys], k).not.toContain(k)
     // Non-money data is intact.
-    expect(res.tables.animals![0]).toMatchObject({ id: ANIMAL, tag_no: 'G-1', pen_id: 'pen-1' })
+    // animals.target_weight_kg (migration 0007) is not money, so a worker receives it (item 12).
+    expect(res.tables.animals![0]).toMatchObject({ id: ANIMAL, tag_no: 'G-1', pen_id: 'pen-1', target_weight_kg: 35 })
     expect(res.tables.farms![0]).toMatchObject({ id: FARM, name: 'Hill farm (renamed)', species_weights: { goat: 1 } })
     expect(res.tables.batches![0]).toMatchObject({ id: 'batch-1', initial_count: 100 })
     expect(res.tables.batch_events![0]).toMatchObject({ id: 'be-1', count: 20, total_weight_kg: 44 })
     expect(res.tables.health_logs![0]).toMatchObject({ id: 'hl-1', name: 'Albendazole' })
     expect(res.tables.output_logs![0]).toMatchObject({ id: 'ol-1', qty: 1.5, disposition: 'sold' })
     expect(res.tables.weight_logs![0]).toMatchObject({ id: OWNER_WEIGHT_LOG, weight_kg: 18.5 })
+  })
+})
+
+describe('column added by migration 0007 (animals.target_weight_kg, item 12)', () => {
+  const TW_ANIMAL = 'animal-target-1'
+
+  it('round-trips, can be cleared, and the migration is idempotent', async () => {
+    // The database already has the column; applying the migration again must be a no-op.
+    await db.exec(targetWeightMigrationSql)
+    await signIn(OWNER)
+    const added = await push(FARM, {
+      animals: [
+        {
+          id: TW_ANIMAL,
+          client_updated_at: iso(0),
+          tag_no: 'G-TW',
+          species: 'goat',
+          sex: 'male',
+          entry_date: '2026-09-01',
+          entry_type: 'purchased',
+          status: 'active',
+          target_weight_kg: 42.5,
+        },
+      ],
+    })
+    expect(added).toMatchObject({ applied: 1, rejected: [] })
+    const stored = (await pull(FARM)).tables.animals!.find((a) => a.id === TW_ANIMAL)!
+    expect(stored.target_weight_kg).toBe(42.5)
+
+    const cleared = await push(FARM, {
+      animals: [{ id: TW_ANIMAL, client_updated_at: iso(HOUR), target_weight_kg: null }],
+    })
+    expect(cleared).toMatchObject({ applied: 1, rejected: [] })
+    expect((await pull(FARM)).tables.animals!.find((a) => a.id === TW_ANIMAL)!.target_weight_kg).toBeNull()
+
+    // It is not money, so a worker receives it like any other column.
+    await push(FARM, { animals: [{ id: TW_ANIMAL, client_updated_at: iso(2 * HOUR), target_weight_kg: 42.5 }] })
+    await signIn(WORKER)
+    expect((await pull(FARM)).tables.animals!.find((a) => a.id === TW_ANIMAL)!.target_weight_kg).toBe(42.5)
+    await signIn(OWNER)
+    // Leave the shared farm with the one animal the rest of the file expects.
+    await db.query('delete from public.animals where id = $1', [TW_ANIMAL])
   })
 })
 

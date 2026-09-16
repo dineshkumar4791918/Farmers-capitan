@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { db } from '../db/db'
-import { saveAnimal } from '../db/animals'
+import { findEntryWeightLog, saveAnimal } from '../db/animals'
 import { ANIMAL_SPECIES, type Animal, type AnimalSpecies } from '../db/types'
 import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { fromPaise, toPaise } from '../lib/format'
@@ -37,8 +37,23 @@ export default function AnimalForm({ s }: PageProps) {
     },
   )
   const [price, setPrice] = useState(fromPaise(existing?.purchasePrice ?? 0))
+  // The entry weight is a weight log, not a field of the row: show the one dated the entry date
+  // (or the date of birth) when there is exactly one, so editing corrects it instead of adding.
+  const [entryWeight, setEntryWeight] = useState(() => {
+    const log = existing ? findEntryWeightLog(s.weightLogs, existing) : undefined
+    return log ? String(log.weightKg) : ''
+  })
+  const [targetWeight, setTargetWeight] = useState(
+    existing?.targetWeightKg !== undefined ? String(existing.targetWeightKg) : '',
+  )
   const [err, setErr] = useState<string>()
   const set = <K extends keyof Animal>(k: K, val: Animal[K]) => setV((o) => ({ ...o, [k]: val }))
+
+  /** A typed number field: undefined when left empty, so an optional field stays optional. */
+  const numOf = (raw: string): number | undefined => {
+    const n = parseFloat(raw)
+    return raw.trim() !== '' && Number.isFinite(n) ? n : undefined
+  }
 
   const save = async () => {
     // Required fields and tag uniqueness are checked in db/animals.ts; status and exit fields stay as stored.
@@ -59,11 +74,19 @@ export default function AnimalForm({ s }: PageProps) {
         penId: v.penId || undefined,
         photo: v.photo,
         notes: v.notes?.trim() || undefined,
+        targetWeightKg: numOf(targetWeight),
+        entryWeightKg: numOf(entryWeight),
       },
       { replaceId: existing?.id },
     )
     if (!r.ok) {
-      setErr(r.reason === 'duplicate' ? t('animals.tagExists') : t('common.required'))
+      setErr(
+        r.reason === 'duplicate'
+          ? t('animals.tagExists')
+          : r.reason === 'bad_weight'
+            ? t('animals.badWeight')
+            : t('common.required'),
+      )
       return
     }
     if (existing) nav(-1)
@@ -124,6 +147,14 @@ export default function AnimalForm({ s }: PageProps) {
             max={s.today}
             onChange={(e) => set('entryDate', e.target.value)}
           />
+        </Field>
+      </div>
+      <div className="field-row">
+        <Field label={v.entryType === 'born' ? t('animals.birthWeight') : t('animals.entryWeight')}>
+          <NumberInput value={entryWeight} onChange={(e) => setEntryWeight(e.target.value)} />
+        </Field>
+        <Field label={t('animals.targetWeight')}>
+          <NumberInput value={targetWeight} onChange={(e) => setTargetWeight(e.target.value)} />
         </Field>
       </div>
       <OwnerOnly>

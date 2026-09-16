@@ -101,6 +101,7 @@ create table if not exists public.animals (
   exit_rate_per_kg  bigint,                     -- money
   exit_price        bigint,                     -- money
   exit_notes        text,
+  target_weight_kg  double precision,
   created_by        uuid references auth.users (id) on delete set null,
   updated_at        timestamptz not null default now(),
   deleted_at        timestamptz,
