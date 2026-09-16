@@ -55,6 +55,10 @@ export default function Animals({ s, f }: PageProps) {
   }, [s, f, mode, pen, showExited, q, sort, signals])
 
   const penName = (id?: string) => s.pens.find((p) => p.id === id)?.name
+  // At 360 px the four meta values do not all fit on one line, so the row shortens rather than
+  // widens: when the filters have left one species on screen, naming it on every row says
+  // nothing the chips above do not already say, and dropping it buys the weight its width.
+  const oneSpecies = rows.length > 0 && rows.every(({ row }) => row.species === rows[0].row.species)
 
   return (
     <div className="page stack">
@@ -131,14 +135,29 @@ export default function Animals({ s, f }: PageProps) {
                         </>
                       )}
                     </div>
-                    <div className="meta">
-                      {t(`species.${row.species}`)}
-                      {penName(row.penId) ? ` · ${penName(row.penId)}` : ''} · {sum.daysOnFarm} {t('common.days')}
-                      {sum.type === 'batch'
-                        ? ` · ${sum.currentCount} ${t('common.count')}`
-                        : sum.lastWeight
-                          ? ` · ${num(sum.lastWeight.kg)} kg`
-                          : ''}
+                    <div className="meta split">
+                      <span className="meta-soft">
+                        {!oneSpecies && t(`species.${row.species}`)}
+                        {!oneSpecies && penName(row.penId) && <i className="sep" />}
+                        {penName(row.penId)}
+                      </span>
+                      {(!oneSpecies || penName(row.penId)) && <i className="sep" />}
+                      <span className="meta-hard">
+                        {sum.daysOnFarm} {t('common.daysShort')}
+                        {sum.type === 'batch' ? (
+                          <>
+                            <i className="sep" />
+                            {sum.currentCount} {t('common.count')}
+                          </>
+                        ) : (
+                          sum.lastWeight && (
+                            <>
+                              <i className="sep" />
+                              {num(sum.lastWeight.kg)} {t('common.kg')}
+                            </>
+                          )
+                        )}
+                      </span>
                     </div>
                   </div>
                   {isOwner && (

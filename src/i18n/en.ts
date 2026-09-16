@@ -37,6 +37,7 @@ export const en = {
     animal: 'Animal',
     batch: 'Batch',
     farm: 'Farm',
+    daysShort: 'd',
   },
   species: {
     goat: 'Goat',
@@ -76,6 +77,11 @@ export const en = {
     backupDue: 'No backup in the last week.',
     backupNow: 'Back up now',
     noAnimals: 'Add your first animal or batch to get started.',
+    todayTitle: "Today's work",
+    show: 'Show',
+    hiddenDemo: 'Demo farm',
+    hiddenBackup: 'Backup reminder',
+    hiddenInstall: 'Install this app',
   },
   animals: {
     title: 'Animals',
