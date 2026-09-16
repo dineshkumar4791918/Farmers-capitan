@@ -7,7 +7,9 @@ import { HealthSheet, OutputSheet } from '../components/sheets'
 import { defaultSession, FeedForm, type FeedTarget } from '../components/FeedForm'
 import { entryText, LogEditor, useLogAuthor } from '../components/LogEditor'
 import { PendingLine } from '../components/SyncStatusLine'
-import { entriesOn, isPending, type LogEntry } from '../db/logs'
+import { dayKind, entriesOn, isPending, pickDay, type LogEntry } from '../db/logs'
+import { addDays } from '../calc/dates'
+import { dateShort } from '../lib/format'
 import { countOn, targetsInPenOn } from '../calc/headcount'
 import { allTargets } from '../calc/snapshot'
 import { useToast } from '../hooks/useToast'
@@ -60,7 +62,9 @@ export default function Log({ s }: PageProps) {
   }, [s, picks, mode])
 
   const sess = defaultSession()
-  const todayCount = useMemo(() => entriesOn(s, s.today).length, [s])
+  const [day, setDay] = useState(s.today) // the day the Today tab shows (item 7)
+  const dayCount = useMemo(() => entriesOn(s, day).length, [s, day])
+  const dayLabel = day === s.today ? t('logs.today') : dateShort(day)
   const idx = target ? picks.findIndex((p) => p.type === target.type && p.id === target.id) : -1
   const next = idx >= 0 && idx < picks.length - 1 ? picks[idx + 1] : undefined
 
@@ -69,11 +73,11 @@ export default function Log({ s }: PageProps) {
       <PageHead title={t('log.title')} />
       <Seg className="compact" value={mode} onChange={(m) => { setTarget(null); setParams(m === 'feed' ? {} : { mode: m }) }} options={[
         { value: 'feed', label: t('detail.feed') }, { value: 'output', label: t('log.output') }, { value: 'health', label: t('health.title') },
-        { value: 'today', label: todayCount ? `${t('logs.today')} (${todayCount})` : t('logs.today') },
+        { value: 'today', label: dayCount ? `${dayLabel} (${dayCount})` : dayLabel },
       ]} />
       <PendingLine />
 
-      {mode === 'today' && <TodayList s={s} />}
+      {mode === 'today' && <TodayList s={s} day={day} onDay={setDay} />}
 
       {mode !== 'today' && !target && (
         <>
@@ -115,16 +119,29 @@ function TargetList({ title, items, onPick, done }: { title: string; items: Pick
 
 const timeOf = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
 
+/** Today / Yesterday chips and a date picker (no later than today) for the Today tab. */
+function DayRow({ day, today, onDay }: { day: string; today: string; onDay: (d: string) => void }) {
+  const { t } = useTranslation()
+  const kind = dayKind(day, today)
+  return (
+    <div className="day-row">
+      <button type="button" className={'chip' + (kind === 'today' ? ' on' : '')} aria-pressed={kind === 'today'} onClick={() => onDay(today)}>{t('logs.today')}</button>
+      <button type="button" className={'chip' + (kind === 'yesterday' ? ' on' : '')} aria-pressed={kind === 'yesterday'} onClick={() => onDay(addDays(today, -1))}>{t('fixes.yesterday')}</button>
+      <input type="date" className={kind === 'other' ? 'on' : ''} aria-label={t('fixes.pickDate')} value={day} max={today} onChange={(e) => onDay(pickDay(e.target.value, today))} />
+    </div>
+  )
+}
+
 /**
- * Everything logged today, newest write first, with who logged it and, on a linked farm, whether
- * it has reached the cloud. Tap to correct or delete.
+ * Everything logged on the chosen day (today by default), newest write first, with who logged
+ * it and, on a linked farm, whether it has reached the cloud. Tap to correct or delete.
  */
-function TodayList({ s }: { s: PageProps['s'] }) {
+function TodayList({ s, day, onDay }: { s: PageProps['s']; day: string; onDay: (d: string) => void }) {
   const { t } = useTranslation()
   const { label, state } = useLogAuthor()
   const status = useSyncStatus()
   const [editing, setEditing] = useState<LogEntry | null>(null)
-  const entries = useMemo(() => entriesOn(s, s.today), [s])
+  const entries = useMemo(() => entriesOn(s, day), [s, day])
   const linked = !!state?.userId
   const failed = status.state === 'error' || status.state === 'privilege'
   const mark = (e: LogEntry): { tone: 'ok' | 'warn' | 'bad'; text: string } | undefined => {
@@ -132,9 +149,11 @@ function TodayList({ s }: { s: PageProps['s'] }) {
     if (!isPending(e.row, state)) return { tone: 'ok', text: t('logs.synced') }
     return failed ? { tone: 'bad', text: t('logs.failed') } : { tone: 'warn', text: t('logs.pending') }
   }
-  if (entries.length === 0) return <Empty text={t('logs.todayEmpty')} />
+  const row = <DayRow day={day} today={s.today} onDay={onDay} />
+  if (entries.length === 0) return <>{row}<Empty text={day === s.today ? t('logs.todayEmpty') : t('fixes.dayEmpty', { date: dateShort(day) })} /></>
   return (
     <>
+      {row}
       <p className="muted small" style={{ margin: 0 }}>{t('logs.todayHint')}</p>
       <div className="card pad0">
         <ul className="list today">

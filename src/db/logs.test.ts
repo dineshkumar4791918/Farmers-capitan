@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { FarmDB } from './db'
 import {
-  canDeleteLog, canEditLog, deleteLog, entriesOn, findDuplicateFeed, findDuplicateOutput, findDuplicateWeight, isPending,
+  canDeleteLog, canEditLog, dayKind, deleteLog, entriesOn, findDuplicateFeed, pickDay, findDuplicateOutput, findDuplicateWeight, isPending,
   saveFeedLog, saveOutputLog, savePenMove, saveWeightLog,
 } from './logs'
 import type { FeedLog, OutputLog, WeightLog } from './types'
@@ -132,6 +132,35 @@ describe('pending mark and today list', () => {
     expect((await db.feedLogs.get(gone))!.deletedAt).toBeTruthy()
     const s = await snapshotOf(db)
     expect(entriesOn(s, '2026-09-16').map((e) => `${e.kind}:${e.row.id}`)).toEqual([`weight:${w}`, `feed:${a}`])
+  })
+})
+
+describe('day filter on the Today tab (item 7)', () => {
+  it('a back-dated entry appears under its own day only, deleted rows are left out, newest write first', async () => {
+    const db = fresh()
+    const todayFeed = await saveFeedLog(db, feedInput(4))
+    const y1 = await saveFeedLog(db, { ...feedInput(3), date: '2026-09-15' })
+    await sleep(3)
+    const y2 = await saveWeightLog(db, { farmId: FARM, date: '2026-09-15', targetType: 'animal', targetId: GOAT, weightKg: 19, method: 'scale' })
+    await sleep(3)
+    const gone = await saveFeedLog(db, { ...feedInput(1), date: '2026-09-15', session: 'evening' })
+    await deleteLog(db, { kind: 'feed', row: (await db.feedLogs.get(gone))! })
+    const s = await snapshotOf(db)
+    expect(entriesOn(s, '2026-09-15').map((e) => `${e.kind}:${e.row.id}`)).toEqual([`weight:${y2}`, `feed:${y1}`])
+    expect(entriesOn(s, '2026-09-16').map((e) => `${e.kind}:${e.row.id}`)).toEqual([`feed:${todayFeed}`])
+    expect(entriesOn(s, '2026-09-14')).toEqual([])
+  })
+  it('names the chip for a day and keeps a typed date valid and not in the future', () => {
+    expect(dayKind('2026-09-16', '2026-09-16')).toBe('today')
+    expect(dayKind('2026-09-15', '2026-09-16')).toBe('yesterday')
+    expect(dayKind('2026-09-01', '2026-09-16')).toBe('other')
+    expect(dayKind('2026-10-01', '2026-10-01')).toBe('today')
+    expect(dayKind('2026-09-30', '2026-10-01')).toBe('yesterday')
+    expect(pickDay('2026-09-10', '2026-09-16')).toBe('2026-09-10')
+    expect(pickDay('2026-09-16', '2026-09-16')).toBe('2026-09-16')
+    expect(pickDay('2026-09-20', '2026-09-16')).toBe('2026-09-16')
+    expect(pickDay('', '2026-09-16')).toBe('2026-09-16')
+    expect(pickDay('16/09/2026', '2026-09-16')).toBe('2026-09-16')
   })
 })
 
