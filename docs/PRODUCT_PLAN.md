@@ -332,7 +332,7 @@ Tier 3, scale:
   bring up the PGlite test database; a feed-log save re-reads one table
   (measured); unit test count and speed numbers do not regress.
 
-### 12. UI to production grade — in build
+### 12. UI to production grade — built, on main
 
 Reason: a screen tour at 360 px on the demo farm showed labels wrapping to two
 and three lines, big forms in bottom sheets fighting the phone keyboard, lists
@@ -423,6 +423,13 @@ verified on the real server (owner and worker, both directions); item 6 passed
 its live offline check; items 7–9's cloud columns (`farms.health_schedules`,
 ration columns on `feed_items`) are applied on the Supabase project. Done lines
 verified by tests and browser checks in the build environment.
+
+Item 12 (UI to production grade) is merged: one type and spacing scale, no
+wrapped button or title in either language (guarded by `e2e/no-wrap.spec.ts`),
+the forms of more than four fields as full-screen pages with sticky Save bars,
+keyboard-safe quick-log sheets, day/month/year dates, an optional weight at
+entry and target sale weight per animal (cloud column applied), and Home
+ordered by today's work.
 
 Item 10 (production readiness), the hardening pass and item 11 (engineering
 baseline: CI, lint, browser tests in the repository, one write path per
