@@ -133,6 +133,12 @@ Reason: strangers must succeed without the owner's help.
 
 ### Deferred (not scheduled)
 
+- **Rations / prepared feed** (soaked and sprouted grain). Record dry inputs
+  from stock, a one-time wet yield ratio, and feeding in trough units, so cost
+  and FCR stay on a dry basis. Skipped on 2026-09-16. Until built, log feed as
+  **dry weight of grain used**, not wet weight, or item 3's feed cost per kg
+  gained will be overstated. Re-open together with the ration comparison below
+  once a dry-vs-sprouted pen trial is wanted.
 - Cull / buy-again ranking by source and breed.
 - Ration comparison: gain per rupee across pens.
 - Monthly money alerts (feed price creep, mortality losses).
