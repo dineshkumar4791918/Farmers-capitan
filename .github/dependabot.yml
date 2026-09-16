@@ -1,5 +1,6 @@
 # Weekly dependency updates. Minor and patch bumps arrive as one grouped pull
-# request per ecosystem; a major bump gets its own so it can be read alone.
+# request per ecosystem. Major bumps are not opened automatically: they need a
+# read of the release notes and are taken by hand when the toolchain is ready.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -10,6 +11,9 @@ updates:
       time: '03:00'
       timezone: Asia/Kolkata
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
       npm-minor-and-patch:
         patterns: ['*']
@@ -23,6 +27,9 @@ updates:
       time: '03:00'
       timezone: Asia/Kolkata
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
       actions-minor-and-patch:
         patterns: ['*']
