@@ -229,6 +229,9 @@ export const en = {
     purchases: 'Purchases',
     noItems: 'No feed items yet. Add what you feed, then record purchases to track cost.',
     never: 'Never bought',
+    editItem: 'Edit feed item',
+    firstPurchase: 'First purchase',
+    firstPurchaseHint: 'Optional. Fill this in to start with stock and a cost per unit.',
     noUsage: 'No recent use',
   },
   more: {
@@ -262,6 +265,9 @@ export const en = {
     chargeTo: 'Charge to',
     wholeFarm: 'Whole farm (shared)',
     hint: 'Shared expenses are split across all animals by weighted head-days.',
+    edit: 'Edit expense',
+    delete: 'Delete expense',
+    badPeriod: 'The end date cannot be before the start date.',
     empty: 'No expenses yet.',
   },
   settings: {

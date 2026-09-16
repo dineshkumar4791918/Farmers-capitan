@@ -37,6 +37,12 @@ const Settings = lazy(() => import('./pages/Settings'))
 const Backup = lazy(() => import('./pages/Backup'))
 const Reports = lazy(() => import('./pages/Reports'))
 const Privacy = lazy(() => import('./pages/Privacy'))
+// The big forms (item 12) are pages, not sheets, and load the same way: their code is only
+// downloaded when a farmer actually opens one.
+const RationForm = lazy(() => import('./pages/RationForm'))
+const FeedItemForm = lazy(() => import('./pages/FeedItemForm'))
+const ExpenseForm = lazy(() => import('./pages/ExpenseForm'))
+const ScheduleForm = lazy(() => import('./pages/ScheduleForm'))
 
 export interface PageProps {
   s: Snapshot
@@ -96,7 +102,10 @@ export default function App() {
     )
   }
   const p: PageProps = { s, f: f! }
-  const hideTabs = /^\/(animals|batches)\/(new|[^/]+\/edit)$/.test(loc.pathname)
+  // A full-screen form owns the whole screen: no tab bar under its sticky Save bar.
+  const hideTabs =
+    /^\/(animals|batches)\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
+    /^\/(feed\/(ration|item)|more\/expenses|more\/settings\/schedule)\/[^/]+$/.test(loc.pathname)
   return (
     <div className="shell">
       <UpdateBanner />
@@ -113,6 +122,27 @@ export default function App() {
             <Route path="/batches/:id" element={<BatchDetail {...p} />} />
             <Route path="/log" element={<Log {...p} />} />
             <Route path="/feed" element={<Feed {...p} />} />
+            {/* One route each: `new` is an id no row can have, so the form reads it as "create". */}
+            <Route
+              path="/feed/ration/:id"
+              element={
+                <OwnerOnly fallback={<Navigate to="/feed" replace />}>
+                  <Suspense fallback={null}>
+                    <RationForm {...p} />
+                  </Suspense>
+                </OwnerOnly>
+              }
+            />
+            <Route
+              path="/feed/item/:id"
+              element={
+                <OwnerOnly fallback={<Navigate to="/feed" replace />}>
+                  <Suspense fallback={null}>
+                    <FeedItemForm {...p} />
+                  </Suspense>
+                </OwnerOnly>
+              }
+            />
             <Route path="/more" element={<More {...p} />} />
             <Route
               path="/more/pens"
@@ -133,10 +163,28 @@ export default function App() {
               }
             />
             <Route
+              path="/more/expenses/:id"
+              element={
+                <OwnerOnly fallback={<Navigate to="/" replace />}>
+                  <Suspense fallback={null}>
+                    <ExpenseForm {...p} />
+                  </Suspense>
+                </OwnerOnly>
+              }
+            />
+            <Route
               path="/more/settings"
               element={
                 <Suspense fallback={null}>
                   <Settings {...p} />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/more/settings/schedule/:id"
+              element={
+                <Suspense fallback={null}>
+                  <ScheduleForm {...p} />
                 </Suspense>
               }
             />

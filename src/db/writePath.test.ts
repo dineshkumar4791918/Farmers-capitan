@@ -66,7 +66,8 @@ describe('one write path per table', () => {
     const files = Object.keys(SCREENS)
     expect(files.length).toBeGreaterThan(20)
     expect(
-      files.some((f) => f.endsWith('/pages/Pens.tsx')) && files.some((f) => f.endsWith('/components/RationSheet.tsx')),
+      files.some((f) => f.endsWith('/pages/Pens.tsx')) &&
+        files.some((f) => f.endsWith('/components/HealthSchedules.tsx')),
     ).toBe(true)
     const hits = files.flatMap((f) => directWritesIn(f, SCREENS[f]))
     expect(hits, 'route these through a src/db module:\n' + hits.join('\n')).toEqual([])
