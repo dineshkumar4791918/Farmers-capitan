@@ -36,6 +36,8 @@ erDiagram
 | language | `'en' \| 'ta'` | default `en` |
 | speciesWeights | `Record<species, number>` | defaults: cow/buffalo 5, goat/sheep 1, chicken/duck/quail 0.05 |
 | createdAt | datetime | |
+| growthCurves | `GrowthCurve[]`? | curves typed or edited by the farmer; an entry with a built-in id (`cobb500`, `generic-broiler`) replaces that built-in |
+| marketRates | `Record<species, { perKgLive: int, enteredOn: date }>`? | buyer's rate per kg live weight (paise) keyed by species (`goat`, `sheep`), with the date it was entered; not indexed, no schema bump. Stale after 30 days. Drives the sell signal (REQUIREMENTS.md item 22). |
 
 Phase 1 has exactly one farm per phone. Every other table below still carries
 a `farmId` (omitted from the field lists for brevity) so that phase 3 sync and
@@ -87,8 +89,24 @@ multi-farm need no migration.
 | status | `'active' \| 'closed'` | |
 | closedDate | date? | |
 | notes | string? | |
+| ageAtArrivalDays | int? | age of the birds on `entryDate`; default 0 |
+| growthCurveId | string? | reference curve to compare against; `none` switches it off; unset means Cobb 500 for chicken and none for other species |
 
 Current count is derived: `initialCount + Σ added − Σ died − Σ sold`.
+Batch age on a date = `date − entryDate + ageAtArrivalDays`.
+
+### GrowthCurve (embedded in Farm)
+| field | type | notes |
+|---|---|---|
+| id | string | `cobb500` and `generic-broiler` are built in (constants in `src/calc/growthCurve.ts`) |
+| name | string | |
+| points | `GrowthCurvePoint[]` | rows `{ day, weightKg, fcr, mortalityPct }`; `fcr` and `mortalityPct` are cumulative to that day |
+
+Expected values between rows are interpolated linearly. Before the first row the
+weight runs from a 0.042 kg day-old chick and mortality from 0; after the last
+row the last segment's slope continues. Verdicts: green within 5 % of the curve,
+amber 5–15 % behind, red beyond (behind = lighter, more deaths, higher FCR).
+Computed on demand, not stored.
 
 ### BatchCountEvent
 | field | type | notes |

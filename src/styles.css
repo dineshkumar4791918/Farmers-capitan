@@ -123,3 +123,30 @@ h3 { font-size: 0.95rem; }
 .timeline li { display: grid; grid-template-columns: 84px 1fr auto; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 0.9rem; }
 .timeline li:first-child { border-top: 0; }
 .timeline .d { color: var(--muted); font-size: 0.8rem; }
+
+/* Batch on track (growth curve) */
+.tiles.three { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tiles.three .tile { padding: 10px 8px; min-height: 84px; }
+.tile .value.verdict { font-size: 0.98rem; line-height: 1.25; }
+.tile .value.ok { color: var(--green); }
+.tile .value.warn { color: var(--amber); }
+.tile .value.bad { color: var(--red); }
+.tile .value.dim { color: var(--muted); font-weight: 600; }
+.curve-grid { display: grid; grid-template-columns: 1fr 1.25fr 1fr 1fr 30px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.curve-grid .h { font-size: 0.72rem; color: var(--muted); }
+.curve-grid input { width: 100%; min-height: 40px; padding: 6px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.curve-grid .x { background: none; border: 0; color: var(--muted); font-size: 1.2rem; min-height: 40px; padding: 0; cursor: pointer; }
+
+.calc-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.calc-table th, .calc-table td { padding: 7px 4px; border-top: 1px solid var(--line); text-align: right; vertical-align: top; }
+.calc-table th { font-weight: 600; color: var(--muted); font-size: 0.78rem; border-top: 0; }
+.calc-table th:first-child, .calc-table td:first-child { text-align: left; color: var(--muted); padding-left: 0; }
+.calc-table td:last-child, .calc-table th:last-child { padding-right: 0; }
+.calc-table td strong { font-weight: 700; }
+.calc-table td .small { display: block; }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; }
+.kv .k { color: var(--muted); font-size: 0.875rem; }
+.kv .v { text-align: right; font-weight: 600; }
+.kv .v .small { display: block; font-weight: 400; color: var(--muted); }
+.tile .value.perkg { font-size: 1.15rem; }
+.day-input { width: 72px; min-height: 36px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); text-align: center; font-weight: 600; }

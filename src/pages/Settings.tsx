@@ -6,6 +6,9 @@ import { db } from '../db/db'
 import { DEFAULT_SPECIES_WEIGHTS, type Language } from '../db/types'
 import { setLanguage } from '../i18n'
 import { useToast } from '../hooks/useToast'
+import { GrowthCurvesCard } from '../components/GrowthCurves'
+import { isRateStale, marketRateFor, rateAge, SELL_SPECIES } from '../calc/sellSignal'
+import { dateShort, fromPaise, toPaise } from '../lib/format'
 
 const SPECIES = Object.keys(DEFAULT_SPECIES_WEIGHTS)
 
@@ -16,10 +19,18 @@ export default function Settings({ s }: PageProps) {
   const [currency, setCurrency] = useState(s.farm.currency)
   const [language, setLang] = useState<Language>(s.farm.language)
   const [weights, setWeights] = useState<Record<string, string>>(Object.fromEntries(SPECIES.map((k) => [k, String(s.farm.speciesWeights[k] ?? DEFAULT_SPECIES_WEIGHTS[k])])))
+  const [rates, setRates] = useState<Record<string, string>>(Object.fromEntries(SELL_SPECIES.map((k) => [k, fromPaise(marketRateFor(s.farm, k)?.perKgLive)])))
   const save = async () => {
     const speciesWeights: Record<string, number> = {}
     for (const k of SPECIES) { const v = parseFloat(weights[k]); speciesWeights[k] = v > 0 ? v : DEFAULT_SPECIES_WEIGHTS[k] }
-    await db.farms.update(s.farm.id, { name: name.trim() || s.farm.name, currency, language, speciesWeights })
+    // Market rates: a changed value is stamped with today's date; an unchanged one keeps its date.
+    const marketRates = { ...(s.farm.marketRates ?? {}) }
+    for (const k of SELL_SPECIES) {
+      const v = toPaise(rates[k])
+      if (v > 0 && v !== marketRates[k]?.perKgLive) marketRates[k] = { perKgLive: v, enteredOn: s.today }
+      else if (v <= 0) delete marketRates[k]
+    }
+    await db.farms.update(s.farm.id, { name: name.trim() || s.farm.name, currency, language, speciesWeights, marketRates })
     setLanguage(language)
     toast(t('settings.saved'))
   }
@@ -40,7 +51,23 @@ export default function Settings({ s }: PageProps) {
           ))}
         </div>
       </div>
+      <div className="card">
+        <h2>{t('sell.settingsTitle')}</h2>
+        <p className="muted small" style={{ marginTop: 0 }}>{t('sell.settingsHint')}</p>
+        <div className="field-row">
+          {SELL_SPECIES.map((k) => {
+            const r = marketRateFor(s.farm, k)
+            const hint = r ? `${t('sell.entered')} ${dateShort(r.enteredOn)} · ${rateAge(r, s.today)} ${t('sell.daysOld')}${isRateStale(r, s.today) ? ` · ${t('sell.stale')}` : ''}` : t('sell.notSet')
+            return (
+              <Field key={k} label={`${t(`species.${k}`)} (${currency}/kg)`} hint={hint}>
+                <NumberInput value={rates[k]} onChange={(e) => setRates({ ...rates, [k]: e.target.value })} />
+              </Field>
+            )
+          })}
+        </div>
+      </div>
       <button className="btn primary block" onClick={save}>{t('common.save')}</button>
+      <GrowthCurvesCard s={s} />
     </div>
   )
 }

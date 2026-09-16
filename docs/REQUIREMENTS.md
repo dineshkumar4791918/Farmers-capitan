@@ -55,10 +55,17 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 18. **Export to CSV**: animals and batches summary, feed logs, output logs, and a money file with purchases, expenses and health. UTF-8 with BOM so Tamil opens correctly in spreadsheets.
 19. **Cloud backup with accounts** (optional, see CLOUD.md): email code sign-in, one document per farm, automatic upload after changes, conflict detection between two phones, several farms per account with "open on this phone".
 
+### Phase 4 – decisions (see PRODUCT_PLAN.md)
+
+20. **Batch on track** (built): a reference growth curve per batch (Cobb 500 built in, a generic broiler curve, or one the farmer types in Settings), a batch age that allows for the age at arrival, and three verdicts on the batch page for today: weight of the last sample against the curve at that age, cumulative mortality, and cumulative FCR. Each is green within 5 %, amber 5–15 % behind and red beyond, with the numbers beside it; the weight chart draws the curve beside the samples, and Home shows one line per active batch ("Lot 3 · day 24 · weight 8 % behind").
+21. **Sell signal for meat goats** (D3): a farm setting holds the buyer's rate per kg live weight for goats and sheep with the date it was entered (grey with an "update" prompt after 30 days; editable in Settings or through a quick "Update rate" sheet from Home and the animal page). For every active goat or sheep the app looks at the last 30 days: weight gain between a baseline weighing (the closest one on or before the window start, else the earliest inside it) and the latest weighing, at least 7 days apart; feed cost from direct and pen-shared feed logs dated inside the window; feed cost per kg gained; value of the gain at the rate; and value on hand (last weight × rate). Verdict: **paying** when gain value > 1.2 × feed cost, **break-even** when gain value ≥ feed cost, **costing** otherwise; no verdict (with a prompt) when the rate is missing or there are fewer than two usable weighings. The animal page shows the card, the animals list sorts by verdict (costing first) or by value on hand, and Home counts the goats costing more than they gain with a link to that sorted list. Log feed as dry weight or the cost per kg gained will be overstated (see PRODUCT_PLAN.md, deferred rations).
+
+22. **Cost per kilo and break-even price** (D2): the batch page of every chicken, duck or quail batch shows a "Cost per kilo" card with cost to date (before and after shared costs), live kilos on hand (current count × last average sample weight) and **cost per live kilo** = cost to date ÷ live kilos on hand, after shared costs with the before-shared figure in smaller text; it is blank with a prompt until a weight is logged, and a closed batch with nothing on hand divides by the kilos recorded on its sale events instead. Beside it the same figure is projected to an editable sale day (default: the last row of the batch's growth curve, 42 for Cobb 500) using the curve from today on: birds left after the curve's mortality, expected weight per bird, feed still to give from the cumulative FCR, feed priced at the batch's average feed cost per kg (else the farm's average kg feed price, else 0 and the card says so) and shared costs continued at today's daily rate; the assumptions are stated on the card and a batch without a curve gets a hint instead. A "Sale calculator" sheet takes the buyer's rate per kg live weight (remembered per farm on the phone) and shows live kilos, break-even rate, revenue, cost, profit and margin for today and for the sale day. "Sell birds" pre-fills total weight = birds × last average weight (recomputed as the count changes) and, when a rate was entered in the calculator, price = weight × rate; both stay editable.
+
 ### Later
 
-20. Farm workers with limited access (needs record-level sync and roles).
-21. Photos in cloud and file backups.
+23. Farm workers with limited access (needs record-level sync and roles).
+24. Photos in cloud and file backups.
 
 ## 4. Formulas
 
@@ -78,6 +85,16 @@ Notation: `today` is replaced by `exitDate` once the animal has left.
 - **Revenue to date** = Σ sold outputs + exit sale price
 - **Profit to date** = revenue to date − cost to date
 - **Batch extras**: mortality % = deaths ÷ initial count; cost per head = cost to date ÷ current count; live weight estimate = current count × average sample weight
+- **Cost per live kilo** = cost to date ÷ live weight estimate (before shared costs uses cost to date without the shared cost share); for a closed batch with no birds on hand, ÷ Σ total weight on sold events
+- **Projection to sale day** (batch with a growth curve; `E(d)` is the curve's expected weight, FCR and cumulative mortality at age `d`, `now` is today's age):
+  - birds on sale day = round(current count × (100 − mortality(sale)) ÷ (100 − mortality(now)))
+  - projected live kg = birds on sale day × weight(sale)
+  - feed still to give (kg) = max(0, FCR(sale) × projected live kg − FCR(now) × live weight estimate); without a weight sample the live weight estimate is taken as current count × weight(now)
+  - feed rate = feed cost ÷ kg of kg-unit feed logged to the batch; else the purchase-weighted average cost per kg of the farm's kg feed items; else 0
+  - extra shared cost = shared cost share ÷ days on farm × (sale day − now)
+  - projected cost = cost to date + feed still to give × feed rate + extra shared cost; projected cost per live kilo = projected cost ÷ projected live kg
+- **Sale calculator** (rate `r` per kg live weight): revenue = live kg × r; profit = revenue − cost (after shared costs; earlier sales from the batch are not deducted); margin % = profit ÷ revenue; break-even rate = cost ÷ live kg = cost per live kilo
+- **Sale pre-fill**: total weight = birds sold × last average sample weight; price = total weight × r
 
 Born-on-farm animals start with purchase price 0. Their mother's feed during pregnancy stays with the mother; this is a known simplification.
 

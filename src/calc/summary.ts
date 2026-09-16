@@ -1,7 +1,7 @@
 import type { Snapshot, Target } from './snapshot'
 import { allTargets, targetKey } from './snapshot'
 import { countOn, currentCount, daysOnFarm, headDays, targetsInPenOn, weightedHeadDays, weightedHeadDaysInPen } from './headcount'
-import type { Session } from '../db/types'
+import type { FeedLog, Session } from '../db/types'
 
 export interface WeightPoint { date: string; kg: number }
 
@@ -65,37 +65,54 @@ interface Acc {
 
 function acc(): Acc { return { feedCost: 0, feedQtyKg: 0, healthCost: 0, directExpense: 0, sharedExpense: 0 } }
 
-export function computeFarm(s: Snapshot): FarmSummary {
-  const targets = allTargets(s)
-  const accs = new Map<string, Acc>()
-  for (const t of targets) accs.set(targetKey(t.type, t.row.id), acc())
-  const get = (type: string, id: string) => accs.get(targetKey(type, id))
+export interface FeedShare { feedCost: number; feedQtyKg: number }
+
+/**
+ * Allocate feed logs to targets: direct logs go to their animal/batch; pen logs are split across
+ * the targets in that pen on the log date in proportion to head count. Logs that reach nobody
+ * are summed into `unallocatedCost`.
+ */
+export function allocateFeed(s: Snapshot, logs: FeedLog[], targets: Target[]): { byTarget: Map<string, FeedShare>; unallocatedCost: number } {
+  const byTarget = new Map<string, FeedShare>()
+  for (const t of targets) byTarget.set(targetKey(t.type, t.row.id), { feedCost: 0, feedQtyKg: 0 })
   const kgItems = new Set(s.feedItems.filter((f) => f.unit === 'kg').map((f) => f.id))
-
-  let unallocatedFeedCost = 0
-  let unallocatedExpense = 0
-
-  // Feed: direct to animal/batch, or split across a pen by head count on that date.
-  for (const log of s.feedLogs) {
+  let unallocatedCost = 0
+  for (const log of logs) {
     const isKg = kgItems.has(log.feedItemId)
     if (log.targetType === 'pen') {
       const members = targetsInPenOn(s, log.targetId, log.date, targets)
       const counts = members.map((m) => countOn(s, m, log.date))
       const total = counts.reduce((a, b) => a + b, 0)
-      if (total === 0) { unallocatedFeedCost += log.costAtLog; continue }
+      if (total === 0) { unallocatedCost += log.costAtLog; continue }
       members.forEach((m, i) => {
-        const a = get(m.type, m.row.id)!
+        const a = byTarget.get(targetKey(m.type, m.row.id))!
         const share = counts[i] / total
         a.feedCost += log.costAtLog * share
         if (isKg) a.feedQtyKg += log.qty * share
       })
     } else {
-      const a = get(log.targetType, log.targetId)
-      if (!a) { unallocatedFeedCost += log.costAtLog; continue }
+      const a = byTarget.get(targetKey(log.targetType, log.targetId))
+      if (!a) { unallocatedCost += log.costAtLog; continue }
       a.feedCost += log.costAtLog
       if (isKg) a.feedQtyKg += log.qty
     }
   }
+  return { byTarget, unallocatedCost }
+}
+
+export function computeFarm(s: Snapshot): FarmSummary {
+  const targets = allTargets(s)
+  const accs = new Map<string, Acc>()
+  for (const t of targets) accs.set(targetKey(t.type, t.row.id), acc())
+  const get = (type: string, id: string) => accs.get(targetKey(type, id))
+
+  let unallocatedFeedCost = 0
+  let unallocatedExpense = 0
+
+  // Feed: direct to animal/batch, or split across a pen by head count on that date.
+  const feed = allocateFeed(s, s.feedLogs, targets)
+  for (const [key, share] of feed.byTarget) { const a = accs.get(key)!; a.feedCost = share.feedCost; a.feedQtyKg = share.feedQtyKg }
+  unallocatedFeedCost += feed.unallocatedCost
 
   // Health: direct, or split across a pen by head count on that date.
   for (const h of s.healthLogs) {

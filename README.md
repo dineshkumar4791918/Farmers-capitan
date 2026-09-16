@@ -4,7 +4,7 @@ Mobile-first, offline-first web app for small livestock farms. Tracks every
 animal or batch from arrival to sale: days on farm, feed given and its cost,
 weight gained, milk and eggs, and profit before and after shared costs.
 
-Docs: [Requirements](docs/REQUIREMENTS.md) · [Data model](docs/DATA_MODEL.md) · [Screens](docs/SCREENS.md)
+Docs: [Product plan](docs/PRODUCT_PLAN.md) · [Requirements](docs/REQUIREMENTS.md) · [Data model](docs/DATA_MODEL.md) · [Screens](docs/SCREENS.md)
 
 ## Phase 1
 
