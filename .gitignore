@@ -4,3 +4,4 @@ dev-dist
 .vercel
 *.log
 .env.local
+tsconfig.*.tsbuildinfo
