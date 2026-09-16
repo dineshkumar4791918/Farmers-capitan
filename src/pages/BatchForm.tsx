@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { db, newId } from '../db/db'
+import { db } from '../db/db'
+import { saveBatch } from '../db/batches'
 import { BATCH_SPECIES, type Batch, type BatchSpecies } from '../db/types'
 import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { fromPaise, toPaise } from '../lib/format'
@@ -22,17 +23,15 @@ export default function BatchForm({ s }: PageProps) {
   const set = <K extends keyof Batch>(k: K, val: Batch[K]) => setV((o) => ({ ...o, [k]: val }))
 
   const save = async () => {
-    const name = (v.name ?? '').trim()
-    const n = parseInt(count, 10)
-    if (!name || !(n > 0) || !v.entryDate) { setErr(t('common.required')); return }
-    const row: Batch = {
-      id: existing?.id ?? newId(), farmId: s.farm.id, name, species: v.species as BatchSpecies, entryDate: v.entryDate, initialCount: n,
-      purchasePrice: toPaise(price), penId: v.penId || undefined, status: existing?.status ?? 'active', closedDate: existing?.closedDate, notes: v.notes?.trim() || undefined,
+    // Required fields are checked in db/batches.ts; status and closed date stay as stored.
+    const r = await saveBatch(db, {
+      farmId: s.farm.id, name: v.name ?? '', species: v.species as BatchSpecies, entryDate: v.entryDate ?? '', initialCount: parseInt(count, 10),
+      purchasePrice: toPaise(price), penId: v.penId || undefined, notes: v.notes?.trim() || undefined,
       ageAtArrivalDays: parseInt(age, 10) >= 0 ? parseInt(age, 10) : undefined, growthCurveId: v.growthCurveId,
-    }
-    await db.batches.put(row)
+    }, { replaceId: existing?.id })
+    if (!r.ok) { setErr(t('common.required')); return }
     if (existing) nav(-1)
-    else nav(`/batches/${row.id}`, { replace: true })
+    else nav(`/batches/${r.id}`, { replace: true })
   }
 
   return (

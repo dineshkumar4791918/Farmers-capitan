@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Snapshot } from '../calc/snapshot'
 import { batchDryKg, dryPerUnit, isRation, rationCost } from '../calc/ration'
-import { db, newId } from '../db/db'
+import { db } from '../db/db'
+import { saveFeedItem } from '../db/feedItems'
 import type { FeedItem, FeedUnit, RationIngredient } from '../db/types'
 import { useBusy } from '../hooks/useBusy'
 import { money, num } from '../lib/format'
@@ -30,6 +31,7 @@ export function RationSheet({ s, existing, onClose, onSaved }: { s: Snapshot; ex
     existing?.recipe?.length ? existing.recipe.map((r) => ({ feedItemId: r.feedItemId, dryKg: String(r.dryKg) })) : [{ feedItemId: grains[0]?.id ?? '', dryKg: '' }],
   )
   const [busy, run] = useBusy()
+  const [err, setErr] = useState<string>()
 
   const recipe: RationIngredient[] = rows.map((r) => ({ feedItemId: r.feedItemId, dryKg: parseFloat(r.dryKg) })).filter((r) => r.feedItemId && r.dryKg > 0)
   const yieldWetKg = parseFloat(yieldWet) > 0 ? parseFloat(yieldWet) : undefined
@@ -45,9 +47,8 @@ export function RationSheet({ s, existing, onClose, onSaved }: { s: Snapshot; ex
   const setRow = (i: number, patch: Partial<Row>) => setRows(rows.map((r, k) => (k === i ? { ...r, ...patch } : r)))
   const save = () => run(async () => {
     if (!valid) return
-    const fields = { name: draft.name, unit, kind: 'ration' as const, recipe, yieldWetKg, unitWetKg }
-    if (existing) await db.feedItems.update(existing.id, fields)
-    else await db.feedItems.add({ id: newId(), farmId: s.farm.id, ...fields })
+    const r = await saveFeedItem(db, { farmId: s.farm.id, name: draft.name, unit, kind: 'ration', recipe, yieldWetKg, unitWetKg }, { replaceId: existing?.id })
+    if (!r.ok) { if (r.reason === 'duplicate') setErr(t('animals.tagExists')); return }
     onSaved()
   })
 
@@ -60,7 +61,7 @@ export function RationSheet({ s, existing, onClose, onSaved }: { s: Snapshot; ex
         </>
       ) : (
         <>
-          <Field label={t('ration.name')}><Input value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder="Sprouted grain, Soaked maize" /></Field>
+          <Field label={t('ration.name')} error={err}><Input value={name} onChange={(e) => { setErr(undefined); setName(e.target.value) }} autoFocus placeholder="Sprouted grain, Soaked maize" /></Field>
           <div className="field-row">
             <Field label={t('ration.unit')}><Select value={unit} onChange={(e) => setUnit(e.target.value as FeedUnit)} options={TROUGH_UNITS.map((u) => ({ value: u, label: t(`units.${u}`) }))} /></Field>
             {unit !== 'kg' && <Field label={t('ration.unitWetKg', { unit: unitLabel })}><NumberInput value={unitWet} onChange={(e) => setUnitWet(e.target.value)} /></Field>}

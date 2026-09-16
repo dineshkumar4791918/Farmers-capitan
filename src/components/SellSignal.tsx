@@ -7,9 +7,11 @@ import {
   type SellSignal, type SellSpecies, type SellVerdict,
 } from '../calc/sellSignal'
 import { db } from '../db/db'
+import { saveMarketRate } from '../db/farm'
 import type { Animal } from '../db/types'
 import { dateShort, fromPaise, money, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
+import { useRole } from '../sync/role'
 import { Field, NumberInput, Pill, Select, Sheet } from './ui'
 
 /** One result per snapshot, shared by Home, the animal list and the animal page, so moving between them does not recompute it. */
@@ -35,13 +37,14 @@ export function VerdictPill({ verdict }: { verdict: SellVerdict }) {
 export function RateSheet({ s, species: initial, open, onClose }: { s: Snapshot; species?: SellSpecies; open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const toast = useToast()
+  const role = useRole()
   const [species, setSpecies] = useState<SellSpecies>(initial ?? 'goat')
   const [rate, setRate] = useState(() => fromPaise(marketRateFor(s.farm, initial ?? 'goat')?.perKgLive))
   const pick = (sp: SellSpecies) => { setSpecies(sp); setRate(fromPaise(marketRateFor(s.farm, sp)?.perKgLive)) }
   const valid = parseFloat(rate) > 0
   const save = async () => {
     if (!valid) return
-    await db.farms.update(s.farm.id, { marketRates: { ...(s.farm.marketRates ?? {}), [species]: { perKgLive: toPaise(rate), enteredOn: s.today } } })
+    await saveMarketRate(db, role, s.farm, species, toPaise(rate), s.today)
     toast(t('sell.rateSaved')); onClose()
   }
   const current = marketRateFor(s.farm, species)

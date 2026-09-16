@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next'
 import type { Snapshot } from '../calc/snapshot'
 import { DEFAULT_HEALTH_SCHEDULES, schedulesBySpecies, schedulesFor } from '../calc/healthSchedule'
 import { db, newId } from '../db/db'
+import { deleteHealthScheduleRow, resetHealthSchedules, saveHealthScheduleRow } from '../db/farm'
 import { ANIMAL_SPECIES, BATCH_SPECIES, type HealthScheduleBasis, type HealthScheduleRow, type HealthScheduleType, type Species } from '../db/types'
 import { useToast } from '../hooks/useToast'
 import { useBusy } from '../hooks/useBusy'
+import { useRole } from '../sync/role'
 import { Field, Input, NumberInput, Select, Sheet } from './ui'
 
 const SPECIES_ORDER: readonly Species[] = [...ANIMAL_SPECIES.filter((x) => x !== 'other'), ...BATCH_SPECIES.filter((x) => x !== 'other'), 'other']
@@ -23,13 +25,14 @@ export function describeRow(r: HealthScheduleRow, t: (k: string, o?: Record<stri
 export function HealthSchedulesCard({ s }: { s: Snapshot }) {
   const { t } = useTranslation()
   const toast = useToast()
+  const role = useRole()
   const [editing, setEditing] = useState<HealthScheduleRow | null>(null)
   const rows = schedulesFor(s.farm)
   const groups = schedulesBySpecies(rows, SPECIES_ORDER)
   const edited = s.farm.healthSchedules !== undefined
   const reset = async () => {
     if (!confirm(t('schedule.resetConfirm'))) return
-    await db.farms.update(s.farm.id, { healthSchedules: undefined })
+    await resetHealthSchedules(db, role, s.farm.id)
     toast(t('settings.saved'))
   }
   const blank = (): HealthScheduleRow => ({ id: newId(), species: 'goat', type: 'vaccine', name: '', firstDueDays: 30, basis: 'birth', repeatDays: 0 })
@@ -72,6 +75,7 @@ export function HealthSchedulesCard({ s }: { s: Snapshot }) {
 function ScheduleSheet({ s, row, isNew, onClose }: { s: Snapshot; row: HealthScheduleRow; isNew: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const toast = useToast()
+  const role = useRole()
   const [species, setSpecies] = useState<Species>(row.species)
   const [type, setType] = useState<HealthScheduleType>(row.type)
   const [name, setName] = useState(row.name)
@@ -80,19 +84,16 @@ function ScheduleSheet({ s, row, isNew, onClose }: { s: Snapshot; row: HealthSch
   const [repeat, setRepeat] = useState(row.repeatDays ? String(row.repeatDays) : '')
   const [err, setErr] = useState<string>()
   const [busy, run] = useBusy()
-  const others = () => schedulesFor(s.farm).filter((r) => r.id !== row.id)
 
   const save = () => run(async () => {
-    const firstDueDays = Math.round(parseFloat(first))
-    if (!name.trim() || !(firstDueDays >= 0)) { setErr(t('schedule.needName')); return }
-    const rep = Math.round(parseFloat(repeat))
-    const next: HealthScheduleRow = { id: row.id, species, type, name: name.trim(), firstDueDays, basis, ...(rep > 0 ? { repeatDays: rep } : {}) }
-    await db.farms.update(s.farm.id, { healthSchedules: [...others(), next] })
+    // db/farm.ts trims the name, rounds the days and stores a repeat of 0 as "once"; a missing name or first day is refused.
+    const r = await saveHealthScheduleRow(db, role, s.farm, { id: row.id, species, type, name, firstDueDays: parseFloat(first), basis, repeatDays: parseFloat(repeat) })
+    if (!r.ok) { setErr(t('schedule.needName')); return }
     toast(t('settings.saved')); onClose()
   })
   const remove = () => run(async () => {
     if (!confirm(t('common.confirm'))) return
-    await db.farms.update(s.farm.id, { healthSchedules: others() })
+    await deleteHealthScheduleRow(db, role, s.farm, row.id)
     toast(t('settings.saved')); onClose()
   })
 

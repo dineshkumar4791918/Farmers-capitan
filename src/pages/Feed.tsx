@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PageProps } from '../App'
 import { Empty, Field, Input, NumberInput, PageHead, Pill, Select, Sheet } from '../components/ui'
-import { db, newId } from '../db/db'
+import { db } from '../db/db'
+import { saveFeedItem } from '../db/feedItems'
+import { saveFeedPurchase } from '../db/purchases'
 import type { FeedItem, FeedUnit } from '../db/types'
 import { feedStocks } from '../calc/feed'
 import { dryPerUnit, isRation } from '../calc/ration'
@@ -29,15 +31,17 @@ export default function Feed({ s }: PageProps) {
   const [qty, setQty] = useState('')
   const [cost, setCost] = useState('')
   const [busy, run] = useBusy()
+  const [itemErr, setItemErr] = useState<string>()
 
   const saveItem = () => run(async () => {
     if (!name.trim()) return
-    await db.feedItems.add({ id: newId(), farmId: s.farm.id, name: name.trim(), unit })
+    const r = await saveFeedItem(db, { farmId: s.farm.id, name, unit })
+    if (!r.ok) { if (r.reason === 'duplicate') setItemErr(t('animals.tagExists')); return }
     setName(''); setAddItem(false); toast(t('log.saved'))
   })
   const savePurchase = () => run(async () => {
     if (!buyFor || !(parseFloat(qty) > 0)) return
-    await db.feedPurchases.add({ id: newId(), farmId: s.farm.id, feedItemId: buyFor.id, date, qty: parseFloat(qty), totalCost: toPaise(cost || 0) })
+    await saveFeedPurchase(db, { farmId: s.farm.id, feedItemId: buyFor.id, date, qty: parseFloat(qty), totalCost: toPaise(cost || 0) })
     setQty(''); setCost(''); setBuyFor(null); toast(t('log.saved'))
   })
 
@@ -96,7 +100,7 @@ export default function Feed({ s }: PageProps) {
       })}
 
       <Sheet open={addItem} onClose={() => setAddItem(false)} title={t('feed.addItem')}>
-        <Field label={t('feed.itemName')}><Input value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder="Concentrate, Green fodder, Broiler starter" /></Field>
+        <Field label={t('feed.itemName')} error={itemErr}><Input value={name} onChange={(e) => { setItemErr(undefined); setName(e.target.value) }} autoFocus placeholder="Concentrate, Green fodder, Broiler starter" /></Field>
         <Field label={t('feed.unit')}><Select value={unit} onChange={(e) => setUnit(e.target.value as FeedUnit)} options={(['kg', 'bundle', 'litre'] as FeedUnit[]).map((u) => ({ value: u, label: t(`units.${u}`) }))} /></Field>
         <div className="btn-row"><button className="btn" onClick={() => setAddItem(false)}>{t('common.cancel')}</button><button className="btn primary" disabled={busy || !name.trim()} onClick={saveItem}>{t('common.save')}</button></div>
       </Sheet>

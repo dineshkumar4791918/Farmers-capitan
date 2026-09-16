@@ -11,7 +11,7 @@ import { HealthSchedulesCard } from '../components/HealthSchedules'
 import { isRateStale, marketRateFor, rateAge, SELL_SPECIES } from '../calc/sellSignal'
 import { dateShort, fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
-import { farmChangesFor } from '../db/farmSettings'
+import { saveFarmSettings } from '../db/farm'
 import { useRole } from '../sync/role'
 
 const SPECIES = Object.keys(DEFAULT_SPECIES_WEIGHTS)
@@ -35,7 +35,7 @@ export default function Settings({ s }: PageProps) {
       if (v > 0 && v !== marketRates[k]?.perKgLive) marketRates[k] = { perKgLive: v, enteredOn: s.today }
       else if (v <= 0) delete marketRates[k]
     }
-    await db.farms.update(s.farm.id, farmChangesFor(role, { name: name.trim() || s.farm.name, currency, language, speciesWeights, marketRates }))
+    await saveFarmSettings(db, role, s.farm.id, { name: name.trim() || s.farm.name, currency, language, speciesWeights, marketRates })
     setLanguage(language)
     toast(t('settings.saved'))
   }
