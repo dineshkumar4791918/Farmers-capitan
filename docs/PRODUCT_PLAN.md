@@ -131,7 +131,7 @@ Reason: strangers must succeed without the owner's help.
 - Done when: a person who has never seen the app sets up a farm and logs a
   feed session without asking a question, observed once.
 
-### 6. Logging that can be corrected and trusted, offline first — built, on main; live offline pass pending
+### 6. Logging that can be corrected and trusted, offline first — built, on main; live offline pass passed 2026-09-16
 
 Reason: the live two-phone test on 2026-09-16 showed the flow works but has no
 way to fix a wrong entry, no duplicate warning, no author, and no per-entry
@@ -166,26 +166,84 @@ not an option, so this item also hardens the scheduler.
   as waiting, and syncs by itself when the network returns without any tap
   (engine test with a fake offline flag plus a render check).
 
+### 7. Daily-use fixes
+
+Reason: rough edges found in the first live day; each is small and hit daily.
+
+- **Today tab date row**: chips Today / Yesterday and a date input; the list
+  shows that day's entries across all log types with the same edit and delete.
+  The tab label shows the count for the selected day.
+- **Worker guard on farm-level settings**: pens (add, rename, delete) and the
+  farm name, currency and species weights are owner-only; a worker sees pens
+  read-only and only the language setting. These rows are not in the worker's
+  writable set, so edits on a worker's phone never synced and only confused.
+- **Sender domain guidance** in docs/CLOUD.md: authenticate a sending domain in
+  Brevo (DKIM, DMARC) so sign-in codes stop landing in spam.
+- Done when: yesterday's entries are visible and editable from Today (render
+  check); a worker's phone offers no pen or farm-name editing (render check);
+  the day-filter helper has unit tests including a back-dated entry.
+
+### 8. Health schedules per species
+
+Reason: reminders today start only after a first manual entry; a farmer wants
+a new goat's vaccinations and deworming planned from the day it arrives.
+
+- Farm-level schedule per species: rows of { type vaccine/deworm/treatment,
+  name, first due (days after birth, or after entry when birth date is
+  unknown), repeat every N days (optional) }. Built-in starting points, marked
+  "edit to match your vet's advice": goat and sheep — PPR at 120 days then
+  yearly, enterotoxaemia at 90 days then every 180, deworming at 30 days then
+  every 90; cow and buffalo — FMD at 120 then every 180, deworming every 90;
+  broiler batch (days of age) — ND Lasota day 7, IBD day 14, ND booster
+  day 21; layers same plus repeats. Editable and resettable in Settings.
+- Reminders: for each active animal or batch and each schedule row, next due
+  = last matching health log (same type and name) + repeat, else first due
+  from birth or entry date. Merged into the existing due list on Home and the
+  health item flow; "Done" prefills the entry as now.
+- Animal and batch pages get a "Health plan" list of upcoming scheduled items
+  with dates, tappable to log.
+- Done when: unit tests show a goat born 100 days ago with no logs has PPR due
+  in 20 days, logging PPR moves it to 365 days later, a batch at day 7 shows
+  ND Lasota, a schedule row edited in Settings changes the dates; Home
+  renders schedule items and marking one done clears it (render check).
+
+### 9. Rations for soaked and sprouted feed
+
+Reason: the owner's farm feeds soaked and sprouted grain; logging wet weight
+overstates feed cost and FCR, which feeds the goat sell signal (item 3).
+
+- A ration is a feed item of kind "ration": a recipe of dry ingredients
+  (existing feed items, kg per batch), a measured wet yield per batch (kg),
+  and a trough unit (kg, bucket or mug) with its wet weight.
+- Logging a ration: the farmer logs trough units as today. The app converts
+  to dry-equivalent kg = units × unit wet kg ÷ yield × batch dry kg, prices it
+  from the ingredients' current cost per kg in recipe proportion, and deducts
+  each ingredient's dry stock. FCR and feed usage reports use dry-equivalent
+  kg; the sell signal's feed cost is correct without any change of habit.
+- Workers log rations like any feed; cost stays owner-side as now.
+- Sync: new feed item columns (kind, recipe, yield_wet_kg, unit_wet_kg) as an
+  idempotent migration file plus schema.sql, contract.ts, mapping and the
+  PGlite tests.
+- Not in scope: preparation batches and spoilage (a ration is assumed used
+  within its batch). Recorded for later.
+- Done when: unit tests show 10 kg corn + 5 kg millet dry with 27 kg wet
+  yield: feeding 3 kg wet equals 1.667 kg dry, costs the proportional
+  ingredient cost, and corn stock drops by 1.111 kg; FCR uses dry kg; a render
+  check creates a ration and logs it in buckets with the right cost line.
+
 ### Deferred (not scheduled)
 
-- **Rations / prepared feed** (soaked and sprouted grain). Record dry inputs
-  from stock, a one-time wet yield ratio, and feeding in trough units, so cost
-  and FCR stay on a dry basis. Skipped on 2026-09-16. Until built, log feed as
-  **dry weight of grain used**, not wet weight, or item 3's feed cost per kg
-  gained will be overstated. Re-open together with the ration comparison below
-  once a dry-vs-sprouted pen trial is wanted.
+- **Ration preparation batches and spoilage** (follow-on to item 9).
 - Cull / buy-again ranking by source and breed.
 - Ration comparison: gain per rupee across pens.
 - Monthly money alerts (feed price creep, mortality losses).
-- Per-species default health schedules.
 - Photos in backups and cloud.
 - Layer and dairy specific screens.
 
 ## Status (2026-09-16)
 
 Items 1–5 are merged to `main`; item 4's live round trip was verified on the
-real server (owner and worker, both directions). Item 6 is built; its live
-offline check (network off, log, network on, auto-sync) is pending. Done lines verified by tests and browser
+real server (owner and worker, both directions). Item 6 passed its live offline check. Items 7–9 are in build. Done lines verified by tests and browser
 checks in the build environment. Two done lines need the owner:
 
 - Item 4: run `supabase/schema.sql`, `functions.sql`, `grants.sql` on the
