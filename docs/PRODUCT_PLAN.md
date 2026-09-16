@@ -231,7 +231,7 @@ overstates feed cost and FCR, which feeds the goat sell signal (item 3).
   ingredient cost, and corn stock drops by 1.111 kg; FCR uses dry kg; a render
   check creates a ration and logs it in buckets with the right cost line.
 
-### 10. Production readiness — built, on main; owner adds the backup secret
+### 10. Production readiness — built, on main; both GitHub jobs verified green 2026-09-16
 
 Reason: strangers will install this and trust it with a season of data. Nothing
 here adds a feature; each line removes a way to lose data, lose trust, or lose a
@@ -335,9 +335,6 @@ Deferred list is re-ranked.
 
 Open on the owner's side:
 
-- Item 10: add the repository secret `SUPABASE_DB_URL` (docs/CLOUD.md,
-  "Keeping the free project alive and backed up"), then run the two GitHub
-  Actions jobs once by hand from the Actions tab.
 - Item 5: watch one person who has never seen the app set up a farm and log a
   feed session without asking a question.
 - Sending-domain authentication in Brevo (docs/CLOUD.md, Deliverability):
