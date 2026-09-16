@@ -15,6 +15,8 @@ export interface Farm {
   language: Language
   speciesWeights: Record<string, number>
   createdAt: string
+  /** Market rate per kg live weight by species (paise), with the date it was entered. Not indexed. */
+  marketRates?: Record<string, { perKgLive: number; enteredOn: string }>
 }
 
 export interface Pen {
