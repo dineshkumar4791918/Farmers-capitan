@@ -11,6 +11,7 @@ import { newId } from './db'
 import type { BatchCountEvent, FeedLog, HealthLog, OutputLog, PenMove, Role, SyncState, WeightLog } from './types'
 import type { Snapshot } from '../calc/snapshot'
 import { addDays } from '../calc/dates'
+import { omit } from '../lib/omit'
 
 export type LogKind = 'feed' | 'weight' | 'output' | 'health' | 'batchEvent' | 'penMove'
 
@@ -200,7 +201,7 @@ async function upsert<T extends { id: string }>(
   opts: SaveOptions,
 ): Promise<string> {
   if (opts.replaceId) {
-    const { farmId: _f, ...changes } = input as Input<T> & { farmId: string }
+    const changes = omit(input as Input<T> & { farmId: string }, 'farmId')
     await table.update(opts.replaceId, changes as unknown as Partial<T>)
     return opts.replaceId
   }

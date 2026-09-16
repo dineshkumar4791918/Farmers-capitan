@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PageProps } from '../App'
-import { Empty, Field, Input, NumberInput, PageHead, Select, Sheet } from '../components/ui'
+import { Empty, Field, Input, NumberInput, PageHead, RowBody, Select, Sheet } from '../components/ui'
 import { db } from '../db/db'
 import { deleteExpense, saveExpense } from '../db/expenses'
 import type { Expense, ExpenseCategory } from '../db/types'
@@ -82,17 +82,19 @@ export default function Expenses({ s }: PageProps) {
         <div className="card pad0">
           <ul className="list">
             {rows.map((e) => (
-              <li key={e.id} onClick={() => remove(e.id)} className="clickable">
-                <div className="grow">
-                  <div className="title">
-                    {t(`expenses.${e.category}`)} · {label(e)}
+              <li key={e.id} className="clickable">
+                <RowBody onClick={() => remove(e.id)}>
+                  <div className="grow">
+                    <div className="title">
+                      {t(`expenses.${e.category}`)} · {label(e)}
+                    </div>
+                    <div className="meta">
+                      {dateShort(e.periodStart)} – {dateShort(e.periodEnd)}
+                      {e.notes ? ` · ${e.notes}` : ''}
+                    </div>
                   </div>
-                  <div className="meta">
-                    {dateShort(e.periodStart)} – {dateShort(e.periodEnd)}
-                    {e.notes ? ` · ${e.notes}` : ''}
-                  </div>
-                </div>
-                <div className="amt">{money(e.amount)}</div>
+                  <div className="amt">{money(e.amount)}</div>
+                </RowBody>
               </li>
             ))}
           </ul>

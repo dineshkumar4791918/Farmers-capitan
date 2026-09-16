@@ -4,6 +4,7 @@
 
 import type { FarmDB } from './db'
 import { newId } from './db'
+import { omit } from '../lib/omit'
 import type { FeedPurchase } from './types'
 import {
   keyOf,
@@ -29,7 +30,7 @@ export function saveFeedPurchase(
     async () => {
       if (!input.feedItemId || !input.date || !(input.qty > 0)) return { ok: false, reason: 'required' }
       if (opts.replaceId) {
-        const { farmId: _f, ...changes } = input
+        const changes = omit(input, 'farmId')
         await db.feedPurchases.update(opts.replaceId, changes)
         return { ok: true, id: opts.replaceId }
       }

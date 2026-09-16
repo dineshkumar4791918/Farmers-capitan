@@ -26,19 +26,23 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
   const linked = useLinkedFarm(userId)
   const status = useSyncStatus()
 
-  const refresh = useCallback(async () => {
-    try {
-      const engine = getEngine()
-      await engine.api.rpc(RPC.acceptInvites)
-      setFarms(await engine.api.rpc<FarmMembership[]>(RPC.myFarms))
-    } catch {
-      setFarms([])
-      toast(t('sync.failed'))
-    }
+  const refresh = useCallback(() => {
+    const engine = getEngine()
+    return engine.api
+      .rpc(RPC.acceptInvites)
+      .then(() => engine.api.rpc<FarmMembership[]>(RPC.myFarms))
+      .then(
+        (list) => setFarms(list),
+        () => {
+          setFarms([])
+          toast(t('sync.failed'))
+        },
+      )
   }, [t, toast])
   useEffect(() => {
-    if (userId) void refresh()
-    else setFarms(null)
+    if (!userId) return
+    void refresh()
+    return () => setFarms(null) // signed out: no farm list until the next sign-in has loaded one
   }, [userId, refresh])
 
   if (!cloud.configured) {

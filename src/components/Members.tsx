@@ -17,15 +17,19 @@ export function Members({ farmId, api, selfId }: { farmId: string; api: SyncApi;
   const [role, setRole] = useState<Role>('worker')
   const [busy, run] = useBusy()
 
-  const refresh = useCallback(async () => {
-    try {
-      const r = await api.rpc<FarmMembers>(RPC.listMembers, { p_farm_id: farmId })
-      setData(r)
-      setMembers(farmId, r.members) // cached for the "logged by" labels on timelines
-    } catch {
-      /* offline: keep what we have */
-    }
-  }, [api, farmId])
+  const refresh = useCallback(
+    () =>
+      api
+        .rpc<FarmMembers>(RPC.listMembers, { p_farm_id: farmId })
+        .then((r) => {
+          setData(r)
+          setMembers(farmId, r.members) // cached for the "logged by" labels on timelines
+        })
+        .catch(() => {
+          /* offline: keep what we have */
+        }),
+    [api, farmId],
+  )
   useEffect(() => {
     void refresh()
   }, [refresh])

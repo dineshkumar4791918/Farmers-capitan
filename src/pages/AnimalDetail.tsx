@@ -2,7 +2,19 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { CostBar, Field, Input, Money, NumberInput, PageHead, Pill, Select, Sheet, Tile } from '../components/ui'
+import {
+  CostBar,
+  Field,
+  Input,
+  Money,
+  NumberInput,
+  PageHead,
+  Pill,
+  RowBody,
+  Select,
+  Sheet,
+  Tile,
+} from '../components/ui'
 import { HealthSheet, MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
 import { BirthSheet, MatingSheet } from '../components/BreedingSheets'
 import { offspringOf } from '../calc/breeding'
@@ -209,15 +221,17 @@ export default function AnimalDetail({ s, f }: PageProps) {
             {kids.map((k) => {
               const ks = f.targets.get(`animal:${k.id}`)
               return (
-                <li key={k.id} className="clickable" onClick={() => nav(`/animals/${k.id}`)}>
-                  <div className="grow">
-                    <div className="title">{k.tagNo}</div>
-                    <div className="meta">
-                      {t(`sex.${k.sex}`)} · {dateShort(k.dob ?? k.entryDate)}
-                      {ks?.lastWeight ? ` · ${num(ks.lastWeight.kg)} kg` : ''}
+                <li key={k.id} className="clickable">
+                  <RowBody onClick={() => nav(`/animals/${k.id}`)}>
+                    <div className="grow">
+                      <div className="title">{k.tagNo}</div>
+                      <div className="meta">
+                        {t(`sex.${k.sex}`)} · {dateShort(k.dob ?? k.entryDate)}
+                        {ks?.lastWeight ? ` · ${num(ks.lastWeight.kg)} kg` : ''}
+                      </div>
                     </div>
-                  </div>
-                  {k.status !== 'active' && <span className="pill dim">{t(`animals.${k.status}`)}</span>}
+                    {k.status !== 'active' && <span className="pill dim">{t(`animals.${k.status}`)}</span>}
+                  </RowBody>
                 </li>
               )
             })}

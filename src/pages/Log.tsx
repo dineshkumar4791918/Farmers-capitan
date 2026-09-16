@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { Empty, PageHead, Seg } from '../components/ui'
+import { Empty, PageHead, RowBody, Seg } from '../components/ui'
 import { HealthSheet, OutputSheet } from '../components/sheets'
 import { defaultSession, FeedForm, type FeedTarget } from '../components/FeedForm'
 import { entryText, LogEditor, useLogAuthor } from '../components/LogEditor'
@@ -163,12 +163,14 @@ function TargetList({
       </div>
       <ul className="list">
         {items.map((p) => (
-          <li key={`${p.type}:${p.id}`} className="clickable" onClick={() => onPick(p)}>
-            <div className="grow">
-              <div className="title">{p.name}</div>
-              <div className="meta">{p.sub}</div>
-            </div>
-            {done(p) && <span className="pill ok">✓</span>}
+          <li key={`${p.type}:${p.id}`} className="clickable">
+            <RowBody onClick={() => onPick(p)}>
+              <div className="grow">
+                <div className="title">{p.name}</div>
+                <div className="meta">{p.sub}</div>
+              </div>
+              {done(p) && <span className="pill ok">✓</span>}
+            </RowBody>
           </li>
         ))}
       </ul>
@@ -259,15 +261,17 @@ function TodayList({ s, day, onDay }: { s: PageProps['s']; day: string; onDay: (
               .filter(Boolean)
               .join(' · ')
             return (
-              <li key={`${e.kind}:${e.row.id}`} className="clickable" onClick={() => setEditing(e)} role="button">
-                <div className="grow">
-                  <div className="title">
-                    {x.target} <span className="what">· {x.what}</span>
+              <li key={`${e.kind}:${e.row.id}`} className="clickable">
+                <RowBody onClick={() => setEditing(e)}>
+                  <div className="grow">
+                    <div className="title">
+                      {x.target} <span className="what">· {x.what}</span>
+                    </div>
+                    <div className="meta">{meta}</div>
                   </div>
-                  <div className="meta">{meta}</div>
-                </div>
-                {pill && <span className={'pill ' + pill.tone}>{pill.text}</span>}
-                <span className="meta">›</span>
+                  {pill && <span className={'pill ' + pill.tone}>{pill.text}</span>}
+                  <span className="meta">›</span>
+                </RowBody>
               </li>
             )
           })}

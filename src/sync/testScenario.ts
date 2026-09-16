@@ -9,6 +9,7 @@ import { DEFAULT_SPECIES_WEIGHTS } from '../db/types'
 import { canDeleteLog, canEditLog, deleteLog, findDuplicateFeed, saveFeedLog } from '../db/logs'
 import { MONEY_COLUMNS, RPC, WORKER_HIDDEN_TABLES, type FarmMembership } from './contract'
 import { SyncEngine, type SyncApi } from './engine'
+import { omit } from '../lib/omit'
 
 export interface User {
   id: string
@@ -300,13 +301,7 @@ async function dump(db: FarmDB): Promise<Record<string, unknown[]>> {
 /** Rows without their local updatedAt (which moves to the run start on every re-apply). */
 function stripStamps(d: Record<string, unknown[]>): Record<string, unknown[]> {
   return Object.fromEntries(
-    Object.entries(d).map(([t, rows]) => [
-      t,
-      rows.map((r) => {
-        const { updatedAt: _u, ...rest } = r as { updatedAt?: string }
-        return rest
-      }),
-    ]),
+    Object.entries(d).map(([t, rows]) => [t, rows.map((r) => omit(r as { updatedAt?: string }, 'updatedAt'))]),
   )
 }
 

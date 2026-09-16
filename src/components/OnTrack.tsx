@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { Snapshot } from '../calc/snapshot'
 import type { FarmSummary, TargetSummary } from '../calc/summary'
+import { RowBody } from './ui'
 import {
   batchAge,
   checkBatch,
@@ -159,20 +160,22 @@ export function OnTrackHome({ s, f }: { s: Snapshot; f: FarmSummary }) {
         {rows.map(({ b, r }) => {
           const w = worst(r)
           return (
-            <li key={b.id} className="clickable" onClick={() => nav(`/batches/${b.id}`)}>
-              <div className="grow">
-                <div className="title">{b.name}</div>
-                <div className="meta">{line(r)}</div>
-              </div>
-              <span className={'pill ' + (w ?? 'dim')}>
-                {w === 'ok'
-                  ? t('onTrack.onTrack')
-                  : w === 'warn'
-                    ? t('onTrack.behindShort')
-                    : w === 'bad'
-                      ? t('onTrack.farBehind')
-                      : t('onTrack.noWeight')}
-              </span>
+            <li key={b.id} className="clickable">
+              <RowBody onClick={() => nav(`/batches/${b.id}`)}>
+                <div className="grow">
+                  <div className="title">{b.name}</div>
+                  <div className="meta">{line(r)}</div>
+                </div>
+                <span className={'pill ' + (w ?? 'dim')}>
+                  {w === 'ok'
+                    ? t('onTrack.onTrack')
+                    : w === 'warn'
+                      ? t('onTrack.behindShort')
+                      : w === 'bad'
+                        ? t('onTrack.farBehind')
+                        : t('onTrack.noWeight')}
+                </span>
+              </RowBody>
             </li>
           )
         })}
