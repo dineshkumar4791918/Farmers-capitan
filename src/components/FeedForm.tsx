@@ -118,24 +118,23 @@ export function FeedForm({
 
   const body = (
     <>
-      <div className="row between" style={{ marginBottom: 10 }}>
-        <div>
-          <div style={{ fontWeight: 700 }}>{target.name}</div>
-          {target.sub && <div className="muted small">{target.sub}</div>}
-        </div>
-        {!existing && last && (
-          <button
-            className="btn"
-            style={{ minHeight: 36 }}
-            onClick={() => {
-              setItemId(last.feedItemId)
-              setQty(String(last.qty))
-            }}
-          >
-            {t('log.sameAsYesterday')}
-          </button>
-        )}
+      {/* The target name owns the row: it is what tells the worker who they are feeding, so it
+          never shares the line with a button. "Same as last time" drops below it. */}
+      <div className="feed-target">
+        <div className="name">{target.name}</div>
+        {target.sub && <div className="muted small">{target.sub}</div>}
       </div>
+      {!existing && last && (
+        <button
+          className="btn block"
+          onClick={() => {
+            setItemId(last.feedItemId)
+            setQty(String(last.qty))
+          }}
+        >
+          {t('log.sameAsYesterday')}
+        </button>
+      )}
       <div className="field-row">
         <Field label={t('log.feedItem')}>
           <Select

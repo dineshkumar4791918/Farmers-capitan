@@ -3,14 +3,16 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { db } from '../db/db'
-import { saveAnimal } from '../db/animals'
+import { findEntryWeightLog, saveAnimal } from '../db/animals'
 import { ANIMAL_SPECIES, type Animal, type AnimalSpecies } from '../db/types'
-import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
+import { DateField, Field, Input, NumberInput, PageHead, PhotoField, Select } from '../components/ui'
 import { fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
 
+/** Shrinks a picked photo to fit IndexedDB. An image the browser cannot decode is kept as it is. */
 async function shrinkPhoto(file: File): Promise<Blob> {
-  const bmp = await createImageBitmap(file)
+  const bmp = await createImageBitmap(file).catch(() => undefined)
+  if (!bmp) return file
   const max = 480
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height))
   const c = document.createElement('canvas')
@@ -36,9 +38,24 @@ export default function AnimalForm({ s }: PageProps) {
       penId: s.pens[0]?.id,
     },
   )
-  const [price, setPrice] = useState(fromPaise(existing?.purchasePrice ?? 0))
+  const [price, setPrice] = useState(fromPaise(existing?.purchasePrice))
+  // The entry weight is a weight log, not a field of the row: show the one dated the entry date
+  // (or the date of birth) when there is exactly one, so editing corrects it instead of adding.
+  const [entryWeight, setEntryWeight] = useState(() => {
+    const log = existing ? findEntryWeightLog(s.weightLogs, existing) : undefined
+    return log ? String(log.weightKg) : ''
+  })
+  const [targetWeight, setTargetWeight] = useState(
+    existing?.targetWeightKg !== undefined ? String(existing.targetWeightKg) : '',
+  )
   const [err, setErr] = useState<string>()
   const set = <K extends keyof Animal>(k: K, val: Animal[K]) => setV((o) => ({ ...o, [k]: val }))
+
+  /** A typed number field: undefined when left empty, so an optional field stays optional. */
+  const numOf = (raw: string): number | undefined => {
+    const n = parseFloat(raw)
+    return raw.trim() !== '' && Number.isFinite(n) ? n : undefined
+  }
 
   const save = async () => {
     // Required fields and tag uniqueness are checked in db/animals.ts; status and exit fields stay as stored.
@@ -59,11 +76,19 @@ export default function AnimalForm({ s }: PageProps) {
         penId: v.penId || undefined,
         photo: v.photo,
         notes: v.notes?.trim() || undefined,
+        targetWeightKg: numOf(targetWeight),
+        entryWeightKg: numOf(entryWeight),
       },
       { replaceId: existing?.id },
     )
     if (!r.ok) {
-      setErr(r.reason === 'duplicate' ? t('animals.tagExists') : t('common.required'))
+      setErr(
+        r.reason === 'duplicate'
+          ? t('animals.tagExists')
+          : r.reason === 'bad_weight'
+            ? t('animals.badWeight')
+            : t('common.required'),
+      )
       return
     }
     if (existing) nav(-1)
@@ -73,7 +98,7 @@ export default function AnimalForm({ s }: PageProps) {
   const mothers = s.animals.filter((a) => a.sex === 'female' && a.id !== id)
 
   return (
-    <div className="page">
+    <div className="page form-page">
       <PageHead title={existing ? t('common.edit') : t('animals.addAnimal')} back />
       <Field label={t('animals.tag')} error={err}>
         <Input value={v.tagNo ?? ''} onChange={(e) => set('tagNo', e.target.value)} autoFocus />
@@ -102,7 +127,7 @@ export default function AnimalForm({ s }: PageProps) {
           <Input value={v.breed ?? ''} onChange={(e) => set('breed', e.target.value)} />
         </Field>
         <Field label={t('animals.dob')}>
-          <Input type="date" value={v.dob ?? ''} max={s.today} onChange={(e) => set('dob', e.target.value)} />
+          <DateField value={v.dob ?? ''} max={s.today} onChange={(e) => set('dob', e.target.value)} />
         </Field>
       </div>
       <div className="field-row">
@@ -118,12 +143,15 @@ export default function AnimalForm({ s }: PageProps) {
           />
         </Field>
         <Field label={t('animals.entryDate')}>
-          <Input
-            type="date"
-            value={v.entryDate ?? ''}
-            max={s.today}
-            onChange={(e) => set('entryDate', e.target.value)}
-          />
+          <DateField value={v.entryDate ?? ''} max={s.today} onChange={(e) => set('entryDate', e.target.value)} />
+        </Field>
+      </div>
+      <div className="field-row">
+        <Field label={v.entryType === 'born' ? t('animals.birthWeight') : t('animals.entryWeight')}>
+          <NumberInput value={entryWeight} onChange={(e) => setEntryWeight(e.target.value)} />
+        </Field>
+        <Field label={t('animals.targetWeight')}>
+          <NumberInput value={targetWeight} onChange={(e) => setTargetWeight(e.target.value)} />
         </Field>
       </div>
       <OwnerOnly>
@@ -154,27 +182,26 @@ export default function AnimalForm({ s }: PageProps) {
           options={[{ value: '', label: t('common.none') }, ...s.pens.map((p) => ({ value: p.id, label: p.name }))]}
         />
       </Field>
-      <Field label={`Photo (${t('common.optional')})`}>
-        <input
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={async (e) => {
-            const f = e.target.files?.[0]
-            if (f) set('photo', await shrinkPhoto(f))
-          }}
-        />
-      </Field>
+      <PhotoField
+        label={`${t('animals.photo')} (${t('common.optional')})`}
+        value={v.photo}
+        onPick={async (f) => set('photo', await shrinkPhoto(f))}
+        onClear={() => set('photo', undefined)}
+      />
       <Field label={t('common.notes')}>
         <textarea value={v.notes ?? ''} onChange={(e) => set('notes', e.target.value)} />
       </Field>
-      <div className="btn-row">
-        <button className="btn" onClick={() => nav(-1)}>
-          {t('common.cancel')}
-        </button>
-        <button className="btn primary" onClick={save}>
-          {t('common.save')}
-        </button>
+      {/* Sticky Save bar inside .shell-main, like the other form pages (item 12): this is the
+          longest form in the app, and Save was only reachable at the very bottom of the scroll. */}
+      <div className="form-bar">
+        <div className="btn-row">
+          <button className="btn" onClick={() => nav(-1)}>
+            {t('common.cancel')}
+          </button>
+          <button className="btn primary" onClick={save}>
+            {t('common.save')}
+          </button>
+        </div>
       </div>
     </div>
   )

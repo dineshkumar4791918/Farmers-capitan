@@ -15,9 +15,11 @@ import {
   Sheet,
   Tile,
 } from '../components/ui'
-import { HealthSheet, MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
+import { MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
+import { healthLogPath } from '../components/HealthFields'
 import { BirthSheet, MatingSheet } from '../components/BreedingSheets'
 import { offspringOf } from '../calc/breeding'
+import { targetProgress } from '../calc/target'
 import { Link } from 'react-router-dom'
 import { Timeline } from '../components/Timeline'
 import { LineChart } from '../components/charts'
@@ -58,6 +60,8 @@ export default function AnimalDetail({ s, f }: PageProps) {
   const mother = a.motherId ? s.animals.find((x) => x.id === a.motherId) : undefined
   const kids = offspringOf(s, id)
   const pregnancy = s.breedings.find((b) => b.motherId === id && b.status === 'expecting')
+  // Progress towards the sale target (item 12). Nothing at all until a weight is logged.
+  const target = a.status === 'active' ? targetProgress(a.targetWeightKg, sum.lastWeight, sum.adgKg) : undefined
   const markFailed = async () => {
     if (pregnancy && confirm(t('common.confirm'))) await markBreedingFailed(db, pregnancy.id)
   }
@@ -140,6 +144,27 @@ export default function AnimalDetail({ s, f }: PageProps) {
         </OwnerOnly>
       </div>
 
+      {target && (
+        <div className="card">
+          <div className="row between">
+            <span className="muted">{t('animals.targetProgress')}</span>
+            <span>
+              {num(target.currentKg)} / {num(target.targetKg)} kg · {num(target.pct, 0)}%
+            </span>
+          </div>
+          <div className="bar" style={{ marginTop: 8 }}>
+            <span style={{ width: `${Math.min(100, Math.max(0, target.pct))}%`, background: 'var(--green)' }} />
+          </div>
+          <div className="muted small" style={{ marginTop: 8 }}>
+            {target.reached
+              ? t('animals.targetReached')
+              : target.projectedDate
+                ? `${t('animals.targetBy')} ${dateShort(target.projectedDate)} (${target.daysToTarget} ${t('common.days')})`
+                : t('animals.targetNoGain')}
+          </div>
+        </div>
+      )}
+
       <OwnerOnly>
         {a.status === 'active' && <SellSignalCard s={s} animal={a} signal={sellSignals.get(id)} />}
 
@@ -178,7 +203,7 @@ export default function AnimalDetail({ s, f }: PageProps) {
             </button>
           </div>
           <div className="btn-row">
-            <button className="btn" onClick={() => setSheet('health')}>
+            <button className="btn" onClick={() => nav(healthLogPath({ type: 'animal', id }))}>
               {t('health.log')}
             </button>
             <button className="btn" onClick={() => setSheet('pen')}>
@@ -259,7 +284,6 @@ export default function AnimalDetail({ s, f }: PageProps) {
       {sheet === 'output' && <OutputSheet s={s} target={{ type: 'animal', id }} open onClose={close} />}
       {sheet === 'pen' && <MovePenSheet s={s} target={{ type: 'animal', id }} current={a.penId} open onClose={close} />}
       {sheet === 'exit' && <ExitSheet s={s} a={a} lastKg={sum.lastWeight?.kg} open onClose={close} />}
-      {sheet === 'health' && <HealthSheet s={s} target={{ type: 'animal', id }} open onClose={close} />}
       {sheet === 'mating' && <MatingSheet s={s} mother={a} onClose={close} />}
       {sheet === 'birth' && <BirthSheet s={s} mother={a} breeding={pregnancy} onClose={close} />}
     </div>

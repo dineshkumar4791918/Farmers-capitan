@@ -1,7 +1,7 @@
 // Item 8, health schedules per species: the built-in schedule puts items on Home for a goat born 118
 // days ago and a broiler batch at day 7; Done prefills the health sheet; animal and batch pages carry a
 // Health plan; the Settings card edits a row (which moves the dates) and resets to the defaults.
-import { addBatch, addGoat, daysAgo, expect, openBatch, setupFarm, sheet, test } from './helpers'
+import { addBatch, addGoat, daysAgo, expect, openBatch, saveButton, setupFarm, test } from './helpers'
 
 const GOAT_AGE = 118 // PPR at 120 -> in 2 days; enterotoxaemia at 90 -> 28 days late; deworming at 30
 
@@ -16,18 +16,21 @@ test('Home lists the default schedule items and Done clears one', async ({ page 
   await page.goto('/')
   const due = page.locator('.card', { hasText: 'Health due' })
   await expect(due).toContainText('Health due (5)') // PPR, enterotoxaemia, deworming, ND Lasota, IBD
-  await expect(due).toContainText(/G-1 · PPR[\s\S]*Vaccine · in 2 days/)
+  // The meta line is two lines since item 12: how late it is leads, then the kind and the date.
+  await expect(due).toContainText(/G-1 · PPR[\s\S]*in 2 days[\s\S]*Vaccine/)
   await expect(due).toContainText(/G-1 · Enterotoxaemia[\s\S]*days late/)
-  await expect(due).toContainText(/Lot 3 · ND Lasota[\s\S]*Vaccine · Today/)
+  await expect(due).toContainText(/Lot 3 · ND Lasota[\s\S]*Today[\s\S]*Vaccine/)
 
-  // Done on PPR: the health sheet is prefilled with the item, its type and its repeat.
+  // Done on PPR opens the full-screen health page (item 12), prefilled with the item, its type
+  // and its repeat, carried through the router state.
   await due.locator('li', { hasText: 'PPR' }).getByRole('button', { name: 'Done' }).click()
-  const sh = sheet(page)
-  await expect(sh.getByLabel('Medicine / vaccine')).toHaveValue('PPR')
-  await expect(sh.getByLabel('Type')).toHaveValue('vaccine')
-  await expect(sh.getByLabel('Repeat in')).toHaveValue('365')
-  await sh.getByRole('button', { name: 'Save' }).click()
-  await expect(sh).toHaveCount(0)
+  await page.waitForURL(/\/health\/animal\/[^/]+$/)
+  const form = page.locator('.form-page')
+  await expect(form.getByLabel('Medicine / vaccine')).toHaveValue('PPR')
+  await expect(form.getByLabel('Type')).toHaveValue('vaccine')
+  await expect(form.getByLabel(/^Repeat in/)).toHaveValue('365')
+  await saveButton(form).click()
+  await page.waitForURL(/\/$/)
   await expect(due).toContainText('Health due (4)')
   await expect(due).not.toContainText('PPR')
 })
@@ -65,9 +68,10 @@ test('the Settings card edits a row, the plan follows, and Reset restores the de
   await expect(card.getByRole('button', { name: 'Reset to defaults' })).toHaveCount(0)
 
   await card.locator('.sched-row', { hasText: 'Enterotoxaemia' }).first().getByRole('button', { name: 'Edit' }).click()
-  await sheet(page).getByLabel('First due (days)').fill('110')
-  await sheet(page).getByRole('button', { name: 'Save' }).click()
-  await expect(sheet(page)).toHaveCount(0)
+  await page.waitForURL(/\/more\/settings\/schedule\/[^/]+$/)
+  await page.getByLabel('First due (days)').fill('110')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.waitForURL(/\/more\/settings$/)
   await expect(card.locator('.sched-row', { hasText: 'Enterotoxaemia' }).first()).toContainText(
     'Vaccine · first at day 110 from birth · every 180 days',
   )

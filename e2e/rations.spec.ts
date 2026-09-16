@@ -11,7 +11,6 @@ import {
   saveButton,
   select,
   setupFarm,
-  sheet,
   test,
 } from './helpers'
 
@@ -58,18 +57,22 @@ test('a ration is priced and stocked on its dry kg', async ({ page }) => {
 
   // Ingredient stock went down by the dry share of the bucket.
   await page.goto('/feed')
-  await expect(page.locator('.card:not(.clickable)', { hasText: 'Corn' })).toContainText('In stock: 98.9 kg · ₹30 / kg')
-  await expect(page.locator('.card:not(.clickable)', { hasText: 'Millet' })).toContainText(
-    'In stock: 49.4 kg · ₹40 / kg',
-  )
+  // The stock line is two lines since item 12 (quantity on hand, then price and days of cover).
+  const corn = page.locator('.card:not(.clickable)', { hasText: 'Corn' }).locator('.feed-stock')
+  await expect(corn.locator('.qty')).toHaveText('In stock: 98.9 kg')
+  await expect(corn.locator('.rest')).toContainText('₹30 / kg')
+  const millet = page.locator('.card:not(.clickable)', { hasText: 'Millet' }).locator('.feed-stock')
+  await expect(millet.locator('.qty')).toHaveText('In stock: 49.4 kg')
+  await expect(millet.locator('.rest')).toContainText('₹40 / kg')
   await expect(rationRow).toContainText('Used: 1 bucket')
 
   // Tapping the ration opens it for editing, pre-filled.
   await rationRow.click()
-  await expect(sheet(page).getByLabel('Ration name')).toHaveValue('Sprouted grain')
-  await expect(sheet(page).locator('.ration-row')).toHaveCount(2)
-  await sheet(page).getByRole('button', { name: 'Cancel' }).click()
-  await expect(sheet(page)).toHaveCount(0)
+  await page.waitForURL(/\/feed\/ration\/(?!new)[^/]+$/)
+  await expect(page.getByLabel('Ration name')).toHaveValue('Sprouted grain')
+  await expect(page.locator('.ration-row')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await page.waitForURL(/\/feed$/)
 
   // Reports: feed used lists the bucket with its dry kg and cost.
   await page.goto('/more/reports')

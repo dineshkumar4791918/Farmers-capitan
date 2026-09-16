@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { Empty, PageHead, RowBody, Seg } from '../components/ui'
-import { HealthSheet, OutputSheet } from '../components/sheets'
+import { OutputSheet } from '../components/sheets'
+import { healthLogPath } from '../components/HealthFields'
 import { defaultSession, FeedForm, type FeedTarget } from '../components/FeedForm'
 import { entryText, LogEditor, useLogAuthor } from '../components/LogEditor'
 import { PendingLine } from '../components/SyncStatusLine'
@@ -24,6 +25,7 @@ export default function Log({ s }: PageProps) {
   const [params, setParams] = useSearchParams()
   const m = params.get('mode')
   const mode: Mode = m === 'output' || m === 'health' || m === 'today' ? m : 'feed'
+  const nav = useNavigate()
   const [target, setTarget] = useState<Pick | null>(null)
   const targets = useMemo(() => allTargets(s).filter((x) => countOn(s, x, s.today) > 0), [s])
 
@@ -72,6 +74,10 @@ export default function Log({ s }: PageProps) {
     return list
   }, [s, picks, mode])
 
+  // Health is six fields, so the tab does not open a sheet on the target: it goes to the
+  // full-screen health page (item 12), which comes back here when it is saved or cancelled.
+  const pick = (p: Pick) => (mode === 'health' ? nav(healthLogPath({ type: p.type, id: p.id })) : setTarget(p))
+
   const sess = defaultSession()
   const [day, setDay] = useState(s.today) // the day the Today tab shows (item 7)
   const dayCount = useMemo(() => entriesOn(s, day).length, [s, day])
@@ -104,19 +110,33 @@ export default function Log({ s }: PageProps) {
         <>
           <h2>{mode === 'feed' ? t('log.pickTarget') : t('log.whichOne')}</h2>
           {picks.length === 0 && <Empty text={t('log.noTargets')} />}
+          {/* "Recent" used to be a card of rows repeating the pens the full list shows right
+              below it. As chips it costs one line, and the animals start a card sooner. */}
           {recent.length > 0 && (
-            <TargetList
-              title={t('log.recent')}
-              items={recent}
-              onPick={setTarget}
-              done={(p) => loggedToday.has(`${p.type}:${p.id}:${sess}`)}
-            />
+            <div className="recent-chips">
+              <span className="label">{t('log.recent')}</span>
+              <div className="chips">
+                {recent.map((p) => {
+                  const ok = loggedToday.has(`${p.type}:${p.id}:${sess}`)
+                  return (
+                    <button
+                      key={`${p.type}:${p.id}`}
+                      type="button"
+                      className={'chip' + (ok ? ' done' : '')}
+                      onClick={() => pick(p)}
+                    >
+                      {p.name}
+                      {ok ? ' \u2713' : ''}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
           )}
           {picks.length > 0 && (
             <TargetList
-              title={t('common.all')}
               items={picks}
-              onPick={setTarget}
+              onPick={pick}
               done={(p) => mode === 'feed' && loggedToday.has(`${p.type}:${p.id}:${sess}`)}
             />
           )}
@@ -138,29 +158,13 @@ export default function Log({ s }: PageProps) {
       {target && mode === 'output' && target.type !== 'pen' && (
         <OutputSheet s={s} target={{ type: target.type, id: target.id }} open onClose={() => setTarget(null)} />
       )}
-      {target && mode === 'health' && (
-        <HealthSheet s={s} target={{ type: target.type, id: target.id }} open onClose={() => setTarget(null)} />
-      )}
     </div>
   )
 }
 
-function TargetList({
-  title,
-  items,
-  onPick,
-  done,
-}: {
-  title: string
-  items: Pick[]
-  onPick: (p: Pick) => void
-  done: (p: Pick) => boolean
-}) {
+function TargetList({ items, onPick, done }: { items: Pick[]; onPick: (p: Pick) => void; done: (p: Pick) => boolean }) {
   return (
     <div className="card pad0">
-      <div className="muted small" style={{ padding: '10px 14px 0' }}>
-        {title}
-      </div>
       <ul className="list">
         {items.map((p) => (
           <li key={`${p.type}:${p.id}`} className="clickable">

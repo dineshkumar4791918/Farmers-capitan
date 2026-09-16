@@ -115,6 +115,7 @@ export const AnimalSchema = v.object({
   exitPrice: opt(num),
   exitNotes: opt(text),
   ...syncFields,
+  targetWeightKg: opt(num),
 })
 
 export const BatchSchema = v.object({

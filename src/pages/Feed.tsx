@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { Empty, Field, Input, NumberInput, PageHead, Pill, Select, Sheet } from '../components/ui'
+import { DateField, Empty, Field, NumberInput, PageHead, Pill, Sheet } from '../components/ui'
 import { onActivate } from '../lib/a11y'
 import { db } from '../db/db'
-import { saveFeedItem } from '../db/feedItems'
 import { saveFeedPurchase } from '../db/purchases'
-import type { FeedItem, FeedUnit } from '../db/types'
+import type { FeedItem } from '../db/types'
 import { feedStocks } from '../calc/feed'
 import { dryPerUnit, isRation } from '../calc/ration'
-import { RationSheet } from '../components/RationSheet'
 import { dateShort, money, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { useBusy } from '../hooks/useBusy'
@@ -18,34 +17,19 @@ import { useIsOwner } from '../sync/role'
 
 export default function Feed({ s }: PageProps) {
   const { t } = useTranslation()
+  const nav = useNavigate()
   const toast = useToast()
   const isOwner = useIsOwner()
   const stocks = useMemo(() => feedStocks(s), [s])
-  const [addItem, setAddItem] = useState(false)
-  /** The ration sheet: 'new' to create one, an item to edit it, null when closed. */
-  const [ration, setRation] = useState<FeedItem | 'new' | null>(null)
+  // A purchase is three fields, so it stays a keyboard-safe bottom sheet (item 12); the item
+  // and ration forms moved to their own pages.
   const [buyFor, setBuyFor] = useState<FeedItem | null>(null)
   const [open, setOpen] = useState<string | null>(null)
-  const [name, setName] = useState('')
-  const [unit, setUnit] = useState<FeedUnit>('kg')
   const [date, setDate] = useState(s.today)
   const [qty, setQty] = useState('')
   const [cost, setCost] = useState('')
   const [busy, run] = useBusy()
-  const [itemErr, setItemErr] = useState<string>()
 
-  const saveItem = () =>
-    run(async () => {
-      if (!name.trim()) return
-      const r = await saveFeedItem(db, { farmId: s.farm.id, name, unit })
-      if (!r.ok) {
-        if (r.reason === 'duplicate') setItemErr(t('animals.tagExists'))
-        return
-      }
-      setName('')
-      setAddItem(false)
-      toast(t('log.saved'))
-    })
   const savePurchase = () =>
     run(async () => {
       if (!buyFor || !(parseFloat(qty) > 0)) return
@@ -66,17 +50,15 @@ export default function Feed({ s }: PageProps) {
     <div className="page stack">
       <PageHead
         title={t('feed.title')}
-        right={
-          <OwnerOnly>
-            <div className="row">
-              <button className="btn" onClick={() => setRation('new')}>
-                {t('ration.add')}
-              </button>
-              <button className="btn" onClick={() => setAddItem(true)}>
-                {t('feed.addItem')}
-              </button>
-            </div>
-          </OwnerOnly>
+        // Icon actions, not two text buttons: at 360 px the two labels pushed the title onto a
+        // second line. Each label becomes the button's aria-label, so the names are unchanged.
+        actions={
+          isOwner
+            ? [
+                { icon: 'list', label: t('ration.add'), onClick: () => nav('/feed/ration/new') },
+                { icon: 'add', label: t('feed.addItem'), onClick: () => nav('/feed/item/new'), primary: true },
+              ]
+            : undefined
         }
       />
       {stocks.length === 0 && <Empty text={t('feed.noItems')} />}
@@ -87,14 +69,15 @@ export default function Feed({ s }: PageProps) {
           const parts = (st.item.recipe ?? []).map(
             (r) => `${s.feedItems.find((f) => f.id === r.feedItemId)?.name ?? '?'} ${num(r.dryKg)} kg`,
           )
+          const edit = () => nav(`/feed/ration/${st.item.id}`)
           return (
             <div
               className={'card' + (isOwner ? ' clickable' : '')}
               key={st.item.id}
               role={isOwner ? 'button' : undefined}
               tabIndex={isOwner ? 0 : undefined}
-              onClick={isOwner ? () => setRation(st.item) : undefined}
-              onKeyDown={isOwner ? onActivate(() => setRation(st.item)) : undefined}
+              onClick={isOwner ? edit : undefined}
+              onKeyDown={isOwner ? onActivate(edit) : undefined}
             >
               <div style={{ fontWeight: 700 }}>{st.item.name}</div>
               <div className="muted small">
@@ -126,11 +109,17 @@ export default function Feed({ s }: PageProps) {
                   {st.item.name} {low && <Pill tone="bad">{t('feed.low')}</Pill>}
                 </div>
                 {isOwner ? (
-                  <div className="muted small">
-                    {t('feed.stock')}: {num(st.stockQty)} {t(`units.${st.item.unit}`)} ·{' '}
-                    {st.costPerUnit ? `${money(st.costPerUnit)} / ${t(`units.${st.item.unit}`)}` : t('feed.never')}
-                    {' · '}
-                    {st.daysLeft !== null ? `${num(st.daysLeft, 0)} ${t('feed.daysLeft')}` : t('feed.noUsage')}
+                  // Three facts, two lines (item 12): the quantity on hand leads, the price and
+                  // the days of cover follow. On one 360 px line the days left fell off the end.
+                  <div className="feed-stock">
+                    <div className="qty">
+                      {t('feed.stock')}: {num(st.stockQty)} {t(`units.${st.item.unit}`)}
+                    </div>
+                    <div className="rest">
+                      {st.costPerUnit ? `${money(st.costPerUnit)} / ${t(`units.${st.item.unit}`)}` : t('feed.never')}
+                      {' · '}
+                      {st.daysLeft !== null ? `${num(st.daysLeft, 0)} ${t('feed.daysLeft')}` : t('feed.noUsage')}
+                    </div>
                   </div>
                 ) : (
                   // Workers see quantities only: no purchases, no cost per unit.
@@ -147,15 +136,24 @@ export default function Feed({ s }: PageProps) {
               </OwnerOnly>
             </div>
             <OwnerOnly>
-              {purchases.length > 0 && (
+              <div className="row">
+                {purchases.length > 0 && (
+                  <button
+                    className="btn ghost small"
+                    style={{ minHeight: 32, padding: '4px 0' }}
+                    onClick={() => setOpen(open === st.item.id ? null : st.item.id)}
+                  >
+                    {t('feed.purchases')} ({purchases.length}) {open === st.item.id ? '▴' : '▾'}
+                  </button>
+                )}
                 <button
                   className="btn ghost small"
                   style={{ minHeight: 32, padding: '4px 0' }}
-                  onClick={() => setOpen(open === st.item.id ? null : st.item.id)}
+                  onClick={() => nav(`/feed/item/${st.item.id}`)}
                 >
-                  {t('feed.purchases')} ({purchases.length}) {open === st.item.id ? '▴' : '▾'}
+                  {t('common.edit')}
                 </button>
-              )}
+              </div>
               {open === st.item.id && (
                 <ul className="timeline">
                   {purchases.map((p) => (
@@ -174,51 +172,9 @@ export default function Feed({ s }: PageProps) {
         )
       })}
 
-      <Sheet open={addItem} onClose={() => setAddItem(false)} title={t('feed.addItem')}>
-        <Field label={t('feed.itemName')} error={itemErr}>
-          <Input
-            value={name}
-            onChange={(e) => {
-              setItemErr(undefined)
-              setName(e.target.value)
-            }}
-            autoFocus
-            placeholder="Concentrate, Green fodder, Broiler starter"
-          />
-        </Field>
-        <Field label={t('feed.unit')}>
-          <Select
-            value={unit}
-            onChange={(e) => setUnit(e.target.value as FeedUnit)}
-            options={(['kg', 'bundle', 'litre'] as FeedUnit[]).map((u) => ({ value: u, label: t(`units.${u}`) }))}
-          />
-        </Field>
-        <div className="btn-row">
-          <button className="btn" onClick={() => setAddItem(false)}>
-            {t('common.cancel')}
-          </button>
-          <button className="btn primary" disabled={busy || !name.trim()} onClick={saveItem}>
-            {t('common.save')}
-          </button>
-        </div>
-      </Sheet>
-
-      {ration !== null && (
-        <RationSheet
-          key={ration === 'new' ? 'new' : ration.id}
-          s={s}
-          existing={ration === 'new' ? undefined : ration}
-          onClose={() => setRation(null)}
-          onSaved={() => {
-            setRation(null)
-            toast(t('log.saved'))
-          }}
-        />
-      )}
-
       <Sheet open={!!buyFor} onClose={() => setBuyFor(null)} title={`${t('feed.addPurchase')} · ${buyFor?.name ?? ''}`}>
         <Field label={t('common.date')}>
-          <Input type="date" value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
+          <DateField value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <div className="field-row">
           <Field label={`${t('feed.qty')} (${buyFor ? t(`units.${buyFor.unit}`) : ''})`}>

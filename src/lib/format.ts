@@ -46,6 +46,16 @@ export function fromPaise(paise: number | undefined): string {
   return paise === undefined ? '' : String(Math.round(paise) / 100)
 }
 
+/**
+ * An ISO date (yyyy-mm-dd) as dd/mm/yyyy, the way it is written on a farm here.
+ * Empty for an empty or malformed value, so a caller can show a placeholder instead.
+ * `dateShort` is the same thing with a two-digit year, for tight rows.
+ */
+export function dateDisplay(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : ''
+}
+
 export function dateShort(iso: string, today?: string): string {
   if (today && iso === today) return ''
   const [y, m, d] = iso.split('-')

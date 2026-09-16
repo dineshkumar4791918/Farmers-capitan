@@ -332,6 +332,44 @@ Tier 3, scale:
   bring up the PGlite test database; a feed-log save re-reads one table
   (measured); unit test count and speed numbers do not regress.
 
+### 12. UI to production grade — built, on main
+
+Reason: a screen tour at 360 px on the demo farm showed labels wrapping to two
+and three lines, big forms in bottom sheets fighting the phone keyboard, lists
+so tall that two and a half rows fill a screen, and raw browser controls for
+dates and photos. Decided 2026-09-16: full-screen pages for the big forms,
+Home reordered so today's work comes first, entry weight optional on every
+animal.
+
+- **Foundations.** One type scale (13 / 15 / 17 / 22 px) and one spacing scale.
+  Every button label, tile title and row title is one line, truncating with an
+  ellipsis rather than wrapping; a test fails the build if any of them wraps at
+  360 px in English or Tamil. Page headers carry a title and icon actions, never
+  two text buttons beside the title.
+- **Forms.** A form with more than four fields is a full-screen page with a
+  sticky Save bar: add or edit an animal (already a page), a batch, a ration, a
+  feed item with its first purchase, an expense, a health schedule row. Quick
+  logs of four fields or fewer stay as bottom sheets and become keyboard-safe:
+  the sheet sizes to the visible viewport, the focused field scrolls into view,
+  and the action row stays reachable above the keyboard.
+- **Controls.** Dates shown and entered as day/month/year, a photo button that
+  says "Add photo" and shows a thumbnail, numeric keypads for numbers, money and
+  quantity fields that start empty rather than at 0.
+- **Density.** An animal or batch row is two lines: tag with verdict, then
+  species, pen, days and weight, with the money figure right-aligned. Home is
+  ordered today's work first (today's feed, what is due, quick log buttons),
+  then the numbers, then banners, which collapse once dismissed.
+- **Entry weight.** Add animal gains "Weight at entry (kg)", optional for every
+  animal and labelled "Birth weight" when it was born on the farm. Filling it
+  writes the first weight log dated the entry date, so daily gain, feed cost per
+  kilo and the goat sell signal work from the first day. An optional target
+  weight per animal shows as progress towards sale on the animal page.
+- Done when: a screenshot tour of every screen at 360 and 390 px, in English
+  and Tamil, shows no wrapped button or title and no element behind the tab bar;
+  the wrap test passes; a form opened with the keyboard up keeps its fields and
+  Save visible; adding an animal with an entry weight shows daily gain from the
+  next weight log; the 22 browser tests and the unit suite stay green.
+
 ### Hardening pass (2026-09-16) — merged to main
 
 Three reviews ran against items 1–9 after the backlog emptied. What they fixed:
@@ -385,6 +423,13 @@ verified on the real server (owner and worker, both directions); item 6 passed
 its live offline check; items 7–9's cloud columns (`farms.health_schedules`,
 ration columns on `feed_items`) are applied on the Supabase project. Done lines
 verified by tests and browser checks in the build environment.
+
+Item 12 (UI to production grade) is merged: one type and spacing scale, no
+wrapped button or title in either language (guarded by `e2e/no-wrap.spec.ts`),
+the forms of more than four fields as full-screen pages with sticky Save bars,
+keyboard-safe quick-log sheets, day/month/year dates, an optional weight at
+entry and target sale weight per animal (cloud column applied), and Home
+ordered by today's work.
 
 Item 10 (production readiness), the hardening pass and item 11 (engineering
 baseline: CI, lint, browser tests in the repository, one write path per
