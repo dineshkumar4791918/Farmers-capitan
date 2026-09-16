@@ -1,10 +1,15 @@
-import { db, TABLE_NAMES } from './db'
+import { db, wipeLocal } from './db'
+import { setRole } from '../sync/role'
 
-/** Empties every table in one transaction. The live snapshot then becomes null and the app shows Setup. */
+/**
+ * Empties every table, the cloud link (syncState) and the cached role in one go. The live
+ * snapshot then becomes null and the app shows Setup. Forgetting the link matters: a stale
+ * syncState row would make the next farm set up on this phone sync into the old cloud farm,
+ * and a stale worker role would make the write hooks drop that farm's prices.
+ */
 export async function wipeAllTables(): Promise<void> {
-  await db.transaction('rw', TABLE_NAMES.map((n) => db.table(n)), async () => {
-    for (const name of TABLE_NAMES) await db.table(name).clear()
-  })
+  await wipeLocal(db)
+  setRole('owner')
 }
 
 /** Removes every localStorage key this app writes (all are prefixed `fc:`). */

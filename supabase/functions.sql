@@ -269,6 +269,12 @@ end $$;
 -- updated_at. Keys absent from a row are left untouched on update; a null clears
 -- the column. farm_id, created_by and updated_at in the row are ignored.
 --
+-- A soft delete is final: once the stored row carries deleted_at, a row without
+-- deleted_at (null or absent) is rejected with reason 'deleted' whatever its
+-- client_updated_at, so an edit made on a phone that had not yet received the
+-- delete cannot resurrect the row (migration 0004). A row that keeps the
+-- tombstone follows last-writer-wins as usual.
+--
 -- Workers: a table outside worker_writable_tables(), or a money column with a
 -- non-null value, raises insufficient_privilege and nothing from the push is
 -- applied. A worker row with deleted_at set, or one that updates a row the worker
@@ -292,6 +298,7 @@ declare
   v_key_sql text;
   v_existing_updated_at timestamptz;
   v_existing_created_by uuid;
+  v_existing_deleted_at timestamptz;
   v_client_updated_at timestamptz;
   v_applied integer := 0;
   v_rejected jsonb := '[]'::jsonb;
@@ -351,12 +358,16 @@ begin
 
       begin
         v_client_updated_at := (v_row->>'client_updated_at')::timestamptz;
-        execute format('select t.updated_at, t.created_by from public.%I t where %s', v_table, v_key_sql)
-          into v_existing_updated_at, v_existing_created_by using p_farm_id, v_id;
+        execute format('select t.updated_at, t.created_by, t.deleted_at from public.%I t where %s', v_table, v_key_sql)
+          into v_existing_updated_at, v_existing_created_by, v_existing_deleted_at using p_farm_id, v_id;
 
         if v_existing_updated_at is not null then
           if v_role = 'worker' and v_existing_created_by is distinct from v_uid then
             v_rejected := v_rejected || jsonb_build_object('table', v_table, 'id', v_id, 'reason', 'not created by caller');
+            continue;
+          end if;
+          if v_existing_deleted_at is not null and (v_row->'deleted_at' is null or jsonb_typeof(v_row->'deleted_at') = 'null') then
+            v_rejected := v_rejected || jsonb_build_object('table', v_table, 'id', v_id, 'reason', 'deleted');
             continue;
           end if;
           if v_client_updated_at is null then
