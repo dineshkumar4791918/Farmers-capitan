@@ -21,6 +21,7 @@ import {
   type SyncTable,
 } from './contract'
 import type { SyncApi } from './engine'
+import { omit } from '../lib/omit'
 import { TABLES } from './mapping'
 
 export interface FakeUser {
@@ -323,7 +324,7 @@ export class FakeServer {
             continue
           }
         }
-        const { client_updated_at: _c, updated_at: _u, created_by: _b, farm_id: _f, ...cols } = row
+        const cols = omit(row, 'client_updated_at', 'updated_at', 'created_by', 'farm_id')
         const next: Row = existing
           ? { ...existing }
           : {

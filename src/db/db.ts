@@ -124,21 +124,21 @@ export class FarmDB extends Dexie {
         }
       })
 
-    const self = this
+    // Arrow functions: the hooks never use Dexie's hook context (`this.onsuccess`), so `this` stays the database.
     for (const t of TABLE_NAMES) {
       const money = LOCAL_MONEY_FIELDS[t] ?? []
-      this.table(t).hook('creating', function (_pk, obj: Record<string, unknown>, tx) {
+      this.table(t).hook('creating', (_pk, obj: Record<string, unknown>, tx) => {
         if (isRemote(tx)) return
         obj.updatedAt = new Date().toISOString()
-        if (self.role === 'worker') for (const k of money) delete obj[k]
-        self.noteWrite()
+        if (this.role === 'worker') for (const k of money) delete obj[k]
+        this.noteWrite()
       })
-      this.table(t).hook('updating', function (mods: object, _pk, _obj, tx) {
+      this.table(t).hook('updating', (mods: object, _pk, _obj, tx) => {
         if (isRemote(tx)) return undefined
         const out: Record<string, unknown> = { updatedAt: new Date().toISOString() }
-        if (self.role === 'worker')
+        if (this.role === 'worker')
           for (const k of money) if (k in (mods as Record<string, unknown>)) out[k] = undefined
-        self.noteWrite()
+        this.noteWrite()
         return out
       })
     }

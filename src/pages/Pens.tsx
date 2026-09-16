@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PageProps } from '../App'
-import { Empty, Field, Input, PageHead, Sheet } from '../components/ui'
+import { Empty, Field, Input, PageHead, RowBody, Sheet } from '../components/ui'
 import { db } from '../db/db'
 import { deletePen, savePen } from '../db/pens'
 import type { Pen } from '../db/types'
@@ -59,14 +59,16 @@ export default function Pens({ s }: PageProps) {
         <div className="card pad0">
           <ul className="list">
             {s.pens.map((p) => (
-              <li key={p.id} className={owner ? 'clickable' : undefined} onClick={owner ? () => setEdit(p) : undefined}>
-                <div className="grow">
-                  <div className="title">{p.name}</div>
-                  <div className="meta">
-                    {heads(p.id)} {t('pens.occupants')}
+              <li key={p.id} className={owner ? 'clickable' : undefined}>
+                <RowBody onClick={owner ? () => setEdit(p) : undefined}>
+                  <div className="grow">
+                    <div className="title">{p.name}</div>
+                    <div className="meta">
+                      {heads(p.id)} {t('pens.occupants')}
+                    </div>
                   </div>
-                </div>
-                {owner && <span className="meta">›</span>}
+                  {owner && <span className="meta">›</span>}
+                </RowBody>
               </li>
             ))}
           </ul>

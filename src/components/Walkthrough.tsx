@@ -14,7 +14,8 @@ function read(key: string): string | null {
 }
 function write(key: string, v: string | null): void {
   try {
-    v === null ? localStorage.removeItem(key) : localStorage.setItem(key, v)
+    if (v === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, v)
   } catch {
     /* ignore */
   }
@@ -171,25 +172,25 @@ const STEPS = 4
 
 /** The four-screen guide. Presentational: the host below decides when it opens. */
 export function Walkthrough({ open, onClose }: { open: boolean; onClose: () => void }) {
+  // The panel mounts fresh each time the guide opens, so it always starts on the first screen.
+  return open ? <WalkthroughPanel onClose={onClose} /> : null
+}
+
+function WalkthroughPanel({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const [i, setI] = useState(0)
   const touchX = useRef<number | null>(null)
   useEffect(() => {
-    if (open) setI(0)
-  }, [open])
-  useEffect(() => {
-    if (!open) return
     document.body.style.overflow = 'hidden'
     return () => {
       document.body.style.overflow = ''
     }
-  }, [open])
+  }, [])
   const finish = useCallback(() => {
     write(SEEN_KEY, '1')
     write(PENDING_KEY, null)
     onClose()
   }, [onClose])
-  if (!open) return null
   const last = i === STEPS - 1
   const step = (i + 1) as 1 | 2 | 3 | 4
   const next = () => (last ? finish() : setI(i + 1))

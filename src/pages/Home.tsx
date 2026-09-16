@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { Money, Tile } from '../components/ui'
+import { Money, RowBody, Tile } from '../components/ui'
 import { backupOverdue } from '../db/backup'
 import { OwnerOnly } from '../components/OwnerOnly'
 import { SyncStatusLine } from '../components/SyncStatusLine'
@@ -143,16 +143,18 @@ export default function Home({ s, f }: PageProps) {
           </div>
           <ul className="list">
             {births.map((b) => (
-              <li key={b.breeding.id} className="clickable" onClick={() => nav(`/animals/${b.mother.id}`)}>
-                <div className="grow">
-                  <div className="title">{b.mother.tagNo}</div>
-                  <div className="meta">
-                    {t('breeding.expectedShort')} {dateShort(b.breeding.expectedDate ?? '')}
+              <li key={b.breeding.id} className="clickable">
+                <RowBody onClick={() => nav(`/animals/${b.mother.id}`)}>
+                  <div className="grow">
+                    <div className="title">{b.mother.tagNo}</div>
+                    <div className="meta">
+                      {t('breeding.expectedShort')} {dateShort(b.breeding.expectedDate ?? '')}
+                    </div>
                   </div>
-                </div>
-                <span className={'pill ' + (b.daysLeft < 0 ? 'bad' : b.daysLeft <= 3 ? 'warn' : 'dim')}>
-                  {b.daysLeft < 0 ? t('breeding.overdue') : `${b.daysLeft} ${t('breeding.daysLeft')}`}
-                </span>
+                  <span className={'pill ' + (b.daysLeft < 0 ? 'bad' : b.daysLeft <= 3 ? 'warn' : 'dim')}>
+                    {b.daysLeft < 0 ? t('breeding.overdue') : `${b.daysLeft} ${t('breeding.daysLeft')}`}
+                  </span>
+                </RowBody>
               </li>
             ))}
           </ul>
@@ -174,25 +176,29 @@ export default function Home({ s, f }: PageProps) {
           <div className="card pad0">
             <ul className="list">
               {f.best && (
-                <li className="clickable" onClick={() => nav(link(f.best!))}>
-                  <div className="grow">
-                    <div className="meta">{t('home.best')}</div>
-                    <div className="title">{f.best.name}</div>
-                  </div>
-                  <div className="amt">
-                    <Money v={f.best.profitAfter} sign />
-                  </div>
+                <li className="clickable">
+                  <RowBody onClick={() => nav(link(f.best!))}>
+                    <div className="grow">
+                      <div className="meta">{t('home.best')}</div>
+                      <div className="title">{f.best.name}</div>
+                    </div>
+                    <div className="amt">
+                      <Money v={f.best.profitAfter} sign />
+                    </div>
+                  </RowBody>
                 </li>
               )}
               {f.worst && (
-                <li className="clickable" onClick={() => nav(link(f.worst!))}>
-                  <div className="grow">
-                    <div className="meta">{t('home.worst')}</div>
-                    <div className="title">{f.worst.name}</div>
-                  </div>
-                  <div className="amt">
-                    <Money v={f.worst.profitAfter} sign />
-                  </div>
+                <li className="clickable">
+                  <RowBody onClick={() => nav(link(f.worst!))}>
+                    <div className="grow">
+                      <div className="meta">{t('home.worst')}</div>
+                      <div className="title">{f.worst.name}</div>
+                    </div>
+                    <div className="amt">
+                      <Money v={f.worst.profitAfter} sign />
+                    </div>
+                  </RowBody>
                 </li>
               )}
             </ul>

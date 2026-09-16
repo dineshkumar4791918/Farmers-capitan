@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Snapshot } from '../calc/snapshot'
 import { dateShort, money, num } from '../lib/format'
-import { Empty } from './ui'
+import { Empty, RowBody } from './ui'
 import { feedCoster } from '../calc/feed'
 import { useIsOwner } from '../sync/role'
 import type { LogEntry } from '../db/logs'
@@ -103,21 +103,18 @@ export function Timeline({ s, type, id }: { s: Snapshot; type: 'animal' | 'batch
     <>
       <ul className="timeline">
         {ev.map((e) => (
-          <li
-            key={e.key}
-            className={e.entry ? 'clickable' : ''}
-            onClick={e.entry ? () => setEditing(e.entry!) : undefined}
-            role={e.entry ? 'button' : undefined}
-          >
-            <span className="d">{dateShort(e.date)}</span>
-            <span>
-              {e.text}
-              {e.who && <span className="who"> · {t('logs.by', { who: e.who })}</span>}
-            </span>
-            <span className="right">
-              {e.amt}
-              {e.entry && <span className="chev">›</span>}
-            </span>
+          <li key={e.key} className={e.entry ? 'clickable' : ''}>
+            <RowBody onClick={e.entry ? () => setEditing(e.entry!) : undefined}>
+              <span className="d">{dateShort(e.date)}</span>
+              <span>
+                {e.text}
+                {e.who && <span className="who"> · {t('logs.by', { who: e.who })}</span>}
+              </span>
+              <span className="right">
+                {e.amt}
+                {e.entry && <span className="chev">›</span>}
+              </span>
+            </RowBody>
           </li>
         ))}
       </ul>

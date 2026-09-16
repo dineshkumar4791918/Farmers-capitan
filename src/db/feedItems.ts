@@ -5,6 +5,7 @@
 
 import type { FarmDB } from './db'
 import { newId } from './db'
+import { omit } from '../lib/omit'
 import type { FeedItem } from './types'
 import {
   keyOf,
@@ -45,7 +46,7 @@ export function saveFeedItem(
     const items = await db.feedItems.where('farmId').equals(input.farmId).toArray()
     if (findDuplicateFeedItem(items, name, opts.replaceId)) return { ok: false, reason: 'duplicate' }
     if (opts.replaceId) {
-      const { farmId: _f, ...fields } = input
+      const fields = omit(input, 'farmId')
       await db.feedItems.update(opts.replaceId, { ...fields, name })
       return { ok: true, id: opts.replaceId }
     }

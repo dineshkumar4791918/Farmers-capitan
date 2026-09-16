@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { Chips, Money, PageHead, Tile } from '../components/ui'
+import { Chips, Money, PageHead, RowBody, Tile } from '../components/ui'
 import { PairedBars } from '../components/charts'
 import { feedUsage, lastMonths, monthlyCashFlow, outputTotals, periodFrom } from '../calc/reports'
 import { money, num } from '../lib/format'
@@ -243,34 +243,32 @@ export default function Reports({ s, f }: PageProps) {
         ) : (
           <ul className="list">
             {ranking.map((r) => (
-              <li
-                key={`${r.type}:${r.id}`}
-                className="clickable"
-                onClick={() => nav(r.type === 'animal' ? `/animals/${r.id}` : `/batches/${r.id}`)}
-              >
-                <div className="grow">
-                  <div className="row between">
-                    <span className="title">
-                      {r.name}
-                      {!r.active && (
-                        <span className="pill dim" style={{ marginLeft: 6 }}>
-                          {r.type === 'animal' ? t('animals.sold') : t('animals.closed')}
-                        </span>
-                      )}
-                    </span>
-                    <span className="amt">
-                      <Money v={r.profitAfter} sign />
-                    </span>
+              <li key={`${r.type}:${r.id}`} className="clickable">
+                <RowBody onClick={() => nav(r.type === 'animal' ? `/animals/${r.id}` : `/batches/${r.id}`)}>
+                  <div className="grow">
+                    <div className="row between">
+                      <span className="title">
+                        {r.name}
+                        {!r.active && (
+                          <span className="pill dim" style={{ marginLeft: 6 }}>
+                            {r.type === 'animal' ? t('animals.sold') : t('animals.closed')}
+                          </span>
+                        )}
+                      </span>
+                      <span className="amt">
+                        <Money v={r.profitAfter} sign />
+                      </span>
+                    </div>
+                    <div className="bar" style={{ height: 6, marginTop: 6 }}>
+                      <span
+                        style={{
+                          width: `${(Math.abs(r.profitAfter) / maxAbs) * 100}%`,
+                          background: r.profitAfter >= 0 ? 'var(--green)' : 'var(--red)',
+                        }}
+                      />
+                    </div>
                   </div>
-                  <div className="bar" style={{ height: 6, marginTop: 6 }}>
-                    <span
-                      style={{
-                        width: `${(Math.abs(r.profitAfter) / maxAbs) * 100}%`,
-                        background: r.profitAfter >= 0 ? 'var(--green)' : 'var(--red)',
-                      }}
-                    />
-                  </div>
-                </div>
+                </RowBody>
               </li>
             ))}
           </ul>

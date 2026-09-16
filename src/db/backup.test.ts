@@ -7,6 +7,7 @@ import { RPC } from '../sync/contract'
 import { SyncEngine } from '../sync/engine'
 import { FakeServer } from '../sync/fakeServer'
 import { OWNER, sleep } from '../sync/testScenario'
+import { omit } from '../lib/omit'
 
 const farm = {
   id: 'f',
@@ -220,10 +221,7 @@ describe('importBackup checks the file against the schema before writing anythin
       ...file,
       tables: {
         ...file.tables,
-        animals: file.tables.animals.map((a) => {
-          const { purchasePrice: _p, ...rest } = a as { purchasePrice: number }
-          return rest
-        }),
+        animals: file.tables.animals.map((a) => omit(a as { purchasePrice: number }, 'purchasePrice')),
       },
     }
     expect(checkBackup(worker).ok).toBe(true)

@@ -1,5 +1,6 @@
 import { db, TABLE_NAMES } from './db'
 import { setRole } from '../sync/role'
+import { omit } from '../lib/omit'
 import { BackupFileSchema, check, type Check } from './schema'
 
 export interface BackupFile {
@@ -47,10 +48,7 @@ export async function exportBackup(): Promise<BackupFile> {
     const rows = await db.table(name).toArray()
     // Photos are Blobs; JSON cannot carry them, so they are dropped from backups in phase 1.
     // Soft-deleted rows and the sync fields (updatedAt, deletedAt, createdBy) are kept as they are.
-    tables[name] = rows.map((r) => {
-      const { photo: _photo, ...rest } = r as { photo?: Blob }
-      return rest
-    })
+    tables[name] = rows.map((r) => omit(r as { photo?: Blob }, 'photo'))
   }
   return {
     app: 'farmers-captain',

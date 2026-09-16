@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PageProps } from '../App'
 import { Empty, Field, Input, NumberInput, PageHead, Pill, Select, Sheet } from '../components/ui'
+import { onActivate } from '../lib/a11y'
 import { db } from '../db/db'
 import { saveFeedItem } from '../db/feedItems'
 import { saveFeedPurchase } from '../db/purchases'
@@ -90,7 +91,10 @@ export default function Feed({ s }: PageProps) {
             <div
               className={'card' + (isOwner ? ' clickable' : '')}
               key={st.item.id}
+              role={isOwner ? 'button' : undefined}
+              tabIndex={isOwner ? 0 : undefined}
               onClick={isOwner ? () => setRation(st.item) : undefined}
+              onKeyDown={isOwner ? onActivate(() => setRation(st.item)) : undefined}
             >
               <div style={{ fontWeight: 700 }}>{st.item.name}</div>
               <div className="muted small">

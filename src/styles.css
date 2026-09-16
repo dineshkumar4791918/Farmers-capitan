@@ -765,12 +765,33 @@ h3 {
 .banner.col .btn.block {
   min-height: 40px;
 }
-.list li .linkish {
+.list li .linkish,
+.timeline li .linkish {
   background: none;
   border: 0;
   padding: 0;
   text-align: left;
   cursor: pointer;
+}
+/* Tappable rows (item 11): the row body is a real button (RowBody in ui.tsx), so the row works from
+   the keyboard. The li keeps its classes; the button takes over its padding and layout, so the tap
+   target and the look are unchanged. */
+.list li.clickable {
+  padding: 0;
+}
+.list li.clickable > .linkish {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  min-height: 56px;
+  text-align: start;
+}
+.list li.clickable > .linkish:active {
+  background: var(--bg);
 }
 .prose p {
   margin: 0 0 10px;
@@ -803,8 +824,19 @@ h3 {
 }
 .timeline li.clickable {
   cursor: pointer;
+  display: block;
+  padding: 0;
 }
-.timeline li.clickable:active {
+.timeline li.clickable > .linkish {
+  display: grid;
+  grid-template-columns: 84px 1fr auto;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 0;
+  text-align: start;
+}
+.timeline li.clickable:active,
+.timeline li.clickable > .linkish:active {
   background: var(--bg);
 }
 .timeline .who {

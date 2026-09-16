@@ -10,7 +10,7 @@ import { todayISO } from '../calc/dates'
 import { getRole, setRole } from '../sync/role'
 import { FARM, HAY, MAIZE } from '../test/fixtures'
 
-const both = () => {
+const useBoth = () => {
   const s = useSnapshot()
   return { s, f: useSummary(s) }
 }
@@ -40,7 +40,7 @@ describe('useSnapshot', () => {
 
   it('composes the snapshot from live rows, pens and feed items sorted by name, with today', async () => {
     await seed()
-    const { result } = renderHook(both)
+    const { result } = renderHook(useBoth)
     await waitFor(() => expect(result.current.s).toBeTruthy())
     const s = result.current.s!
     expect(s.farm.id).toBe(FARM.id)
@@ -53,7 +53,7 @@ describe('useSnapshot', () => {
 
   it('a feed-log write replaces feedLogs only: every other table keeps its array, and the summary is recomputed', async () => {
     await seed()
-    const { result, rerender } = renderHook(both)
+    const { result, rerender } = renderHook(useBoth)
     await waitFor(() => expect(result.current.s).toBeTruthy())
     const before = result.current.s!,
       fBefore = result.current.f

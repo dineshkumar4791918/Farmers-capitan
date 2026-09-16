@@ -168,13 +168,34 @@ export function Sheet({
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="sheet-back" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+    // The backdrop only relays taps on itself; Escape is handled above, so it needs no key handler.
+    <div
+      className="sheet-back"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div className="sheet" role="dialog" aria-modal="true">
         <div className="handle" />
         {title && <h2>{title}</h2>}
         {children}
       </div>
     </div>
+  )
+}
+
+/**
+ * The body of a `.list` or `.timeline` row. With `onClick` it is a real button that fills the row
+ * (put `clickable` on the `li`), so the row can be tabbed to and activated from the keyboard and
+ * reads as a button; without one the children render in the row as they are.
+ */
+export function RowBody({ onClick, children }: { onClick?: () => void; children: ReactNode }) {
+  if (!onClick) return <>{children}</>
+  return (
+    <button type="button" className="linkish" onClick={onClick}>
+      {children}
+    </button>
   )
 }
 

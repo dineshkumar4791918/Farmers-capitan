@@ -4,6 +4,7 @@
 
 import type { FarmDB } from './db'
 import { newId } from './db'
+import { omit } from '../lib/omit'
 import type { Expense } from './types'
 import {
   keyOf,
@@ -43,7 +44,7 @@ export function saveExpense(
         notes: input.notes?.trim() || undefined,
       }
       if (opts.replaceId) {
-        const { farmId: _f, ...changes } = row
+        const changes = omit(row, 'farmId')
         await db.expenses.update(opts.replaceId, changes)
         return { ok: true, id: opts.replaceId }
       }
