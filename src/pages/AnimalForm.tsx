@@ -9,8 +9,10 @@ import { DateField, Field, Input, NumberInput, PageHead, PhotoField, Select } fr
 import { fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
 
+/** Shrinks a picked photo to fit IndexedDB. An image the browser cannot decode is kept as it is. */
 async function shrinkPhoto(file: File): Promise<Blob> {
-  const bmp = await createImageBitmap(file)
+  const bmp = await createImageBitmap(file).catch(() => undefined)
+  if (!bmp) return file
   const max = 480
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height))
   const c = document.createElement('canvas')
