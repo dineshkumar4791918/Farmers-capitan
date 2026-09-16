@@ -1,0 +1,12 @@
+# Build outputs and third-party code
+dist
+dev-dist
+android
+node_modules
+*.tsbuildinfo
+playwright-report
+test-results
+.vercel
+
+# Generated
+package-lock.json
