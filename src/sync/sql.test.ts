@@ -1,0 +1,523 @@
+// Runs supabase/schema.sql and supabase/functions.sql in a real Postgres (PGlite)
+// and proves the worker rules at the API level. grants.sql is Supabase-only and
+// is not loaded; auth.uid() / auth.jwt() are stubbed to read session settings.
+import { PGlite } from '@electric-sql/pglite'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import schemaSql from '../../supabase/schema.sql?raw'
+import functionsSql from '../../supabase/functions.sql?raw'
+import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, WORKER_HIDDEN_TABLES } from './contract'
+import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
+
+const AUTH_STUB = `
+  create schema if not exists auth;
+  create table if not exists auth.users (id uuid primary key, email text);
+  create or replace function auth.uid() returns uuid language sql stable as $$
+    select nullif(current_setting('app.user_id', true), '')::uuid
+  $$;
+  create or replace function auth.jwt() returns jsonb language sql stable as $$
+    select jsonb_build_object('email', nullif(current_setting('app.email', true), ''))
+  $$;
+`
+
+interface User { id: string; email: string }
+const OWNER: User = { id: '11111111-1111-4111-8111-111111111111', email: 'owner@x.test' }
+const WORKER: User = { id: '22222222-2222-4222-8222-222222222222', email: 'worker@x.test' }
+const STRANGER: User = { id: '33333333-3333-4333-8333-333333333333', email: 'stranger@x.test' }
+
+let db: PGlite
+
+async function signIn(user: User | null) {
+  await db.query(`select set_config('app.user_id', $1, false), set_config('app.email', $2, false)`, [
+    user?.id ?? '',
+    user?.email ?? '',
+  ])
+}
+
+const asJson = (v: unknown) => JSON.stringify(v)
+
+async function pull(farmId: string, since: string | null = null): Promise<PullResult> {
+  const r = await db.query<{ r: PullResult }>('select public.pull_changes($1, $2::timestamptz) as r', [farmId, since])
+  return r.rows[0].r
+}
+
+async function push(farmId: string, changes: PushChanges): Promise<PushResult> {
+  const r = await db.query<{ r: PushResult }>('select public.push_changes($1, $2::jsonb) as r', [farmId, asJson(changes)])
+  return r.rows[0].r
+}
+
+async function myFarms(): Promise<FarmMembership[]> {
+  const r = await db.query<{ r: FarmMembership[] }>('select public.my_farms() as r')
+  return r.rows[0].r
+}
+
+async function count(table: string, farmId: string): Promise<number> {
+  const col = table === 'farms' ? 'id' : 'farm_id'
+  const r = await db.query<{ n: number }>(`select count(*)::int as n from public.${table} where ${col} = $1`, [farmId])
+  return r.rows[0].n
+}
+
+/** Every key at any depth of a JSON value. */
+function allKeys(v: unknown, out = new Set<string>()): Set<string> {
+  if (Array.isArray(v)) v.forEach((x) => allKeys(x, out))
+  else if (v && typeof v === 'object') {
+    for (const [k, x] of Object.entries(v)) { out.add(k); allKeys(x, out) }
+  }
+  return out
+}
+
+const ALL_MONEY_KEYS = new Set(Object.values(MONEY_COLUMNS).flat())
+const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString()
+const HOUR = 3_600_000
+
+const FARM = 'farm-1'
+const ANIMAL = 'animal-1'
+const FEED_ITEM = 'feed-1'
+const WORKER_FEED_LOG = 'feedlog-worker-1'
+const OWNER_WEIGHT_LOG = 'weightlog-owner-1'
+
+beforeAll(async () => {
+  db = new PGlite()
+  await db.exec(AUTH_STUB)
+  await db.exec(schemaSql)
+  await db.exec(functionsSql)
+  for (const u of [OWNER, WORKER, STRANGER]) {
+    await db.query('insert into auth.users (id, email) values ($1, $2)', [u.id, u.email])
+  }
+}, 60_000)
+
+afterAll(async () => {
+  await db?.close()
+})
+
+describe('membership', () => {
+  it('a signed-out caller cannot create a farm', async () => {
+    await signIn(null)
+    await expect(db.query(`select public.create_farm('{"name":"x"}'::jsonb)`)).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+  })
+
+  it('owner creates a farm and my_farms shows role owner', async () => {
+    await signIn(OWNER)
+    const r = await db.query<{ id: string }>('select public.create_farm($1::jsonb) as id', [
+      asJson({ id: FARM, name: 'Hill farm', currency: 'INR', language: 'ta', species_weights: { goat: 1 }, market_rates: { goat: { perKgLive: 45000, enteredOn: '2026-09-01' } } }),
+    ])
+    expect(r.rows[0].id).toBe(FARM)
+    const farms = await myFarms()
+    expect(farms).toHaveLength(1)
+    expect(farms[0]).toMatchObject({ farm_id: FARM, name: 'Hill farm', currency: 'INR', role: 'owner' })
+    const role = await db.query<{ r: string }>('select public.my_role($1) as r', [FARM])
+    expect(role.rows[0].r).toBe('owner')
+  })
+
+  it('create_farm refuses a duplicate id', async () => {
+    await signIn(OWNER)
+    await expect(db.query('select public.create_farm($1::jsonb)', [asJson({ id: FARM, name: 'again' })])).rejects.toThrow(/already exists/)
+  })
+
+  it('a stranger has no role and cannot pull, push, invite or delete', async () => {
+    await signIn(STRANGER)
+    const role = await db.query<{ r: string | null }>('select public.my_role($1) as r', [FARM])
+    expect(role.rows[0].r).toBeNull()
+    expect(await myFarms()).toEqual([])
+    await expect(pull(FARM)).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await expect(push(FARM, { pens: [] })).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await expect(db.query(`select public.invite_member($1, 'a@b.c', 'worker')`, [FARM])).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await expect(db.query('select public.delete_farm($1)', [FARM])).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await expect(db.query('select public.list_members($1)', [FARM])).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await expect(db.query('select public.remove_member($1, $2::uuid)', [FARM, OWNER.id])).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+  })
+
+  it('owner invites worker@x by email (case-insensitive) and it shows as pending', async () => {
+    await signIn(OWNER)
+    const r = await db.query<{ id: string }>(`select public.invite_member($1, $2, 'worker') as id`, [FARM, ' Worker@X.test '])
+    expect(r.rows[0].id).toMatch(/^[0-9a-f-]{36}$/)
+    const members = await db.query<{ r: { members: unknown[]; invites: { email: string; role: string }[] } }>(
+      'select public.list_members($1) as r', [FARM])
+    expect(members.rows[0].r.members).toHaveLength(1)
+    expect(members.rows[0].r.invites).toEqual([expect.objectContaining({ email: 'worker@x.test', role: 'worker' })])
+  })
+
+  it('invite_member validates the role and the email', async () => {
+    await signIn(OWNER)
+    await expect(db.query(`select public.invite_member($1, 'a@b.c', 'boss')`, [FARM])).rejects.toThrow(/role/)
+    await expect(db.query(`select public.invite_member($1, 'nope', 'worker')`, [FARM])).rejects.toThrow(/email/)
+  })
+
+  it('worker signs in, accept_invites gives a worker membership', async () => {
+    await signIn(WORKER)
+    expect(await myFarms()).toEqual([])
+    const n = await db.query<{ n: number }>('select public.accept_invites() as n')
+    expect(n.rows[0].n).toBe(1)
+    const farms = await myFarms()
+    expect(farms).toEqual([expect.objectContaining({ farm_id: FARM, role: 'worker' })])
+    const role = await db.query<{ r: string }>('select public.my_role($1) as r', [FARM])
+    expect(role.rows[0].r).toBe('worker')
+    // The invite is consumed.
+    const again = await db.query<{ n: number }>('select public.accept_invites() as n')
+    expect(again.rows[0].n).toBe(0)
+    await signIn(OWNER)
+    const members = await db.query<{ r: { members: { user_id: string; role: string; email: string }[]; invites: unknown[] } }>(
+      'select public.list_members($1) as r', [FARM])
+    expect(members.rows[0].r.invites).toEqual([])
+    expect(members.rows[0].r.members).toEqual(expect.arrayContaining([
+      expect.objectContaining({ user_id: OWNER.id, role: 'owner', email: OWNER.email }),
+      expect.objectContaining({ user_id: WORKER.id, role: 'worker', email: WORKER.email }),
+    ]))
+  })
+
+  it('accept_invites does not downgrade an existing owner', async () => {
+    await signIn(OWNER)
+    await db.query(`select public.invite_member($1, $2, 'worker')`, [FARM, OWNER.email])
+    await db.query('select public.accept_invites()')
+    const role = await db.query<{ r: string }>('select public.my_role($1) as r', [FARM])
+    expect(role.rows[0].r).toBe('owner')
+  })
+
+  it('cancel_invite removes a pending invite (owner only)', async () => {
+    await signIn(OWNER)
+    const r = await db.query<{ id: string }>(`select public.invite_member($1, 'later@x.test', 'worker') as id`, [FARM])
+    await signIn(WORKER)
+    await expect(db.query('select public.cancel_invite($1::uuid)', [r.rows[0].id])).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await signIn(OWNER)
+    await db.query('select public.cancel_invite($1::uuid)', [r.rows[0].id])
+    const members = await db.query<{ r: { invites: unknown[] } }>('select public.list_members($1) as r', [FARM])
+    expect(members.rows[0].r.invites).toEqual([])
+  })
+})
+
+describe('owner push and pull', () => {
+  it('owner pushes animals with purchase_price, an expense, a feed item and a feed purchase', async () => {
+    await signIn(OWNER)
+    const t = iso(0)
+    const r = await push(FARM, {
+      pens: [{ id: 'pen-1', client_updated_at: t, name: 'Front pen', notes: null }],
+      animals: [
+        {
+          id: ANIMAL, client_updated_at: t, tag_no: 'G-1', species: 'goat', breed: null, sex: 'female', dob: null,
+          entry_date: '2026-08-01', entry_type: 'purchased', purchase_price: 850000, source: 'Ooty market',
+          mother_id: null, pen_id: 'pen-1', notes: null, status: 'active', exit_date: null, exit_type: null,
+          exit_weight_kg: null, exit_weight_basis: null, exit_rate_per_kg: null, exit_price: null, exit_notes: null,
+          deleted_at: null,
+        },
+      ],
+      feed_items: [{ id: FEED_ITEM, client_updated_at: t, name: 'Groundnut cake', unit: 'kg' }],
+      feed_purchases: [{ id: 'fp-1', client_updated_at: t, feed_item_id: FEED_ITEM, date: '2026-08-02', qty: 50, total_cost: 200000 }],
+      expenses: [{ id: 'exp-1', client_updated_at: t, target_type: 'farm', target_id: null, category: 'labour', amount: 500000, period_start: '2026-08-01', period_end: '2026-08-31', notes: null }],
+      health_logs: [{ id: 'hl-1', client_updated_at: t, date: '2026-08-05', target_type: 'animal', target_id: ANIMAL, type: 'deworm', name: 'Albendazole', cost: 4000, next_due_date: null, notes: null }],
+      weight_logs: [{ id: OWNER_WEIGHT_LOG, client_updated_at: t, date: '2026-08-05', target_type: 'animal', target_id: ANIMAL, weight_kg: 18.5, method: 'scale', sample_size: null }],
+      output_logs: [{ id: 'ol-1', client_updated_at: t, date: '2026-08-06', session: 'morning', target_type: 'animal', target_id: ANIMAL, type: 'milk', qty: 1.5, unit: 'litre', price_per_unit: 6000, disposition: 'sold' }],
+      batches: [{ id: 'batch-1', client_updated_at: t, name: 'Broiler lot 1', species: 'chicken', entry_date: '2026-08-10', initial_count: 100, purchase_price: 350000, pen_id: null, status: 'active', closed_date: null, notes: null, age_at_arrival_days: 1, growth_curve_id: null }],
+      batch_events: [{ id: 'be-1', client_updated_at: t, batch_id: 'batch-1', date: '2026-09-01', type: 'sold', count: 20, total_weight_kg: 44, price: 880000, notes: null }],
+      breedings: [{ id: 'br-1', client_updated_at: t, mother_id: ANIMAL, sire_id: null, sire_note: 'village buck', mating_date: '2026-08-20', expected_date: '2027-01-17', status: 'expecting', birth_date: null, born_alive: null, stillborn: null, notes: null }],
+      pen_moves: [{ id: 'pm-1', client_updated_at: t, target_type: 'animal', target_id: ANIMAL, date: '2026-08-01', from_pen_id: null, pen_id: 'pen-1' }],
+      farms: [{ id: FARM, client_updated_at: t, name: 'Hill farm (renamed)', market_rates: { goat: { perKgLive: 46000, enteredOn: '2026-09-10' } } }],
+    })
+    expect(r.rejected).toEqual([])
+    expect(r.applied).toBe(13)
+    expect(await count('animals', FARM)).toBe(1)
+    expect(await count('expenses', FARM)).toBe(1)
+  })
+
+  it('owner pull returns every table with money and server columns', async () => {
+    await signIn(OWNER)
+    const res = await pull(FARM)
+    expect(typeof res.server_time).toBe('string')
+    expect(Object.keys(res.tables).sort()).toEqual([
+      'animals', 'batch_events', 'batches', 'breedings', 'expenses', 'farms', 'feed_items', 'feed_logs',
+      'feed_purchases', 'health_logs', 'output_logs', 'pen_moves', 'pens', 'weight_logs',
+    ])
+    const animal = res.tables.animals![0]
+    expect(animal).toMatchObject({ id: ANIMAL, farm_id: FARM, purchase_price: 850000, source: 'Ooty market', created_by: OWNER.id, deleted_at: null })
+    expect(typeof animal.updated_at).toBe('string')
+    expect(res.tables.expenses![0]).toMatchObject({ id: 'exp-1', amount: 500000 })
+    expect(res.tables.feed_purchases![0]).toMatchObject({ id: 'fp-1', total_cost: 200000 })
+    expect(res.tables.farms![0]).toMatchObject({ id: FARM, name: 'Hill farm (renamed)', currency: 'INR', language: 'ta' })
+    expect(res.tables.farms![0].market_rates).toEqual({ goat: { perKgLive: 46000, enteredOn: '2026-09-10' } })
+    expect(res.tables.feed_logs).toEqual([])
+  })
+
+  it('pull with p_since only returns rows changed after it', async () => {
+    await signIn(OWNER)
+    const before = await pull(FARM)
+    const nothing = await pull(FARM, before.server_time)
+    expect(Object.values(nothing.tables).every((rows) => rows!.length === 0)).toBe(true)
+    await push(FARM, { pens: [{ id: 'pen-2', client_updated_at: iso(0), name: 'Back pen' }] })
+    const after = await pull(FARM, before.server_time)
+    expect(after.tables.pens!.map((p) => p.id)).toEqual(['pen-2'])
+    expect(after.tables.animals).toEqual([])
+  })
+
+  it('rejects rows with unknown columns, a missing id or a farm id mismatch without aborting the push', async () => {
+    await signIn(OWNER)
+    const r = await push(FARM, {
+      pens: [
+        { id: 'pen-bad', client_updated_at: iso(0), name: 'x', tagNo: 'camelCase' },
+        { id: '', client_updated_at: iso(0), name: 'x' },
+        { id: 'pen-3', client_updated_at: iso(0), name: 'Side pen' },
+      ],
+      farms: [{ id: 'other-farm', client_updated_at: iso(0), name: 'x' }],
+    })
+    expect(r.applied).toBe(1)
+    expect(r.rejected).toEqual([
+      { table: 'pens', id: 'pen-bad', reason: 'unknown columns: tagNo' },
+      { table: 'pens', id: '', reason: 'missing id' },
+      { table: 'farms', id: 'other-farm', reason: 'farm id mismatch' },
+    ])
+  })
+
+  it('a row that fails a constraint is rejected with the Postgres error and the rest applies', async () => {
+    await signIn(OWNER)
+    const r = await push(FARM, {
+      pens: [
+        { id: 'pen-null-name', client_updated_at: iso(0), name: null },
+        { id: 'pen-4', client_updated_at: iso(0), name: 'Barn' },
+      ],
+    })
+    expect(r.applied).toBe(1)
+    expect(r.rejected).toEqual([expect.objectContaining({ table: 'pens', id: 'pen-null-name' })])
+    expect(r.rejected[0].reason).toMatch(/null/)
+  })
+
+  it('rejects an unknown table and a non-array table body', async () => {
+    await signIn(OWNER)
+    await expect(push(FARM, { farm_members: [] } as unknown as PushChanges)).rejects.toThrow(/unknown table/)
+    await expect(push(FARM, { pens: {} } as unknown as PushChanges)).rejects.toThrow(/array/)
+  })
+
+  it('a soft delete pushed by the owner is applied and still pulled', async () => {
+    await signIn(OWNER)
+    const r = await push(FARM, { pens: [{ id: 'pen-4', client_updated_at: iso(HOUR), name: 'Barn', deleted_at: iso(0) }] })
+    expect(r.applied).toBe(1)
+    const res = await pull(FARM)
+    const pen = res.tables.pens!.find((p) => p.id === 'pen-4')!
+    expect(pen.deleted_at).not.toBeNull()
+  })
+})
+
+describe('worker pull', () => {
+  it('contains no money key anywhere and no hidden table', async () => {
+    await signIn(WORKER)
+    const res = await pull(FARM)
+    for (const t of WORKER_HIDDEN_TABLES) expect(res.tables).not.toHaveProperty(t)
+    const keys = allKeys(res)
+    for (const k of ALL_MONEY_KEYS) expect([...keys], k).not.toContain(k)
+    // Non-money data is intact.
+    expect(res.tables.animals![0]).toMatchObject({ id: ANIMAL, tag_no: 'G-1', pen_id: 'pen-1' })
+    expect(res.tables.farms![0]).toMatchObject({ id: FARM, name: 'Hill farm (renamed)', species_weights: { goat: 1 } })
+    expect(res.tables.batches![0]).toMatchObject({ id: 'batch-1', initial_count: 100 })
+    expect(res.tables.batch_events![0]).toMatchObject({ id: 'be-1', count: 20, total_weight_kg: 44 })
+    expect(res.tables.health_logs![0]).toMatchObject({ id: 'hl-1', name: 'Albendazole' })
+    expect(res.tables.output_logs![0]).toMatchObject({ id: 'ol-1', qty: 1.5, disposition: 'sold' })
+    expect(res.tables.weight_logs![0]).toMatchObject({ id: OWNER_WEIGHT_LOG, weight_kg: 18.5 })
+  })
+})
+
+describe('worker push', () => {
+  it('a feed_log with qty only (cost_at_log null) is applied with created_by = worker', async () => {
+    await signIn(WORKER)
+    const r = await push(FARM, {
+      feed_logs: [{ id: WORKER_FEED_LOG, client_updated_at: iso(0), date: '2026-09-15', session: 'morning', feed_item_id: FEED_ITEM, qty: 2.5, cost_at_log: null, target_type: 'animal', target_id: ANIMAL }],
+    })
+    expect(r).toEqual({ applied: 1, rejected: [] })
+    await signIn(OWNER)
+    const res = await pull(FARM)
+    expect(res.tables.feed_logs).toEqual([
+      expect.objectContaining({ id: WORKER_FEED_LOG, qty: 2.5, cost_at_log: null, created_by: WORKER.id, farm_id: FARM }),
+    ])
+  })
+
+  it('a worker may update their own row, and a stale update is rejected', async () => {
+    await signIn(WORKER)
+    const stale = await push(FARM, { feed_logs: [{ id: WORKER_FEED_LOG, client_updated_at: iso(-HOUR), qty: 9 }] })
+    expect(stale).toEqual({ applied: 0, rejected: [{ table: 'feed_logs', id: WORKER_FEED_LOG, reason: 'stale' }] })
+    const fresh = await push(FARM, { feed_logs: [{ id: WORKER_FEED_LOG, client_updated_at: iso(HOUR), qty: 3 }] })
+    expect(fresh).toEqual({ applied: 1, rejected: [] })
+    const res = await pull(FARM)
+    expect(res.tables.feed_logs![0]).toMatchObject({ id: WORKER_FEED_LOG, qty: 3, target_id: ANIMAL })
+  })
+
+  it('a health_log without cost is applied and keeps the default cost; a later cost by the owner survives the worker\'s edits', async () => {
+    await signIn(WORKER)
+    const r = await push(FARM, {
+      health_logs: [{ id: 'hl-worker', client_updated_at: iso(0), date: '2026-09-15', target_type: 'animal', target_id: ANIMAL, type: 'vaccine', name: 'PPR', next_due_date: null, notes: null }],
+    })
+    expect(r).toEqual({ applied: 1, rejected: [] })
+    await signIn(OWNER)
+    let res = await pull(FARM)
+    expect(res.tables.health_logs!.find((h) => h.id === 'hl-worker')).toMatchObject({ cost: 0, created_by: WORKER.id })
+    await push(FARM, { health_logs: [{ id: 'hl-worker', client_updated_at: iso(HOUR), cost: 2500 }] })
+    await signIn(WORKER)
+    const edit = await push(FARM, { health_logs: [{ id: 'hl-worker', client_updated_at: iso(2 * HOUR), notes: 'left ear', cost: null }] })
+    expect(edit).toEqual({ applied: 1, rejected: [] })
+    await signIn(OWNER)
+    res = await pull(FARM)
+    expect(res.tables.health_logs!.find((h) => h.id === 'hl-worker')).toMatchObject({ cost: 2500, notes: 'left ear' })
+  })
+
+  it('an animal row with purchase_price raises insufficient_privilege', async () => {
+    await signIn(WORKER)
+    await expect(push(FARM, {
+      animals: [{ id: 'animal-w', client_updated_at: iso(0), tag_no: 'W-1', species: 'goat', sex: 'male', entry_date: '2026-09-01', entry_type: 'born', purchase_price: 100, status: 'active' }],
+    })).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    // Not even without the money column: animals is not a worker table.
+    await expect(push(FARM, {
+      animals: [{ id: 'animal-w', client_updated_at: iso(0), tag_no: 'W-1', species: 'goat', sex: 'male', entry_date: '2026-09-01', entry_type: 'born', status: 'active' }],
+    })).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    expect(await count('animals', FARM)).toBe(1)
+  })
+
+  it('an expense or a feed purchase raises insufficient_privilege', async () => {
+    await signIn(WORKER)
+    await expect(push(FARM, {
+      expenses: [{ id: 'exp-w', client_updated_at: iso(0), target_type: 'farm', category: 'other', amount: 1, period_start: '2026-09-01', period_end: '2026-09-30' }],
+    })).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await expect(push(FARM, {
+      feed_purchases: [{ id: 'fp-w', client_updated_at: iso(0), feed_item_id: FEED_ITEM, date: '2026-09-01', qty: 1, total_cost: 1 }],
+    })).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    expect(await count('expenses', FARM)).toBe(1)
+    expect(await count('feed_purchases', FARM)).toBe(1)
+  })
+
+  it('a money column in a writable table raises and nothing from that push is applied', async () => {
+    await signIn(WORKER)
+    await expect(push(FARM, {
+      feed_logs: [
+        { id: 'fl-ok', client_updated_at: iso(0), date: '2026-09-15', session: 'noon', feed_item_id: FEED_ITEM, qty: 1, target_type: 'animal', target_id: ANIMAL },
+        { id: 'fl-money', client_updated_at: iso(0), date: '2026-09-15', session: 'noon', feed_item_id: FEED_ITEM, qty: 1, cost_at_log: 100, target_type: 'animal', target_id: ANIMAL },
+      ],
+    })).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await expect(push(FARM, {
+      output_logs: [{ id: 'ol-w', client_updated_at: iso(0), date: '2026-09-15', target_type: 'animal', target_id: ANIMAL, type: 'milk', qty: 1, unit: 'litre', price_per_unit: 10, disposition: 'sold' }],
+    })).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await expect(push(FARM, {
+      batch_events: [{ id: 'be-w', client_updated_at: iso(0), batch_id: 'batch-1', date: '2026-09-15', type: 'sold', count: 1, price: 10 }],
+    })).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    const r = await db.query<{ n: number }>(`select count(*)::int as n from public.feed_logs where id in ('fl-ok', 'fl-money')`)
+    expect(r.rows[0].n).toBe(0)
+  })
+
+  it('a row with deleted_at set is rejected, never applied', async () => {
+    await signIn(WORKER)
+    const r = await push(FARM, {
+      feed_logs: [
+        { id: WORKER_FEED_LOG, client_updated_at: iso(3 * HOUR), deleted_at: iso(0) },
+        { id: 'fl-new-deleted', client_updated_at: iso(0), date: '2026-09-15', session: 'evening', feed_item_id: FEED_ITEM, qty: 1, target_type: 'animal', target_id: ANIMAL, deleted_at: iso(0) },
+      ],
+    })
+    expect(r).toEqual({
+      applied: 0,
+      rejected: [
+        { table: 'feed_logs', id: WORKER_FEED_LOG, reason: 'workers cannot delete' },
+        { table: 'feed_logs', id: 'fl-new-deleted', reason: 'workers cannot delete' },
+      ],
+    })
+    const res = await pull(FARM)
+    expect(res.tables.feed_logs!.map((f) => [f.id, f.deleted_at])).toEqual([[WORKER_FEED_LOG, null]])
+  })
+
+  it('updating an owner-created weight_log is rejected', async () => {
+    await signIn(WORKER)
+    const r = await push(FARM, { weight_logs: [{ id: OWNER_WEIGHT_LOG, client_updated_at: iso(HOUR), weight_kg: 99 }] })
+    expect(r).toEqual({ applied: 0, rejected: [{ table: 'weight_logs', id: OWNER_WEIGHT_LOG, reason: 'not created by caller' }] })
+    await signIn(OWNER)
+    const res = await pull(FARM)
+    expect(res.tables.weight_logs![0]).toMatchObject({ id: OWNER_WEIGHT_LOG, weight_kg: 18.5, created_by: OWNER.id })
+  })
+
+  it('a worker may add a weight log, a pen move and a batch count event without a price', async () => {
+    await signIn(WORKER)
+    const r = await push(FARM, {
+      weight_logs: [{ id: 'wl-w', client_updated_at: iso(0), date: '2026-09-15', target_type: 'animal', target_id: ANIMAL, weight_kg: 19.2, method: 'estimate' }],
+      pen_moves: [{ id: 'pm-w', client_updated_at: iso(0), target_type: 'animal', target_id: ANIMAL, date: '2026-09-15', from_pen_id: 'pen-1', pen_id: 'pen-2' }],
+      batch_events: [{ id: 'be-w2', client_updated_at: iso(0), batch_id: 'batch-1', date: '2026-09-15', type: 'died', count: 2, price: null }],
+    })
+    expect(r).toEqual({ applied: 3, rejected: [] })
+  })
+
+  it('a worker cannot invite, list members, remove members or delete the farm', async () => {
+    await signIn(WORKER)
+    await expect(db.query(`select public.invite_member($1, 'z@x.test', 'worker')`, [FARM])).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await expect(db.query('select public.list_members($1)', [FARM])).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await expect(db.query('select public.remove_member($1, $2::uuid)', [FARM, OWNER.id])).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await expect(db.query('select public.delete_farm($1)', [FARM])).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    expect(await count('farms', FARM)).toBe(1)
+  })
+})
+
+describe('last writer wins', () => {
+  it('a stale push is not applied, a newer one is', async () => {
+    await signIn(OWNER)
+    const v1 = await push(FARM, { animals: [{ id: ANIMAL, client_updated_at: iso(0), notes: 'v1' }] })
+    expect(v1).toEqual({ applied: 1, rejected: [] })
+    const stored = (await pull(FARM)).tables.animals![0]
+    expect(stored.notes).toBe('v1')
+
+    const stale = await push(FARM, { animals: [{ id: ANIMAL, client_updated_at: iso(-HOUR), notes: 'old phone' }] })
+    expect(stale).toEqual({ applied: 0, rejected: [{ table: 'animals', id: ANIMAL, reason: 'stale' }] })
+    const equal = await push(FARM, { animals: [{ id: ANIMAL, client_updated_at: stored.updated_at, notes: 'same time' }] })
+    expect(equal.rejected[0].reason).toBe('stale')
+    const missing = await push(FARM, { animals: [{ id: ANIMAL, notes: 'no clock' } as never] })
+    expect(missing.rejected[0].reason).toBe('missing client_updated_at')
+    expect((await pull(FARM)).tables.animals![0].notes).toBe('v1')
+
+    const newer = await push(FARM, { animals: [{ id: ANIMAL, client_updated_at: iso(HOUR), notes: 'v2' }] })
+    expect(newer).toEqual({ applied: 1, rejected: [] })
+    const after = (await pull(FARM)).tables.animals![0]
+    expect(after.notes).toBe('v2')
+    expect(after.purchase_price).toBe(850000) // untouched by a partial row
+    expect(new Date(after.updated_at).getTime()).toBeGreaterThan(new Date(stored.updated_at).getTime())
+  })
+
+  it('a new row without client_updated_at is inserted', async () => {
+    await signIn(OWNER)
+    const r = await push(FARM, { pens: [{ id: 'pen-noclock', name: 'Loft' } as never] })
+    expect(r).toEqual({ applied: 1, rejected: [] })
+  })
+})
+
+describe('membership changes and deletion', () => {
+  it('remove_member: the worker can no longer pull or push', async () => {
+    await signIn(OWNER)
+    await expect(db.query('select public.remove_member($1, $2::uuid)', [FARM, OWNER.id])).rejects.toThrow(/delete_farm/)
+    await db.query('select public.remove_member($1, $2::uuid)', [FARM, WORKER.id])
+    await signIn(WORKER)
+    expect(await myFarms()).toEqual([])
+    await expect(pull(FARM)).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await expect(push(FARM, { feed_logs: [] })).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    // The worker's rows stay in the farm.
+    await signIn(OWNER)
+    expect((await pull(FARM)).tables.feed_logs!.map((f) => f.id)).toEqual([WORKER_FEED_LOG])
+  })
+
+  it('delete_farm removes every row, member and invite', async () => {
+    await signIn(OWNER)
+    await db.query(`select public.invite_member($1, 'pending@x.test', 'worker')`, [FARM])
+    await db.query('select public.delete_farm($1)', [FARM])
+    for (const t of ['farms', 'pens', 'animals', 'batches', 'batch_events', 'feed_items', 'feed_purchases', 'feed_logs',
+      'weight_logs', 'output_logs', 'health_logs', 'expenses', 'breedings', 'pen_moves', 'farm_members', 'farm_invites']) {
+      expect(await count(t, FARM), t).toBe(0)
+    }
+    expect(await myFarms()).toEqual([])
+    await expect(pull(FARM)).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+  })
+})
+
+describe('row-level security (defence in depth)', () => {
+  // PGlite runs as a superuser, which bypasses RLS, so this only proves the
+  // policies exist on every synced table. Their effect is verified on Supabase.
+  it('every synced table has RLS enabled with the four owner policies', async () => {
+    const r = await db.query<{ tablename: string; rowsecurity: boolean; policies: number }>(`
+      select c.tablename, c.rowsecurity, (select count(*)::int from pg_policies p where p.tablename = c.tablename) as policies
+      from pg_tables c where c.schemaname = 'public' and c.tablename <> 'farm_backups'
+        and c.tablename not in ('farm_members', 'farm_invites')`)
+    expect(r.rows).toHaveLength(14)
+    for (const row of r.rows) {
+      expect(row.rowsecurity, row.tablename).toBe(true)
+      expect(row.policies, row.tablename).toBe(4)
+    }
+  })
+
+  it('the phase-3 farm_backups table is still there', async () => {
+    const r = await db.query(`select 1 from public.farm_backups`)
+    expect(r.rows).toEqual([])
+  })
+})
