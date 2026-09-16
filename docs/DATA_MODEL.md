@@ -67,10 +67,11 @@ purchases on or before the log date.
 |---|---|---|
 | farmId | string | primary key; the one farm this phone follows |
 | lastPulledAt | datetime \| null | `server_time` of the last successful pull; the next pull starts 60 s before it (`PULL_OVERLAP_MS`), re-applying rows harmlessly |
-| lastPushedAt | datetime \| null | phone clock at the start of the last successful push |
+| lastPushedAt | datetime \| null | the push cursor (phone clock): the newest `updatedAt` the last push carried, moved after every chunk, and the run's start time once the push is complete |
 | role | `'owner' \| 'worker'` | cached from `my_farms()`; `useRole()` reads it, `'owner'` when there is no row |
 | userId | string? | auth user the farm is linked to; sync runs only while that user is signed in |
 | dirty | boolean? | local changes not yet pushed |
+| clockOffsetMs | number? | server clock minus phone clock, measured around the last pull; added to `updatedAt` to form `client_updated_at` |
 
 ### Pen
 | field | type | notes |

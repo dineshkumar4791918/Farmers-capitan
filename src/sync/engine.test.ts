@@ -1,13 +1,28 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SPECIES_WEIGHTS } from '../db/types'
-import { softDelete } from '../db/db'
-import { RPC } from './contract'
+import { softDelete, TABLE_NAMES, type FarmDB } from '../db/db'
+import { entriesOn } from '../db/logs'
+import { feedCoster, feedStocks } from '../calc/feed'
+import { penOn } from '../calc/headcount'
+import { feedUsage } from '../calc/reports'
+import { allTargets, type Snapshot } from '../calc/snapshot'
+import { computeFarm } from '../calc/summary'
+import { RPC, type PushChanges } from './contract'
 import { SyncEngine, SyncError, type SyncApi } from './engine'
 import { FakeServer } from './fakeServer'
+import { roleFromState } from './role'
 import { assertWorkerTrafficClean, freshDb, OWNER, runCorrectionScenario, runDoneLine, sleep, WORKER, workerTraffic } from './testScenario'
 
 const HOUR = 3_600_000
+
+/** The app's snapshot (useSnapshot.ts) over a test database: live rows only. */
+async function snapshotOf(db: FarmDB, today: string): Promise<Snapshot> {
+  const live = <T extends { deletedAt?: string }>(rows: T[]) => rows.filter((r) => !r.deletedAt)
+  const t: Record<string, unknown[]> = {}
+  for (const name of TABLE_NAMES) t[name] = live(await db.table(name).toArray())
+  return { farm: t.farms[0], pens: t.pens, animals: t.animals, batches: t.batches, batchEvents: t.batchEvents, feedItems: t.feedItems, feedPurchases: t.feedPurchases, feedLogs: t.feedLogs, weightLogs: t.weightLogs, outputLogs: t.outputLogs, healthLogs: t.healthLogs, expenses: t.expenses, breedings: t.breedings, penMoves: t.penMoves, today } as Snapshot
+}
 
 /** A server whose clock is `skewMs` ahead of this process (the phone). */
 function server(skewMs = 0): FakeServer {
@@ -211,6 +226,114 @@ describe('sync engine against the in-memory server', () => {
       .flatMap((c) => ((c.args.p_changes as PushChanges).pens ?? []).map((p) => p.id))
     expect([...sent].sort()).toEqual(['pen-0', ...Array.from({ length: 10 }, (_, i) => `pen-${i}`)].sort()) // pen-0 once from each phone
     expect(s.farms.get('f')!.tables.get('pens')!.size).toBe(10)
+  })
+
+  it('a worker whose membership is removed: the push is refused, nothing on the phone is wiped or lost, and a re-invite pushes the held rows', async () => {
+    const s = server()
+    const ownerDb = freshDb('rm-owner'), workerDb = freshDb('rm-worker')
+    const owner = new SyncEngine(ownerDb, s.as(OWNER), quiet)
+    const worker = new SyncEngine(workerDb, s.as(WORKER), quiet)
+    await ownerDb.farms.add(farmRow)
+    await ownerDb.animals.add({ id: 'a', farmId: 'f', tagNo: 'G-1', species: 'goat', sex: 'female', entryDate: '2026-08-01', entryType: 'purchased', purchasePrice: 85000, status: 'active' })
+    await ownerDb.feedItems.add({ id: 'feed', farmId: 'f', name: 'Corn', unit: 'kg' })
+    await owner.uploadFarm(OWNER.id)
+    await owner.api.rpc(RPC.inviteMember, { p_farm_id: 'f', p_email: WORKER.email, p_role: 'worker' })
+    await worker.api.rpc(RPC.acceptInvites)
+    await worker.openFarm('f', 'worker', WORKER.id)
+    await sleep(5)
+    await workerDb.feedLogs.add({ id: 'fl', farmId: 'f', date: '2026-09-15', session: 'morning', feedItemId: 'feed', qty: 2, targetType: 'animal', targetId: 'a' })
+
+    await owner.api.rpc(RPC.removeMember, { p_farm_id: 'f', p_user_id: WORKER.id })
+    await expect(worker.sync('f')).rejects.toMatchObject({ kind: 'privilege' })
+    expect(worker.status.state).toBe('privilege')
+    // The phone keeps the farm (non-money rows) and the unsent log; nothing wipes it (design note: the scheduler keeps retrying).
+    expect(await workerDb.farms.count()).toBe(1)
+    expect(await workerDb.animals.get('a')).toMatchObject({ tagNo: 'G-1' })
+    expect(await workerDb.feedLogs.get('fl')).toMatchObject({ qty: 2 })
+    expect(await worker.countPending('f')).toBe(1)
+    expect((await workerDb.syncState.get('f'))!.userId).toBe(WORKER.id)
+
+    await owner.api.rpc(RPC.inviteMember, { p_farm_id: 'f', p_email: WORKER.email, p_role: 'worker' })
+    expect(await worker.api.rpc<number>(RPC.acceptInvites)).toBe(1)
+    const r = await worker.sync('f')
+    expect(r).toMatchObject({ pushed: 1, rejected: [] })
+    await owner.sync('f')
+    expect(await ownerDb.feedLogs.get('fl')).toMatchObject({ qty: 2, createdBy: WORKER.id })
+  })
+
+  it('sign-out keeps the farm on the phone; another account on the same phone can read it (money included) but cannot link, upload or delete it', async () => {
+    const s = server()
+    const db1 = freshDb('other-user')
+    const mine = new SyncEngine(db1, s.as(OWNER), quiet)
+    await db1.farms.add(farmRow)
+    await db1.animals.add({ id: 'a', farmId: 'f', tagNo: 'G-1', species: 'goat', sex: 'female', entryDate: '2026-08-01', entryType: 'purchased', purchasePrice: 85000, status: 'active' })
+    await mine.uploadFarm(OWNER.id)
+
+    // Sign-out changes nothing locally; WORKER here is simply another account, not a member of the farm.
+    const other = new SyncEngine(db1, s.as(WORKER), quiet)
+    expect(await db1.animals.get('a')).toMatchObject({ purchasePrice: 85000 })
+    expect(roleFromState(await db1.syncState.toArray(), 'f')).toBe('owner') // the cached role applies to whoever is signed in
+    expect((await db1.syncState.get('f'))!.userId).toBe(OWNER.id)          // so useLinkedFarm() shows the farm as not linked for them
+    await expect(other.uploadFarm(WORKER.id)).rejects.toThrow(/already exists/)
+    await expect(other.sync('f')).rejects.toMatchObject({ kind: 'privilege' })
+    await expect(other.deleteFarm('f')).rejects.toThrow(/insufficient_privilege/)
+    expect(await db1.animals.count()).toBe(1)
+    expect(await db1.syncState.count()).toBe(1)
+  })
+
+  it('references broken by a delete elsewhere: the server takes the worker\'s logs, the owner\'s calculations survive, the rows show as unknown', async () => {
+    const s = server()
+    const ownerDb = freshDb('dangle-owner'), workerDb = freshDb('dangle-worker')
+    const owner = new SyncEngine(ownerDb, s.as(OWNER), quiet)
+    const worker = new SyncEngine(workerDb, s.as(WORKER), quiet)
+    await ownerDb.farms.add({ ...farmRow, speciesWeights: { goat: 1 } })
+    await ownerDb.pens.add({ id: 'pen-a', farmId: 'f', name: 'A' })
+    await ownerDb.pens.add({ id: 'pen-b', farmId: 'f', name: 'B' })
+    await ownerDb.animals.add({ id: 'goat', farmId: 'f', tagNo: 'G-1', species: 'goat', sex: 'female', entryDate: '2026-08-01', entryType: 'purchased', purchasePrice: 85000, penId: 'pen-a', status: 'active' })
+    await ownerDb.animals.add({ id: 'goat2', farmId: 'f', tagNo: 'G-2', species: 'goat', sex: 'male', entryDate: '2026-08-01', entryType: 'purchased', purchasePrice: 60000, penId: 'pen-a', status: 'active' })
+    await ownerDb.feedItems.add({ id: 'corn', farmId: 'f', name: 'Corn', unit: 'kg' })
+    await ownerDb.feedItems.add({ id: 'ration', farmId: 'f', name: 'Sprouted corn', unit: 'bucket', kind: 'ration', recipe: [{ feedItemId: 'corn', dryKg: 10 }], yieldWetKg: 27, unitWetKg: 3 })
+    await ownerDb.feedPurchases.add({ id: 'fp', farmId: 'f', feedItemId: 'corn', date: '2026-08-02', qty: 100, totalCost: 300000 })
+    await owner.uploadFarm(OWNER.id)
+    await owner.api.rpc(RPC.inviteMember, { p_farm_id: 'f', p_email: WORKER.email, p_role: 'worker' })
+    await worker.api.rpc(RPC.acceptInvites)
+    await worker.openFarm('f', 'worker', WORKER.id)
+
+    // The owner deletes the ration, pen B and goat 2 (the pen while empty; the others have no UI delete today).
+    await sleep(5)
+    const gone = new Date().toISOString()
+    await ownerDb.feedItems.update('ration', { deletedAt: gone })
+    await ownerDb.pens.update('pen-b', { deletedAt: gone })
+    await ownerDb.animals.update('goat2', { deletedAt: gone })
+    await owner.sync('f')
+
+    // The worker, offline with the old rows, logs against all three and moves goat 1 into pen B.
+    await sleep(5)
+    await workerDb.feedLogs.add({ id: 'fl-ration', farmId: 'f', date: '2026-09-15', session: 'morning', feedItemId: 'ration', qty: 2, targetType: 'animal', targetId: 'goat' })
+    await workerDb.feedLogs.add({ id: 'fl-goat2', farmId: 'f', date: '2026-09-15', session: 'noon', feedItemId: 'corn', qty: 1, targetType: 'animal', targetId: 'goat2' })
+    await workerDb.feedLogs.add({ id: 'fl-pen-b', farmId: 'f', date: '2026-09-15', session: 'evening', feedItemId: 'corn', qty: 3, targetType: 'pen', targetId: 'pen-b' })
+    await workerDb.weightLogs.add({ id: 'wl-goat2', farmId: 'f', date: '2026-09-15', targetType: 'animal', targetId: 'goat2', weightKg: 20, method: 'scale' })
+    await workerDb.penMoves.add({ id: 'pm', farmId: 'f', targetType: 'animal', targetId: 'goat', date: '2026-09-15', fromPenId: 'pen-a', penId: 'pen-b' })
+    await workerDb.animals.update('goat', { penId: 'pen-b' }) // what savePenMove also does; not pushed by a worker
+    const w = await worker.sync('f')
+    expect(w.rejected).toEqual([]) // the server has no referential checks: every row lands
+    expect(w.pushed).toBe(5)
+    expect((await workerDb.feedItems.get('ration'))!.deletedAt).toBeTruthy() // the deletes arrive with the same run
+
+    await owner.sync('f')
+    const snap = await snapshotOf(ownerDb, '2026-09-16')
+    expect(snap.feedLogs.map((l) => l.id).sort()).toEqual(['fl-goat2', 'fl-pen-b', 'fl-ration'])
+    expect(snap.feedItems.map((f) => f.id)).toEqual(['corn'])
+    // No calculation throws on the dangling ids.
+    const summary = computeFarm(snap)
+    expect(summary).toBeTruthy()
+    expect(feedStocks(snap).find((st) => st.item.id === 'corn')!.usedQty).toBe(4) // the two corn logs; the deleted ration's draw is not charged
+    expect(feedCoster(snap)(snap.feedLogs.find((l) => l.id === 'fl-ration')!)).toBe(0) // unknown item: no price
+    expect(feedUsage(snap, '2026-09-01', '2026-09-30').map((r) => r.itemId)).toEqual(['corn']) // the ration log is left out of the report
+    expect(entriesOn(snap, '2026-09-15').map((e) => e.kind).sort()).toEqual(['feed', 'feed', 'feed', 'penMove', 'weight'])
+    const goat = allTargets(snap).find((t) => t.row.id === 'goat')!
+    expect(penOn(snap, goat, '2026-09-16')).toBe('pen-b') // a pen that no longer exists: shown as no pen
+    expect(snap.pens.find((p) => p.id === penOn(snap, goat, '2026-09-16'))).toBeUndefined()
   })
 
   it('deleteFarm removes the farm on the server and wipes the phone', async () => {
