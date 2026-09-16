@@ -11,7 +11,6 @@ import {
   saveButton,
   select,
   setupFarm,
-  sheet,
   test,
 } from './helpers'
 
@@ -66,10 +65,11 @@ test('a ration is priced and stocked on its dry kg', async ({ page }) => {
 
   // Tapping the ration opens it for editing, pre-filled.
   await rationRow.click()
-  await expect(sheet(page).getByLabel('Ration name')).toHaveValue('Sprouted grain')
-  await expect(sheet(page).locator('.ration-row')).toHaveCount(2)
-  await sheet(page).getByRole('button', { name: 'Cancel' }).click()
-  await expect(sheet(page)).toHaveCount(0)
+  await page.waitForURL(/\/feed\/ration\/(?!new)[^/]+$/)
+  await expect(page.getByLabel('Ration name')).toHaveValue('Sprouted grain')
+  await expect(page.locator('.ration-row')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await page.waitForURL(/\/feed$/)
 
   // Reports: feed used lists the bucket with its dry kg and cost.
   await page.goto('/more/reports')

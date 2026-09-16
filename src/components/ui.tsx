@@ -10,6 +10,7 @@ import {
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { dateDisplay, money } from '../lib/format'
+import { visibleBox, type VisibleBox } from '../lib/viewport'
 
 /**
  * Icons a page header action can use. Same inline-SVG style as the tab bar: a 24-box
@@ -320,6 +321,17 @@ export function Money({ v, sign }: { v: number; sign?: boolean }) {
   return <span className={cls}>{money(v, { sign })}</span>
 }
 
+/**
+ * A bottom sheet for a quick log of four fields or fewer (item 12: anything bigger is a page).
+ *
+ * Keyboard safety. The on-screen keyboard does not shrink the window, so a `position: fixed;
+ * inset: 0` backdrop keeps covering the strip the keyboard now hides and the action row ends up
+ * behind it. When the VisualViewport API is there, the backdrop is pinned to the visible box
+ * instead (lib/viewport.ts), which makes the sheet's `max-height: 92%` a share of what can
+ * actually be seen and keeps Cancel and Save reachable; the focused field is then scrolled into
+ * view. Without the API nothing is set and the stylesheet's `inset: 0` stands. The markup and
+ * class names are unchanged: only an inline box is added to the existing backdrop element.
+ */
 export function Sheet({
   open,
   onClose,
@@ -331,6 +343,8 @@ export function Sheet({
   title?: string
   children: ReactNode
 }) {
+  const [box, setBox] = useState<VisibleBox | null>(null)
+  const sheetRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -343,17 +357,53 @@ export function Sheet({
       document.body.style.overflow = ''
     }
   }, [open, onClose])
+
+  useEffect(() => {
+    if (!open) return
+    const vv = window.visualViewport
+    const sync = () => setBox(visibleBox(vv, window.innerHeight))
+    sync()
+    vv?.addEventListener('resize', sync)
+    vv?.addEventListener('scroll', sync)
+    window.addEventListener('resize', sync)
+    return () => {
+      vv?.removeEventListener('resize', sync)
+      vv?.removeEventListener('scroll', sync)
+      window.removeEventListener('resize', sync)
+      setBox(null)
+    }
+  }, [open])
+
+  // The keyboard opens a frame or two after the focus, so the scroll waits for the box to settle.
+  useEffect(() => {
+    if (!open) return
+    const el = sheetRef.current
+    if (!el) return
+    const onFocus = (e: FocusEvent) => {
+      const target = e.target
+      if (!(target instanceof HTMLElement)) return
+      const id = window.setTimeout(() => target.scrollIntoView({ block: 'nearest' }), 150)
+      el.dataset.scrollTimer = String(id)
+    }
+    el.addEventListener('focusin', onFocus)
+    return () => {
+      el.removeEventListener('focusin', onFocus)
+      if (el.dataset.scrollTimer) window.clearTimeout(Number(el.dataset.scrollTimer))
+    }
+  }, [open])
+
   if (!open) return null
   return (
     // The backdrop only relays taps on itself; Escape is handled above, so it needs no key handler.
     <div
       className="sheet-back"
       role="presentation"
+      style={box ? { top: box.top, height: box.height, bottom: 'auto' } : undefined}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="sheet" role="dialog" aria-modal="true">
+      <div className="sheet" role="dialog" aria-modal="true" ref={sheetRef}>
         <div className="handle" />
         {title && <h2>{title}</h2>}
         {children}

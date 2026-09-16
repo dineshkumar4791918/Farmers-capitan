@@ -65,9 +65,10 @@ test('the Settings card edits a row, the plan follows, and Reset restores the de
   await expect(card.getByRole('button', { name: 'Reset to defaults' })).toHaveCount(0)
 
   await card.locator('.sched-row', { hasText: 'Enterotoxaemia' }).first().getByRole('button', { name: 'Edit' }).click()
-  await sheet(page).getByLabel('First due (days)').fill('110')
-  await sheet(page).getByRole('button', { name: 'Save' }).click()
-  await expect(sheet(page)).toHaveCount(0)
+  await page.waitForURL(/\/more\/settings\/schedule\/[^/]+$/)
+  await page.getByLabel('First due (days)').fill('110')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.waitForURL(/\/more\/settings$/)
   await expect(card.locator('.sched-row', { hasText: 'Enterotoxaemia' }).first()).toContainText(
     'Vaccine · first at day 110 from birth · every 180 days',
   )

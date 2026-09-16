@@ -120,10 +120,11 @@ export async function addPen(page: Page, name: string): Promise<void> {
 export async function addFeedItem(page: Page, name: string, unit: 'kg' | 'bundle' | 'litre' = 'kg'): Promise<void> {
   if (!page.url().endsWith('/feed')) await page.goto('/feed')
   await page.getByRole('button', { name: 'Add feed item' }).click()
-  await fill(sheet(page), 'Feed name', name)
-  await select(sheet(page), 'Unit', unit)
-  await saveButton(sheet(page)).click()
-  await expect(sheet(page)).toHaveCount(0)
+  await page.waitForURL(/\/feed\/item\/new$/)
+  await fill(page, 'Feed name', name)
+  await select(page, 'Unit', unit)
+  await saveButton(page).click()
+  await page.waitForURL(/\/feed$/)
   await expect(page.locator('.card', { hasText: name })).toBeVisible()
 }
 
@@ -151,7 +152,8 @@ export interface RationSpec {
 export async function addRation(page: Page, r: RationSpec): Promise<string> {
   if (!page.url().endsWith('/feed')) await page.goto('/feed')
   await page.getByRole('button', { name: 'Add ration' }).click()
-  const sh = sheet(page)
+  await page.waitForURL(/\/feed\/ration\/new$/)
+  const sh = page.locator('.form-page')
   await sh.getByLabel('Ration name').fill(r.name)
   await sh.getByLabel(/Wet kg per bucket/).fill(r.unitWetKg)
   const rows = sh.locator('.ration-row')
@@ -164,7 +166,7 @@ export async function addRation(page: Page, r: RationSpec): Promise<string> {
   await sh.getByLabel(/Wet kg one batch yields/).fill(r.yieldWetKg)
   const computed = (await sh.locator('.muted.small').innerText()).replace(/\s+/g, ' ')
   await saveButton(sh).click()
-  await expect(sh).toHaveCount(0)
+  await page.waitForURL(/\/feed$/)
   await expect(page.locator('.card', { hasText: r.name })).toBeVisible()
   return computed
 }
