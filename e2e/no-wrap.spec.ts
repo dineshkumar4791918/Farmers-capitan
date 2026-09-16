@@ -88,9 +88,20 @@ const PROBE = `(() => {
         out.push({ kind, text, why: 'wrapped', got: Math.round(inner), limit: Math.round(allowed * 1.6) })
         continue
       }
-      const ell = cs.textOverflow === 'ellipsis' && cs.overflow !== 'visible'
+      // On a title or a button an ellipsis is an honest "there is more"; on a meta line it is a
+      // fact the farmer came for, quietly dropped, which is the fault this guard grew to catch.
+      // The one exception is \`.meta-soft\`, the species-and-pen half of an animal row that the
+      // density rules say may shrink so the weight never does.
+      const strict = kind.startsWith('meta') && !el.matches('.meta-soft')
+      const ell = !strict && cs.textOverflow === 'ellipsis' && cs.overflow !== 'visible'
       if (el.scrollWidth > el.clientWidth + 1 && !ell) {
-        out.push({ kind, text, why: 'clipped, no ellipsis', got: el.scrollWidth, limit: el.clientWidth })
+        out.push({
+          kind,
+          text,
+          why: strict ? 'truncated, a fact is lost' : 'clipped, no ellipsis',
+          got: el.scrollWidth,
+          limit: el.clientWidth,
+        })
       }
     }
   }

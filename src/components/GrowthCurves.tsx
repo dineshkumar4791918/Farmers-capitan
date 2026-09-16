@@ -50,7 +50,8 @@ export function GrowthCurvesCard({ s }: { s: Snapshot }) {
           <li key={c.id}>
             <div className="grow">
               <div className="title">{c.name}</div>
-              <div className="meta">
+              {/* Three facts; Tamil needs two lines for them at 360 px (item 12, .meta.wrap2). */}
+              <div className="meta wrap2">
                 {kind(c)} · {normalizePoints(c.points).length} {t('onTrack.rows')}
                 {last(c) ? ` · ${t('onTrack.day')} ${last(c).day}: ${num(last(c).weightKg, 2)} kg` : ''}
               </div>

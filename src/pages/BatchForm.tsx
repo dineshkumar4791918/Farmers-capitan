@@ -58,7 +58,7 @@ export default function BatchForm({ s }: PageProps) {
   }
 
   return (
-    <div className="page">
+    <div className="page form-page">
       <PageHead title={existing ? t('common.edit') : t('animals.addBatch')} back />
       <Field label={t('common.name')} error={err}>
         <Input
@@ -115,13 +115,17 @@ export default function BatchForm({ s }: PageProps) {
       <Field label={t('common.notes')}>
         <textarea value={v.notes ?? ''} onChange={(e) => set('notes', e.target.value)} />
       </Field>
-      <div className="btn-row">
-        <button className="btn" onClick={() => nav(-1)}>
-          {t('common.cancel')}
-        </button>
-        <button className="btn primary" onClick={save}>
-          {t('common.save')}
-        </button>
+      {/* Sticky Save bar inside .shell-main, like the other form pages (item 12): this is the
+          longest form in the app, and Save was only reachable at the very bottom of the scroll. */}
+      <div className="form-bar">
+        <div className="btn-row">
+          <button className="btn" onClick={() => nav(-1)}>
+            {t('common.cancel')}
+          </button>
+          <button className="btn primary" onClick={save}>
+            {t('common.save')}
+          </button>
+        </div>
       </div>
     </div>
   )

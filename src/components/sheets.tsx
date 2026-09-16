@@ -186,7 +186,9 @@ export function WeightSheet({
           />
         </Field>
       </div>
-      <div className="field-row">
+      {/* Half a row only when the sample size shares it: on an animal the right half was empty
+          and "Weighing scale" still had to truncate. */}
+      <div className={target.type === 'batch' ? 'field-row' : undefined}>
         <Field label={t('log.method')}>
           <Select
             value={method}

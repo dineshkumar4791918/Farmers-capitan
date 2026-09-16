@@ -421,6 +421,11 @@ h3 {
   cursor: pointer;
   z-index: 5;
 }
+/* The button floats over the list, so the page reserves its height at the end: without this the
+   last row's money figure stayed under it however far the list was scrolled. */
+.page:has(> .fab) {
+  padding-bottom: 72px;
+}
 
 .field {
   display: block;
@@ -1046,8 +1051,27 @@ h3 {
 .sched-card .sched-row:first-of-type {
   border-top: 0;
 }
-.sched-card .sched-row .meta {
+/* A meta line that is allowed to take a second line rather than drop a fact behind an ellipsis.
+   `--lines: 2` is what the wrap guard (e2e/no-wrap.spec.ts) reads to permit it, and only here. */
+.meta.wrap2,
+.list li .meta.wrap2 {
+  --lines: 2;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
   overflow-wrap: anywhere;
+}
+
+/* "Vaccine · first at day 90 from birth · every 180 days" is three facts, and in Tamil it is
+   nearly twice the width of a 360 px row. Each fact is the answer to a different question, so the
+   line wraps to two rather than dropping the repeat behind an ellipsis; `--lines: 2` is what tells
+   the wrap guard (e2e/no-wrap.spec.ts) that the second line is deliberate. */
+.sched-card .sched-row .meta {
+  --lines: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 .plan-card h2 {
   font-size: var(--fs-md);
@@ -1436,7 +1460,8 @@ h3 {
 /* Meta lines that are three facts. Truncating one would drop a fact the farmer needs, so the
    line becomes two lines with the figure that decides the action on top. `--lines: 2` is what
    the wrap guard (e2e/no-wrap.spec.ts) reads to allow the second line here and nowhere else. */
-.meta.two-line {
+.meta.two-line,
+.list li .meta.two-line {
   --lines: 2;
   display: flex;
   flex-direction: column;
