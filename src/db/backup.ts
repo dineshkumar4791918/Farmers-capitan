@@ -1,0 +1,51 @@
+import { db, TABLE_NAMES } from './db'
+
+export interface BackupFile {
+  app: 'farmers-captain'
+  version: 1
+  exportedAt: string
+  tables: Record<string, unknown[]>
+}
+
+const LAST_BACKUP_KEY = 'fc:lastBackupAt'
+
+export async function exportBackup(): Promise<BackupFile> {
+  const tables: Record<string, unknown[]> = {}
+  for (const name of TABLE_NAMES) {
+    const rows = await db.table(name).toArray()
+    // Photos are Blobs; JSON cannot carry them, so they are dropped from backups in phase 1.
+    tables[name] = rows.map((r) => {
+      const { photo: _photo, ...rest } = r as { photo?: Blob }
+      return rest
+    })
+  }
+  return { app: 'farmers-captain', version: 1, exportedAt: new Date().toISOString(), tables }
+}
+
+export async function importBackup(file: BackupFile): Promise<void> {
+  if (file.app !== 'farmers-captain' || !file.tables) throw new Error('bad-backup')
+  await db.transaction('rw', TABLE_NAMES.map((n) => db.table(n)), async () => {
+    for (const name of TABLE_NAMES) {
+      await db.table(name).clear()
+      const rows = file.tables[name]
+      if (Array.isArray(rows) && rows.length) await db.table(name).bulkAdd(rows as never[])
+    }
+  })
+}
+
+export function markBackedUp(): void {
+  try { localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString()) } catch { /* ignore */ }
+}
+
+export function lastBackupAt(): Date | null {
+  try {
+    const v = localStorage.getItem(LAST_BACKUP_KEY)
+    return v ? new Date(v) : null
+  } catch { return null }
+}
+
+export function backupOverdue(days = 7): boolean {
+  const last = lastBackupAt()
+  if (!last) return true
+  return Date.now() - last.getTime() > days * 86400_000
+}

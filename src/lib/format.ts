@@ -1,0 +1,46 @@
+import { daysBetween } from '../calc/dates'
+
+let currency = 'INR'
+let locale = 'en-IN'
+
+export function setMoneyFormat(cur: string, lang: string): void {
+  currency = cur || 'INR'
+  locale = lang === 'ta' ? 'ta-IN' : 'en-IN'
+}
+
+const cache = new Map<string, Intl.NumberFormat>()
+function nf(key: string, opts: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const k = `${locale}|${key}`
+  let f = cache.get(k)
+  if (!f) { f = new Intl.NumberFormat(locale, opts); cache.set(k, f) }
+  return f
+}
+
+/** Format paise as a currency string with no decimals. */
+export function money(paise: number, opts: { sign?: boolean } = {}): string {
+  const rupees = Math.round(paise) / 100
+  const s = nf(`cur|${currency}`, { style: 'currency', currency, maximumFractionDigits: 0 }).format(Math.abs(rupees))
+  if (rupees < 0) return `-${s}`
+  return opts.sign && rupees > 0 ? `+${s}` : s
+}
+
+export function num(n: number, digits = 1): string {
+  return nf(`num|${digits}`, { maximumFractionDigits: digits }).format(n)
+}
+
+export function toPaise(rupees: string | number): number {
+  const v = typeof rupees === 'string' ? parseFloat(rupees) : rupees
+  return Number.isFinite(v) ? Math.round(v * 100) : 0
+}
+
+export function fromPaise(paise: number | undefined): string {
+  return paise === undefined ? '' : String(Math.round(paise) / 100)
+}
+
+export function dateShort(iso: string, today?: string): string {
+  if (today && iso === today) return ''
+  const [y, m, d] = iso.split('-')
+  return `${d}/${m}/${y.slice(2)}`
+}
+
+export function ago(iso: string, today: string): number { return daysBetween(iso, today) }

@@ -1,0 +1,186 @@
+# Farmers Captain – Requirements
+
+A mobile-first app for small livestock farms (goats, sheep, chickens, cows and
+buffalo) that answers one question per animal or flock: **is it making money?**
+
+## 1. Decisions taken
+
+| Topic | Decision | Why |
+|---|---|---|
+| Platform | Mobile-first installable web app (PWA). Confirmed. Wrap with Capacitor later if a Play Store listing is wanted. | One codebase, runs on any phone, can be installed to the home screen, and can be built and tested without an emulator. |
+| Offline | Required from day one. Confirmed. All data lives on the phone; cloud sync is a later phase. | Sheds rarely have a signal. |
+| Species | Goats **and** chickens in phase 1. Confirmed. Individually tagged animals (goat, sheep, cow, buffalo) and count-based batches (chicken, duck, quail) ship together. | Goats need individual tracking; chickens need batch tracking. Both record types are built from the start. |
+| Users | One farmer, one farm, one phone. Confirmed. No login in phase 1. Every record still carries a `farmId` so cloud accounts and sync in phase 3 need no migration. | No backend needed to ship something useful. |
+| Hosting | Vercel, deployed from this repository. | HTTPS address needed for install; free tier is enough. |
+| Languages | English and Tamil from phase 1. English is the default; switchable in Settings. | All text lives in one translation file per language. |
+| App name | Farmers Captain. | Shown on the phone home screen; can change later. |
+| Stack | React + TypeScript, Vite, Dexie over IndexedDB, Vite PWA plugin. No backend in phase 1. | See section 8. |
+| Shared cost rule | Weighted head-days (see section 7). An expense can instead be tagged to one pen, animal or batch, in which case it is charged there directly. Species weights are a farm setting with defaults. | Plain head-days would charge a chick the same as a goat. Weights fix that while staying explainable. |
+| Units and money | kg, litres, and a currency chosen at farm setup (default INR). | Indian small-farm context. UI strings kept in one file so Tamil and other languages can be added. |
+
+## 2. Core concepts
+
+- **Animal** – one individually tagged animal (goat, sheep, cow, buffalo).
+- **Batch** – a group tracked by count, not by individual (broiler chicks, layers). Has an initial count, and count events for deaths, sales and additions.
+- **Pen** – a physical housing group. Feed is often given per pen and divided across the animals living in it.
+- **Target** – anything a log can point at: an animal, a batch, or a pen.
+
+## 3. Features by phase
+
+### Phase 1 – the ledger
+
+1. **Farm setup**: name, currency, language, species weight factors.
+2. **Pens**: create, rename, move animals between pens.
+3. **Animal registry**: tag, species, breed, sex, date of birth, entry date, entry type (purchased / born on farm / transferred), purchase price, source, mother, pen, photo, notes.
+4. **Batch registry**: name, species, entry date, initial count, total purchase price, pen. Count events: died, sold, added.
+5. **Feed inventory**: feed items with stock and cost per unit, updated by purchases.
+6. **Feed log**: date, session (morning / noon / evening), feed item, quantity, target. Cost is captured at logging time from the current cost per unit. "Repeat yesterday" shortcut.
+7. **Weight log**: date, weight, method (scale / girth estimate). Batches record an average sample weight.
+8. **Exit**: sold live, sold for meat, died, transferred. Meat sale records live weight and rate per kg, or carcass weight and rate. Death writes the animal off.
+9. **Expenses**: labour, electricity, rent, water, other. Entered per period. Either tagged to a pen, animal or batch (charged directly) or left farm-wide (spread by weighted head-days).
+10. **Animal and batch summary**: days on farm, total feed given and feed cost, weight gained, average daily gain, feed conversion ratio, revenue, cost, profit so far.
+11. **Output log**: milk per session, eggs per day, manure, other. Quantity, unit, price, whether sold, used at home or fed back.
+12. **Farm dashboard**: head count, today's feed entered or not, profit to date, best and worst animals.
+13. **Backup**: export the whole database to a file and restore from it. Weekly reminder if no backup has been taken.
+
+### Phase 2 – health and breeding (built)
+
+14. **Health log**: vaccine, deworming, treatment, check-up. Name, cost, optional repeat interval that sets the next due date. Logged for an animal, a batch or a whole pen. Dashboard lists items overdue or due within seven days; "Done" opens a prefilled entry that clears the reminder.
+15. **Breeding**: mating record with sire and an expected date suggested from species gestation (goat 150, sheep 147, cow 283, buffalo 310 days). Dashboard lists births expected within fourteen days. Birth record creates each newborn as an animal born on the farm, linked to the mother, with suggested tags. Mother shows her offspring; a kid links back to its mother.
+16. **Pen history**: every pen move is recorded with a date, so pen-level feed and pen-tagged expenses are shared by who was actually in the pen on each day.
+
+### Phase 3 – insight and sharing (built)
+
+17. **Reports**: period filter, revenue / cost / profit for the period, monthly cash-flow chart (cash basis), profit ranking across animals and batches, feed used, milk and eggs, batch mortality. Weight curve on each animal and batch.
+18. **Export to CSV**: animals and batches summary, feed logs, output logs, and a money file with purchases, expenses and health. UTF-8 with BOM so Tamil opens correctly in spreadsheets.
+19. **Cloud backup with accounts** (optional, see CLOUD.md): email code sign-in, one document per farm, automatic upload after changes, conflict detection between two phones, several farms per account with "open on this phone".
+
+### Later
+
+20. Farm workers with limited access (needs record-level sync and roles).
+21. Photos in cloud and file backups.
+
+## 4. Formulas
+
+Notation: `today` is replaced by `exitDate` once the animal has left.
+
+- **Days on farm** = `(exitDate ?? today) − entryDate`
+- **Direct feed cost** = Σ feed logs pointing at this animal or batch, using the cost per unit at the time of logging
+- **Pen feed share** = for each pen-level feed log, `log.cost × (this target's head count in the pen ÷ total head count in the pen on that date)`
+- **Feed cost** = direct feed cost + pen feed share
+- **Weight gained** = last weight − first weight
+- **Average daily gain (ADG)** = weight gained ÷ days between first and last weighing
+- **Feed conversion ratio (FCR)** = total feed kg ÷ weight gained (lower is better)
+- **Direct expense cost** = Σ expenses tagged to this target, plus a head-count share of expenses tagged to its pen
+- **Shared cost share** = Σ over farm-wide expenses of `expense.amount × (this target's weighted head-days in the period ÷ farm weighted head-days in the period)`
+- **Health cost** = Σ health logs pointing at this target
+- **Cost to date** = purchase price + feed cost + health cost + direct expense cost + shared cost share
+- **Revenue to date** = Σ sold outputs + exit sale price
+- **Profit to date** = revenue to date − cost to date
+- **Batch extras**: mortality % = deaths ÷ initial count; cost per head = cost to date ÷ current count; live weight estimate = current count × average sample weight
+
+Born-on-farm animals start with purchase price 0. Their mother's feed during pregnancy stays with the mother; this is a known simplification.
+
+## 5. Caveats that shaped the design
+
+- Individual and batch records are separate types that share the same log tables through a polymorphic target.
+- Pen membership is historical: a pen move records the date and the previous pen, and allocation uses the pen an animal was in on the day of the log.
+- Feed logging must be possible at pen level or the per-animal numbers will never be filled in.
+- Shared cost allocation is a policy, not a fact. The app shows it separately from direct costs so a farmer can see both.
+- Weights may be estimates. The method is stored so estimated and measured weights can be told apart.
+- Every daily action (feed, milk) must be doable in three taps or fewer from the home screen, or the app will not be used.
+- Every log form defaults to today but accepts any past date. Feed stock and costs are recomputed from the logs, never adjusted incrementally, so back-dated entries stay correct.
+- Deleting an animal is never allowed once it has logs; it is exited instead, so history stays intact.
+
+## 6. Non-functional
+
+- Works fully offline; data stored on device (IndexedDB). No login in phase 1.
+- Loads in under 3 seconds on a low-end Android phone on 3G after first visit.
+- Touch targets at least 44 px; usable one-handed on a 360 px wide screen.
+- All user-facing text in one translation file.
+- Export/backup of the whole database to a file from day one, so no farmer loses data when changing phones.
+
+## 7. Shared cost allocation, explained
+
+Feed, medicine and purchase price belong to one animal, so they are easy. Labour,
+electricity, rent and water belong to the whole farm. To show profit per animal
+we have to split them, and any split is a policy choice. The app makes that
+policy visible instead of hiding it.
+
+### Step 1: is the expense really shared?
+
+When entering an expense the farmer can tag it to a pen, an animal or a batch.
+Electricity for the brooder lamps goes to the chick batch. A vet visit for one
+goat goes to that goat. Tagged expenses are charged directly and never split.
+Only untagged expenses are shared.
+
+### Step 2: split shared expenses by weighted head-days
+
+A head-day is one head on the farm for one day. Plain head-days would give a
+200-bird chick batch 20 times the labour cost of 10 goats, which no farmer would
+accept. So each species has a weight factor, editable in farm settings:
+
+| Species | Default weight | Meaning |
+|---|---|---|
+| Cow, buffalo | 5.0 | one cow takes the labour of about five goats |
+| Goat, sheep | 1.0 | the reference unit |
+| Chicken, duck, quail | 0.05 | twenty birds take about the labour of one goat |
+
+Weighted head-days = head-days × species weight. Each target's share of a
+farm-wide expense = its weighted head-days ÷ farm weighted head-days.
+
+### Worked example
+
+Farm in one 30-day month: 10 goats all month, one batch of 200 chicks all month,
+labour bill ₹6,000 untagged.
+
+| Target | Head-days | Weight | Weighted head-days | Share | Cost |
+|---|---|---|---|---|---|
+| Each goat | 30 | 1.0 | 30 | 30 ÷ 600 = 5 % | ₹300 |
+| All 10 goats | 300 | 1.0 | 300 | 50 % | ₹3,000 |
+| Chick batch | 6,000 | 0.05 | 300 | 50 % | ₹3,000 |
+| Farm total | 6,300 | | 600 | 100 % | ₹6,000 |
+
+With plain head-days the same bill would charge each goat ₹29 and the chick
+batch ₹5,714. The weighted version matches how the work is actually spread.
+
+If a goat is sold on day 15 it earns only 15 head-days that month, so it takes
+half a goat's share. If 20 chicks die on day 10, the batch counts 200 birds for
+10 days and 180 for the remaining 20.
+
+### Step 3: show it separately
+
+Every animal and batch summary shows two profit lines:
+
+- **Profit before shared costs** – purchase, feed, health and directly tagged
+  expenses only. This is hard fact.
+- **Profit after shared costs** – the above minus the allocated share. This is
+  the honest number but it depends on the weights.
+
+A farmer who disagrees with the split can change the weights, and every number
+recalculates because shares are computed on demand, never stored.
+
+## 8. Storage and stack
+
+**Database: IndexedDB in the phone's browser, accessed through Dexie.**
+
+- IndexedDB is the only real database a web app can use offline. It ships in
+  every browser, stores hundreds of megabytes, survives app restarts and phone
+  reboots, and needs no install or server.
+- Dexie is a thin library over it that gives typed tables, indexes, schema
+  versions with migrations, transactions and live queries that re-render the
+  screen when data changes.
+- Nothing leaves the phone in phase 1. Backup is a JSON file of every table,
+  exported through the share sheet and restored by picking the file.
+- Data is deleted if the user clears site data in the browser. The app asks
+  for persistent storage on first run, which stops the browser evicting it
+  under storage pressure, and the weekly backup reminder covers the rest.
+
+**Phase 3 sync** adds a hosted Postgres (Supabase or similar) with the same
+table shapes. Every row already has a UUID and a `farmId`, and every write is
+append-only or a status change, so sync is a matter of pushing changed rows
+rather than redesigning the model.
+
+**Stack**: React + TypeScript, Vite, Dexie, Vite PWA plugin (service worker,
+manifest, install prompt), react-i18next for English and Tamil, deployed on
+Vercel from this repository.

@@ -1,0 +1,237 @@
+# Data model
+
+Storage: IndexedDB on the device (via Dexie). All ids are UUIDs. All dates are
+ISO `YYYY-MM-DD` strings; timestamps are ISO datetimes. Money is stored as an
+integer in the smallest currency unit (paise) to avoid float errors.
+
+```mermaid
+erDiagram
+    Farm ||--o{ Pen : has
+    Pen ||--o{ Animal : houses
+    Pen ||--o{ Batch : houses
+    Animal ||--o{ Animal : mother_of
+    Batch ||--o{ BatchCountEvent : has
+    FeedItem ||--o{ FeedPurchase : restocked_by
+    FeedItem ||--o{ FeedLog : used_in
+    Animal ||--o{ FeedLog : target
+    Batch ||--o{ FeedLog : target
+    Pen ||--o{ FeedLog : target
+    Animal ||--o{ WeightLog : target
+    Batch ||--o{ WeightLog : target
+    Animal ||--o{ OutputLog : target
+    Batch ||--o{ OutputLog : target
+    Animal ||--o{ HealthLog : target
+    Batch ||--o{ HealthLog : target
+    Farm ||--o{ Expense : has
+```
+
+## Tables
+
+### Farm
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| name | string | |
+| currency | string | ISO code, default `INR` |
+| language | `'en' \| 'ta'` | default `en` |
+| speciesWeights | `Record<species, number>` | defaults: cow/buffalo 5, goat/sheep 1, chicken/duck/quail 0.05 |
+| createdAt | datetime | |
+
+Phase 1 has exactly one farm per phone. Every other table below still carries
+a `farmId` (omitted from the field lists for brevity) so that phase 3 sync and
+multi-farm need no migration.
+
+### Pen
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| name | string | |
+| notes | string? | |
+
+### Animal
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| tagNo | string | unique within farm |
+| species | `'goat' \| 'sheep' \| 'cow' \| 'buffalo' \| 'other'` | |
+| breed | string? | |
+| sex | `'male' \| 'female'` | |
+| dob | date? | |
+| entryDate | date | |
+| entryType | `'purchased' \| 'born' \| 'transferred'` | |
+| purchasePrice | int | 0 when born on farm |
+| source | string? | seller / market |
+| motherId | string? | Animal.id |
+| penId | string? | |
+| photo | blob? | small, resized on device |
+| notes | string? | |
+| status | `'active' \| 'sold' \| 'dead' \| 'transferred'` | |
+| exitDate | date? | |
+| exitType | `'live' \| 'meat' \| 'dead' \| 'transferred'` | |
+| exitWeightKg | number? | live or carcass |
+| exitWeightBasis | `'live' \| 'carcass'`? | |
+| exitRatePerKg | int? | |
+| exitPrice | int? | total received; computed from weight × rate when given, editable |
+| exitNotes | string? | |
+
+### Batch
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| name | string | e.g. "Broiler lot 3" |
+| species | `'chicken' \| 'duck' \| 'quail' \| 'other'` | |
+| entryDate | date | |
+| initialCount | int | |
+| purchasePrice | int | total for the lot |
+| penId | string? | |
+| status | `'active' \| 'closed'` | |
+| closedDate | date? | |
+| notes | string? | |
+
+Current count is derived: `initialCount + Σ added − Σ died − Σ sold`.
+
+### BatchCountEvent
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| batchId | string | |
+| date | date | |
+| type | `'died' \| 'sold' \| 'added'` | |
+| count | int | |
+| totalWeightKg | number? | for sales |
+| price | int? | total received, for sales |
+| notes | string? | |
+
+### FeedItem
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| name | string | e.g. "Groundnut cake" |
+| unit | `'kg' \| 'bundle' \| 'litre'` | |
+| stockQty | number | updated by purchases and logs |
+| costPerUnit | int | latest weighted average from purchases |
+
+### FeedPurchase
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| feedItemId | string | |
+| date | date | |
+| qty | number | |
+| totalCost | int | |
+
+### FeedLog
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| date | date | |
+| session | `'morning' \| 'noon' \| 'evening'` | |
+| feedItemId | string | |
+| qty | number | |
+| costAtLog | int | qty × FeedItem.costPerUnit at time of logging |
+| targetType | `'animal' \| 'batch' \| 'pen'` | |
+| targetId | string | |
+
+### WeightLog
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| date | date | |
+| targetType | `'animal' \| 'batch'` | |
+| targetId | string | |
+| weightKg | number | for a batch, the average of a sample |
+| method | `'scale' \| 'estimate'` | |
+| sampleSize | int? | batches only |
+
+### OutputLog
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| date | date | |
+| session | `'morning' \| 'evening'`? | milk |
+| targetType | `'animal' \| 'batch'` | |
+| targetId | string | |
+| type | `'milk' \| 'eggs' \| 'manure' \| 'other'` | |
+| qty | number | |
+| unit | `'litre' \| 'count' \| 'kg'` | |
+| pricePerUnit | int? | |
+| disposition | `'sold' \| 'home' \| 'fed_back'` | only `sold` counts as revenue |
+
+### HealthLog
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| date | date | |
+| targetType | `'animal' \| 'batch' \| 'pen'` | |
+| targetId | string | |
+| type | `'vaccine' \| 'deworm' \| 'treatment' \| 'checkup'` | |
+| name | string | |
+| cost | int | |
+| nextDueDate | date? | |
+| notes | string? | |
+
+### Expense
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| targetType | `'farm' \| 'pen' \| 'animal' \| 'batch'` | `farm` means shared and split by weighted head-days; anything else is charged directly |
+| targetId | string? | empty when `farm` |
+| category | `'labour' \| 'electricity' \| 'rent' \| 'water' \| 'other'` | |
+| amount | int | |
+| periodStart | date | |
+| periodEnd | date | |
+| notes | string? | |
+
+### Breeding
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| motherId | string | Animal.id |
+| sireId | string? | Animal.id when the sire is on the farm |
+| sireNote | string? | free text otherwise |
+| matingDate | date? | |
+| expectedDate | date? | suggested from species gestation, editable |
+| status | `'expecting' \| 'delivered' \| 'failed'` | |
+| birthDate | date? | |
+| bornAlive | int? | each becomes an Animal with `entryType: 'born'` and `motherId` |
+| stillborn | int? | |
+| notes | string? | |
+
+### PenMove
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| targetType | `'animal' \| 'batch'` | |
+| targetId | string | |
+| date | date | |
+| fromPenId | string? | pen before the move |
+| penId | string? | pen after the move |
+
+The pen a target was in on a date is the latest move on or before that date; before the first move it is that move's `fromPenId`; with no moves it is the current `penId` on the row.
+
+## Head-days
+
+Head-days for a target over a period = number of days the target was on the
+farm in that period × head count (1 for an animal, current count for a batch on
+each day). Weighted head-days = head-days × `Farm.speciesWeights[species]`.
+Farm-wide expenses are split in proportion to weighted head-days. See
+REQUIREMENTS.md section 7 for a worked example. Computed on demand, not stored.
+
+## Pen feed allocation
+
+A pen-level feed log on a date is split across every target that was in that pen
+on that date (per PenMove history) in proportion to head count. Animals count as 1 each; a batch counts
+as its current count. A later phase can add a species weight factor (for
+example one cow ≈ 6 goats) as a farm setting.
+
+## Indexes
+
+- Animal: `tagNo`, `status`, `penId`
+- Batch: `status`, `penId`
+- FeedLog / WeightLog / OutputLog / HealthLog: `[targetType+targetId]`, `date`
+- FeedPurchase: `feedItemId`
+- Expense: `periodStart`, `[targetType+targetId]`
+- HealthLog: also `nextDueDate`
+- Breeding: `motherId`, `status`, `expectedDate`
+- PenMove: `date`, `[targetType+targetId]`
+- Every table: `farmId`

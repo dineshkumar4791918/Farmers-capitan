@@ -1,0 +1,74 @@
+import { lazy, Suspense, useEffect } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { useSnapshot, useSummary } from './hooks/useSnapshot'
+import { setMoneyFormat } from './lib/format'
+import { setLanguage, savedLanguage } from './i18n'
+import { TabBar } from './components/ui'
+import Setup from './pages/Setup'
+import Home from './pages/Home'
+import Animals from './pages/Animals'
+import AnimalForm from './pages/AnimalForm'
+import BatchForm from './pages/BatchForm'
+import AnimalDetail from './pages/AnimalDetail'
+import BatchDetail from './pages/BatchDetail'
+import Log from './pages/Log'
+import Feed from './pages/Feed'
+import More from './pages/More'
+import Pens from './pages/Pens'
+import Expenses from './pages/Expenses'
+import Settings from './pages/Settings'
+import Backup from './pages/Backup'
+import Reports from './pages/Reports'
+const Cloud = lazy(() => import('./pages/Cloud'))
+import { useAutoCloudBackup, useCloudSession } from './hooks/useCloud'
+import type { Snapshot } from './calc/snapshot'
+import type { FarmSummary } from './calc/summary'
+
+export interface PageProps { s: Snapshot; f: FarmSummary }
+
+export default function App() {
+  const s = useSnapshot()
+  const f = useSummary(s)
+  const loc = useLocation()
+  const cloud = useCloudSession()
+  useAutoCloudBackup(s, cloud)
+
+  useEffect(() => {
+    if (s) {
+      setMoneyFormat(s.farm.currency, s.farm.language)
+      if (s.farm.language !== savedLanguage()) setLanguage(s.farm.language)
+    }
+  }, [s])
+
+  useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
+
+  if (s === undefined) return null
+  if (s === null) return <Setup />
+  const p: PageProps = { s, f: f! }
+  const hideTabs = /^\/(animals|batches)\/(new|[^/]+\/edit)$/.test(loc.pathname)
+  return (
+    <>
+      <Routes>
+        <Route path="/" element={<Home {...p} />} />
+        <Route path="/animals" element={<Animals {...p} />} />
+        <Route path="/animals/new" element={<AnimalForm {...p} />} />
+        <Route path="/animals/:id/edit" element={<AnimalForm {...p} />} />
+        <Route path="/animals/:id" element={<AnimalDetail {...p} />} />
+        <Route path="/batches/new" element={<BatchForm {...p} />} />
+        <Route path="/batches/:id/edit" element={<BatchForm {...p} />} />
+        <Route path="/batches/:id" element={<BatchDetail {...p} />} />
+        <Route path="/log" element={<Log {...p} />} />
+        <Route path="/feed" element={<Feed {...p} />} />
+        <Route path="/more" element={<More {...p} />} />
+        <Route path="/more/pens" element={<Pens {...p} />} />
+        <Route path="/more/expenses" element={<Expenses {...p} />} />
+        <Route path="/more/settings" element={<Settings {...p} />} />
+        <Route path="/more/backup" element={<Backup {...p} />} />
+        <Route path="/more/reports" element={<Reports {...p} />} />
+        <Route path="/more/cloud" element={<Suspense fallback={null}><Cloud {...p} cloud={cloud} /></Suspense>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      {!hideTabs && <TabBar />}
+    </>
+  )
+}

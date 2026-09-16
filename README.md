@@ -1,1 +1,56 @@
-# Farmers-capitan
+# Farmers Captain
+
+Mobile-first, offline-first web app for small livestock farms. Tracks every
+animal or batch from arrival to sale: days on farm, feed given and its cost,
+weight gained, milk and eggs, and profit before and after shared costs.
+
+Docs: [Requirements](docs/REQUIREMENTS.md) · [Data model](docs/DATA_MODEL.md) · [Screens](docs/SCREENS.md)
+
+## Phase 1
+
+- Farm setup, English and Tamil, currency choice
+- Pens, individually tagged animals (goat, sheep, cow, buffalo) and count-based batches (chicken, duck, quail)
+- Feed items, purchases with weighted average cost, stock and days-left warning
+- Feed logging per pen, animal or batch with "same as last time" and "save and next"
+- Weight log, milk and egg log, exit and sale (live or meat, by weight and rate)
+- Batch deaths, sales and additions; close and reopen
+- Expenses tagged to the farm, a pen, an animal or a batch; farm-wide ones split by species-weighted head-days
+- Per-animal and per-batch summary: days on farm, ADG, FCR, cost breakdown, profit
+- Backup to a JSON file and restore; weekly reminder
+- Installable (PWA) and fully offline; all data stays on the phone in IndexedDB
+
+## Phase 2
+
+- Health log (vaccine, deworming, treatment, check-up) for an animal, batch or whole pen, with repeat interval and next due date
+- Dashboard reminders for overdue and upcoming health items; "Done" logs the repeat in one tap
+- Breeding: mating record with sire and expected date from species gestation; expected births on the dashboard
+- Birth record creates each newborn as an animal born on the farm, linked to the mother; offspring list and mother link
+- Pen moves are dated, so feed and pen expenses are shared by who was actually in the pen each day
+
+## Phase 3
+
+- Reports: monthly cash-flow chart, profit ranking, feed used, milk and eggs, batch mortality, weight curves
+- CSV export of animals, feed logs, output logs and money records
+- Optional cloud backup with email sign-in, automatic upload, two-phone conflict detection and several farms per account. Setup in [docs/CLOUD.md](docs/CLOUD.md)
+
+## Run locally
+
+```
+npm install
+npm run dev        # http://localhost:5173
+npm test           # calculation engine tests
+npm run build      # typecheck + production build to dist/
+```
+
+## Deploy
+
+The repository is linked to the Vercel project `farmers-capitan`. Every push to
+`main` deploys to production; every push to another branch gets a preview URL.
+Framework preset Vite, build `npm run build`, output `dist`, no environment
+variables required. Optional cloud backup needs the two variables described in
+[docs/CLOUD.md](docs/CLOUD.md).
+
+On a phone, open the deployed URL and use the browser menu **Add to Home screen**
+to install.
+
+Routing for the single-page app is handled by `vercel.json`.
