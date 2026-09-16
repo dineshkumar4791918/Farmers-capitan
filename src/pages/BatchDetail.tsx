@@ -2,15 +2,14 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { CostBar, Field, Input, Money, NumberInput, PageHead, Pill, Sheet, Tile } from '../components/ui'
+import { CostBar, Money, PageHead, Pill, Tile } from '../components/ui'
 import { HealthSheet, MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
 import { Timeline } from '../components/Timeline'
 import { OnTrackTiles } from '../components/OnTrack'
-import { CostPerKiloCard, loadSaleRate } from '../components/SaleCalculator'
-import { salePriceFor, saleWeightFor } from '../calc/costPerKilo'
-import { db, newId } from '../db/db'
-import type { BatchCountEvent } from '../db/types'
-import { fromPaise, num, toPaise } from '../lib/format'
+import { CostPerKiloCard } from '../components/SaleCalculator'
+import { BatchEventSheet } from '../components/BatchEventSheet'
+import { db } from '../db/db'
+import { num } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { OwnerOnly } from '../components/OwnerOnly'
 
@@ -94,60 +93,8 @@ export default function BatchDetail({ s, f }: PageProps) {
       {sheet === 'pen' && <MovePenSheet s={s} target={{ type: 'batch', id }} current={b.penId} open onClose={close} />}
       {sheet === 'health' && <HealthSheet s={s} target={{ type: 'batch', id }} open onClose={close} />}
       {(sheet === 'died' || sheet === 'sold' || sheet === 'added') && (
-        <EventSheet s={s} batchId={id} type={sheet} max={sum.currentCount ?? 0} lastWeightKg={sum.lastWeight?.kg} onClose={close} />
+        <BatchEventSheet s={s} batchId={id} type={sheet} max={sum.currentCount ?? 0} lastWeightKg={sum.lastWeight?.kg} onClose={close} />
       )}
     </div>
-  )
-}
-
-function EventSheet({ s, batchId, type, max, lastWeightKg, onClose }: { s: PageProps['s']; batchId: string; type: 'died' | 'sold' | 'added'; max: number; lastWeightKg?: number; onClose: () => void }) {
-  const { t } = useTranslation()
-  const toast = useToast()
-  const [date, setDate] = useState(s.today)
-  const [count, setCount] = useState('')
-  const [kg, setKg] = useState('')
-  const [price, setPrice] = useState('')
-  const [notes, setNotes] = useState('')
-  const n = parseInt(count, 10)
-  const valid = n > 0 && (type === 'added' || n <= max)
-  // Sale pre-fill: weight = birds × last average weight, price = weight × the calculator's rate (see calc/costPerKilo.ts).
-  const rate = type === 'sold' ? loadSaleRate(s.farm.id) : undefined
-  const priceFor = (totalKg: string) => { const p = salePriceFor(parseFloat(totalKg), rate); return p === undefined ? '' : fromPaise(p) }
-  const changeCount = (v: string) => {
-    setCount(v)
-    if (type !== 'sold') return
-    const w = saleWeightFor(parseInt(v, 10), lastWeightKg)
-    const kgText = w === undefined ? '' : String(w)
-    setKg(kgText); setPrice(priceFor(kgText))
-  }
-  const changeKg = (v: string) => { setKg(v); setPrice(priceFor(v)) }
-  const save = async () => {
-    const row: BatchCountEvent = {
-      id: newId(), farmId: s.farm.id, batchId, date, type, count: n,
-      totalWeightKg: type === 'sold' && parseFloat(kg) > 0 ? parseFloat(kg) : undefined,
-      price: type === 'sold' && price ? toPaise(price) : undefined,
-      notes: notes.trim() || undefined,
-    }
-    await db.batchEvents.add(row)
-    toast(t('log.saved')); onClose()
-  }
-  return (
-    <Sheet open onClose={onClose} title={t(`batchEvent.${type}`)}>
-      <div className="field-row">
-        <Field label={t('common.date')}><Input type="date" value={date} max={s.today} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label={`${t('batchEvent.count')}${type !== 'added' ? ` (max ${max})` : ''}`}><NumberInput step="1" value={count} onChange={(e) => changeCount(e.target.value)} autoFocus /></Field>
-      </div>
-      {type === 'sold' && (
-        <>
-          <div className="field-row">
-            <Field label={`${t('batchEvent.weight')} (kg)`}><NumberInput value={kg} onChange={(e) => changeKg(e.target.value)} /></Field>
-            <OwnerOnly fallback={<div />}><Field label={`${t('batchEvent.price')} (${s.farm.currency})`}><NumberInput value={price} onChange={(e) => setPrice(e.target.value)} /></Field></OwnerOnly>
-          </div>
-          <OwnerOnly>{lastWeightKg !== undefined && <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(rate ? 'breakeven.prefillHint' : 'breakeven.prefillNoRate', { kg: num(lastWeightKg, 2) })}</p>}</OwnerOnly>
-        </>
-      )}
-      <Field label={t('common.notes')}><Input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-      <div className="btn-row"><button className="btn" onClick={onClose}>{t('common.cancel')}</button><button className="btn primary" disabled={!valid} onClick={save}>{t('common.save')}</button></div>
-    </Sheet>
   )
 }

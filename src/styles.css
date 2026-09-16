@@ -172,3 +172,14 @@ h3 { font-size: 0.95rem; }
 .list li .linkish { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
 .prose p { margin: 0 0 10px; font-size: 0.95rem; line-height: 1.5; }
 .prose p:last-child { margin-bottom: 0; }
+
+/* Correctable logs (backlog item 6): Today list, tappable timeline rows, four-way segment */
+.seg.compact button { font-size: 0.8rem; padding: 0 4px; min-height: 38px; white-space: nowrap; flex: 1 1 0; min-width: 0; }
+.list.today li .title { font-weight: 600; overflow-wrap: anywhere; }
+.list.today li .title .what { font-weight: 400; }
+.list.today li .pill { flex: none; white-space: nowrap; }
+.timeline li.clickable { cursor: pointer; }
+.timeline li.clickable:active { background: var(--bg); }
+.timeline .who { color: var(--muted); font-size: 0.8rem; }
+.timeline .chev { color: var(--muted); margin-left: 6px; }
+.banner.col .btn-row .btn { min-height: 40px; }

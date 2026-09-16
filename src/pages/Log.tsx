@@ -1,30 +1,27 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { Empty, Field, Input, NumberInput, PageHead, Seg, Select } from '../components/ui'
+import { Empty, PageHead, Seg } from '../components/ui'
 import { HealthSheet, OutputSheet } from '../components/sheets'
-import { db, newId } from '../db/db'
-import type { Session, TargetType } from '../db/types'
-import { costPerUnitOf } from '../calc/feed'
+import { defaultSession, FeedForm, type FeedTarget } from '../components/FeedForm'
+import { entryText, LogEditor, useLogAuthor } from '../components/LogEditor'
+import { PendingLine } from '../components/SyncStatusLine'
+import { entriesOn, isPending, type LogEntry } from '../db/logs'
 import { countOn, targetsInPenOn } from '../calc/headcount'
 import { allTargets } from '../calc/snapshot'
-import { money, num } from '../lib/format'
 import { useToast } from '../hooks/useToast'
-import { OwnerOnly } from '../components/OwnerOnly'
+import { useSyncStatus } from '../sync/useSync'
 
-interface Pick { type: TargetType; id: string; name: string; sub: string }
-
-function defaultSession(): Session {
-  const h = new Date().getHours()
-  return h < 11 ? 'morning' : h < 15 ? 'noon' : 'evening'
-}
+type Pick = FeedTarget
+type Mode = 'feed' | 'output' | 'health' | 'today'
 
 export default function Log({ s }: PageProps) {
   const { t } = useTranslation()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
-  const mode = params.get('mode') === 'output' ? 'output' : params.get('mode') === 'health' ? 'health' : 'feed'
+  const m = params.get('mode')
+  const mode: Mode = m === 'output' || m === 'health' || m === 'today' ? m : 'feed'
   const [target, setTarget] = useState<Pick | null>(null)
   const targets = useMemo(() => allTargets(s).filter((x) => countOn(s, x, s.today) > 0), [s])
 
@@ -63,13 +60,22 @@ export default function Log({ s }: PageProps) {
   }, [s, picks, mode])
 
   const sess = defaultSession()
+  const todayCount = useMemo(() => entriesOn(s, s.today).length, [s])
+  const idx = target ? picks.findIndex((p) => p.type === target.type && p.id === target.id) : -1
+  const next = idx >= 0 && idx < picks.length - 1 ? picks[idx + 1] : undefined
 
   return (
     <div className="page stack">
       <PageHead title={t('log.title')} />
-      <Seg value={mode} onChange={(m) => { setTarget(null); setParams(m === 'feed' ? {} : { mode: m }) }} options={[{ value: 'feed', label: t('detail.feed') }, { value: 'output', label: t('log.output') }, { value: 'health', label: t('health.title') }]} />
+      <Seg className="compact" value={mode} onChange={(m) => { setTarget(null); setParams(m === 'feed' ? {} : { mode: m }) }} options={[
+        { value: 'feed', label: t('detail.feed') }, { value: 'output', label: t('log.output') }, { value: 'health', label: t('health.title') },
+        { value: 'today', label: todayCount ? `${t('logs.today')} (${todayCount})` : t('logs.today') },
+      ]} />
+      <PendingLine />
 
-      {!target && (
+      {mode === 'today' && <TodayList s={s} />}
+
+      {mode !== 'today' && !target && (
         <>
           <h2>{mode === 'feed' ? t('log.pickTarget') : t('log.whichOne')}</h2>
           {picks.length === 0 && <Empty text={t('log.noTargets')} />}
@@ -79,7 +85,7 @@ export default function Log({ s }: PageProps) {
       )}
 
       {target && mode === 'feed' && (
-        <FeedForm s={s} target={target} picks={picks} onDone={(next) => { toast(t('log.feedDone')); setTarget(next ?? null) }} onCancel={() => setTarget(null)} />
+        <FeedForm s={s} target={target} next={next} onDone={(goNext) => { toast(t('log.feedDone')); setTarget(goNext ? next ?? null : null) }} onCancel={() => setTarget(null)} />
       )}
       {target && mode === 'output' && target.type !== 'pen' && (
         <OutputSheet s={s} target={{ type: target.type, id: target.id }} open onClose={() => setTarget(null)} />
@@ -107,50 +113,50 @@ function TargetList({ title, items, onPick, done }: { title: string; items: Pick
   )
 }
 
-function FeedForm({ s, target, picks, onDone, onCancel }: { s: PageProps['s']; target: Pick; picks: Pick[]; onDone: (next?: Pick) => void; onCancel: () => void }) {
+const timeOf = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
+
+/**
+ * Everything logged today, newest write first, with who logged it and, on a linked farm, whether
+ * it has reached the cloud. Tap to correct or delete.
+ */
+function TodayList({ s }: { s: PageProps['s'] }) {
   const { t } = useTranslation()
-  const last = useMemo(() => [...s.feedLogs].filter((l) => l.targetType === target.type && l.targetId === target.id).sort((a, b) => b.date.localeCompare(a.date))[0], [s, target])
-  const [date, setDate] = useState(s.today)
-  const [session, setSession] = useState<Session>(defaultSession())
-  const [itemId, setItemId] = useState(last?.feedItemId ?? s.feedItems[0]?.id ?? '')
-  const [qty, setQty] = useState('')
-  const item = s.feedItems.find((f) => f.id === itemId)
-  const unitCost = item ? costPerUnitOf(s, item.id) : 0
-  const q = parseFloat(qty)
-  const cost = q > 0 ? Math.round(q * unitCost) : 0
-  const idx = picks.findIndex((p) => p.type === target.type && p.id === target.id)
-  const next = idx >= 0 && idx < picks.length - 1 ? picks[idx + 1] : undefined
-
-  const save = async (goNext: boolean) => {
-    if (!(q > 0) || !item) return
-    await db.feedLogs.add({ id: newId(), farmId: s.farm.id, date, session, feedItemId: item.id, qty: q, costAtLog: cost, targetType: target.type, targetId: target.id })
-    onDone(goNext ? next : undefined)
+  const { label, state } = useLogAuthor()
+  const status = useSyncStatus()
+  const [editing, setEditing] = useState<LogEntry | null>(null)
+  const entries = useMemo(() => entriesOn(s, s.today), [s])
+  const linked = !!state?.userId
+  const failed = status.state === 'error' || status.state === 'privilege'
+  const mark = (e: LogEntry): { tone: 'ok' | 'warn' | 'bad'; text: string } | undefined => {
+    if (!linked) return undefined
+    if (!isPending(e.row, state)) return { tone: 'ok', text: t('logs.synced') }
+    return failed ? { tone: 'bad', text: t('logs.failed') } : { tone: 'warn', text: t('logs.pending') }
   }
-
-  if (s.feedItems.length === 0) {
-    return <div className="card"><p className="muted" style={{ marginTop: 0 }}>{t('log.noFeedItems')}</p><Link to="/feed" className="btn primary block">{t('log.addFeedItem')}</Link></div>
-  }
-
+  if (entries.length === 0) return <Empty text={t('logs.todayEmpty')} />
   return (
-    <div className="card">
-      <div className="row between" style={{ marginBottom: 10 }}>
-        <div><div style={{ fontWeight: 700 }}>{target.name}</div><div className="muted small">{target.sub}</div></div>
-        {last && <button className="btn" style={{ minHeight: 36 }} onClick={() => { setItemId(last.feedItemId); setQty(String(last.qty)) }}>{t('log.sameAsYesterday')}</button>}
+    <>
+      <p className="muted small" style={{ margin: 0 }}>{t('logs.todayHint')}</p>
+      <div className="card pad0">
+        <ul className="list today">
+          {entries.map((e) => {
+            const x = entryText(s, e, t)
+            const who = label(e.row)
+            const pill = mark(e)
+            const meta = [t(`logs.${e.kind}`), x.session, who ? t('logs.by', { who }) : undefined, timeOf(e.row.updatedAt)].filter(Boolean).join(' · ')
+            return (
+              <li key={`${e.kind}:${e.row.id}`} className="clickable" onClick={() => setEditing(e)} role="button">
+                <div className="grow">
+                  <div className="title">{x.target} <span className="what">· {x.what}</span></div>
+                  <div className="meta">{meta}</div>
+                </div>
+                {pill && <span className={'pill ' + pill.tone}>{pill.text}</span>}
+                <span className="meta">›</span>
+              </li>
+            )
+          })}
+        </ul>
       </div>
-      <div className="field-row">
-        <Field label={t('log.feedItem')}><Select value={itemId} onChange={(e) => setItemId(e.target.value)} options={s.feedItems.map((f) => ({ value: f.id, label: f.name }))} /></Field>
-        <Field label={`${t('log.qty')} (${item ? t(`units.${item.unit}`) : ''})`}><NumberInput value={qty} onChange={(e) => setQty(e.target.value)} autoFocus /></Field>
-      </div>
-      <div className="field-row">
-        <Field label={t('log.session')}><Select value={session} onChange={(e) => setSession(e.target.value as Session)} options={(['morning', 'noon', 'evening'] as Session[]).map((x) => ({ value: x, label: t(`session.${x}`) }))} /></Field>
-        <Field label={t('common.date')}><Input type="date" value={date} max={s.today} onChange={(e) => setDate(e.target.value)} /></Field>
-      </div>
-      <OwnerOnly><div className="muted small" style={{ marginBottom: 12 }}>{t('log.cost')}: {money(cost)} ({money(unitCost)} / {item ? t(`units.${item.unit}`) : ''}{last ? ` · ${t('log.recent')}: ${num(last.qty)}` : ''})</div></OwnerOnly>
-      <div className="btn-row">
-        <button className="btn" onClick={onCancel}>{t('common.cancel')}</button>
-        <button className="btn primary" disabled={!(q > 0)} onClick={() => save(false)}>{t('common.save')}</button>
-        {next && <button className="btn primary" disabled={!(q > 0)} onClick={() => save(true)}>{t('log.saveNext')}</button>}
-      </div>
-    </div>
+      {editing && <LogEditor s={s} entry={editing} onClose={() => setEditing(null)} />}
+    </>
   )
 }

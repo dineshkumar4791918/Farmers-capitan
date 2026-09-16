@@ -5,6 +5,8 @@ import { RPC, type FarmMembers } from '../sync/contract'
 import type { SyncApi } from '../sync/engine'
 import { useToast } from '../hooks/useToast'
 import { Field, Input, Pill, Select } from './ui'
+import { setMembers } from '../sync/members'
+import { useBusy } from '../hooks/useBusy'
 
 /** Owner only: members and pending invites of the farm, invite by email with a role, cancel an invite, remove a member. */
 export function Members({ farmId, api, selfId }: { farmId: string; api: SyncApi; selfId: string }) {
@@ -13,17 +15,19 @@ export function Members({ farmId, api, selfId }: { farmId: string; api: SyncApi;
   const [data, setData] = useState<FarmMembers | null>(null)
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<Role>('worker')
-  const [busy, setBusy] = useState(false)
+  const [busy, run] = useBusy()
 
   const refresh = useCallback(async () => {
-    try { setData(await api.rpc<FarmMembers>(RPC.listMembers, { p_farm_id: farmId })) } catch { /* offline: keep what we have */ }
+    try {
+      const r = await api.rpc<FarmMembers>(RPC.listMembers, { p_farm_id: farmId })
+      setData(r); setMembers(farmId, r.members) // cached for the "logged by" labels on timelines
+    } catch { /* offline: keep what we have */ }
   }, [api, farmId])
   useEffect(() => { void refresh() }, [refresh])
 
-  const call = async (fn: () => Promise<unknown>, done?: string) => {
-    setBusy(true)
-    try { await fn(); if (done) toast(done); await refresh() } catch { toast(t('sync.failed')) } finally { setBusy(false) }
-  }
+  const call = (fn: () => Promise<unknown>, done?: string) => run(async () => {
+    try { await fn(); if (done) toast(done); await refresh() } catch { toast(t('sync.failed')) }
+  })
   const invite = () => call(async () => {
     await api.rpc(RPC.inviteMember, { p_farm_id: farmId, p_email: email.trim(), p_role: role })
     setEmail('')

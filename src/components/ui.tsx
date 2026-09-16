@@ -41,9 +41,9 @@ export function Select({ options, ...rest }: SelectHTMLAttributes<HTMLSelectElem
   )
 }
 
-export function Seg<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+export function Seg<T extends string>({ value, onChange, options, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; className?: string }) {
   return (
-    <div className="seg" role="tablist">
+    <div className={'seg' + (className ? ' ' + className : '')} role="tablist">
       {options.map((o) => (
         <button key={o.value} role="tab" aria-selected={o.value === value} className={o.value === value ? 'on' : ''} onClick={() => onChange(o.value)} type="button">{o.label}</button>
       ))}

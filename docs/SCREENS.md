@@ -26,10 +26,20 @@ Tabs: **Home · Animals · Log · Feed · More**
 - Actions: record deaths, sell some, add birds, close batch.
 
 ## Log (bottom sheet from anywhere)
+- Segments: **Feed · Milk / eggs · Health · Today**.
 - Step 1: pick target – a pen, an animal, or a batch. Recent targets shown first.
 - Step 2: feed item and quantity. Session defaults to morning before noon, evening after.
 - "Same as yesterday" fills every field from the last log for that target.
 - Save keeps the sheet open on the next pen so a full round of the farm is one flow.
+- Saving a second feed (or milk, or weight) entry for the same target, session and date asks
+  **Replace** or **Add anyway**, showing the existing quantity.
+- **Today**: every entry logged today, newest first – target, what was logged, session, who
+  logged it, and on a linked farm a Waiting / Synced / Not synced mark. Tap a row to correct or
+  delete it in the same sheet that created it. Workers see other people's rows read-only.
+- A line "N entries waiting to sync" appears above the list while local changes have not
+  reached the cloud (also on Home).
+- The same tap-to-correct works on every logged row of an animal's or batch's timeline, where
+  linked farms also show "by you" / the member's name.
 
 ## Feed
 - Feed items with stock left and cost per kg. Red when stock is below three days of usage.

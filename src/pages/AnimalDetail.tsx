@@ -14,6 +14,7 @@ import { db } from '../db/db'
 import type { Animal, ExitType } from '../db/types'
 import { dateShort, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
+import { useBusy } from '../hooks/useBusy'
 import { OwnerOnly } from '../components/OwnerOnly'
 
 export default function AnimalDetail({ s, f }: PageProps) {
@@ -144,7 +145,8 @@ function ExitSheet({ s, a, lastKg, open, onClose }: { s: PageProps['s']; a: Anim
   const isSale = type === 'live' || type === 'meat'
   const computed = parseFloat(kg) > 0 && parseFloat(rate) > 0 ? parseFloat(kg) * parseFloat(rate) : undefined
   const finalPrice = price ? parseFloat(price) : computed
-  const save = async () => {
+  const [busy, run] = useBusy()
+  const save = () => run(async () => {
     const status: Animal['status'] = type === 'dead' ? 'dead' : type === 'transferred' ? 'transferred' : 'sold'
     await db.animals.update(a.id, {
       status, exitDate: date, exitType: type,
@@ -155,7 +157,7 @@ function ExitSheet({ s, a, lastKg, open, onClose }: { s: PageProps['s']; a: Anim
       exitNotes: notes.trim() || undefined,
     })
     toast(t('log.saved')); onClose()
-  }
+  })
   return (
     <Sheet open={open} onClose={onClose} title={t('exit.title')}>
       <div className="field-row">
@@ -179,7 +181,7 @@ function ExitSheet({ s, a, lastKg, open, onClose }: { s: PageProps['s']; a: Anim
         </>
       )}
       <Field label={t('common.notes')}><Input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-      <div className="btn-row"><button className="btn" onClick={onClose}>{t('common.cancel')}</button><button className="btn danger" onClick={save}>{t('exit.confirm')}</button></div>
+      <div className="btn-row"><button className="btn" onClick={onClose}>{t('common.cancel')}</button><button className="btn danger" disabled={busy} onClick={save}>{t('exit.confirm')}</button></div>
     </Sheet>
   )
 }
