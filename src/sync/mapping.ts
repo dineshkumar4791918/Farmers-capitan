@@ -66,6 +66,7 @@ const ANIMALS: Columns<Animal> = {
   exitRatePerKg: 'exit_rate_per_kg',
   exitPrice: 'exit_price',
   exitNotes: 'exit_notes',
+  targetWeightKg: 'target_weight_kg',
 }
 const BATCHES: Columns<Batch> = {
   id: 'id',

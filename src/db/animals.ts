@@ -4,7 +4,9 @@
 
 import type { FarmDB } from './db'
 import { newId } from './db'
-import type { Animal, AnimalStatus, ExitType } from './types'
+import type { Animal, AnimalStatus, ExitType, WeightLog } from './types'
+import { saveWeightLog } from './logs'
+import { omit } from '../lib/omit'
 import {
   keyOf,
   live,
@@ -33,10 +35,48 @@ const EXIT_FIELDS: (keyof AnimalExit)[] = [
   'exitNotes',
 ]
 
-/** What the animal form saves: everything but the exit block, which the form cannot set. */
-export type AnimalInput = Omit<Input<Animal>, keyof AnimalExit>
-export type AnimalSaveReason = 'required' | 'duplicate'
+/**
+ * What the animal form saves: everything but the exit block, which the form cannot set, plus
+ * the optional entry weight, which is not a field of the row but a weight log written with it.
+ */
+export type AnimalInput = Omit<Input<Animal>, keyof AnimalExit> & {
+  /**
+   * Optional weight at entry (kg, backlog item 12). Filling it writes the animal's first weight
+   * log, dated the entry date — or the date of birth for an animal born here with one — so daily
+   * gain, feed cost per kilo and the sell signal work from the first day. Re-saving an animal
+   * that already has exactly one weight log at that date updates that log instead of adding a
+   * second; later weight logs are never touched. Leaving it out changes no weight log.
+   */
+  entryWeightKg?: number
+}
+export type AnimalSaveReason = 'required' | 'duplicate' | 'bad_weight'
 export type AnimalExitReason = 'required' | 'not_active' | 'missing'
+
+/** The heaviest weight an animal of any species on this farm could plausibly be (kg). */
+export const MAX_WEIGHT_KG = 2000
+
+/** An entry weight is optional, but when given it must be a plausible live weight. */
+export function isValidEntryWeight(kg: number | undefined): boolean {
+  return kg === undefined || (Number.isFinite(kg) && kg > 0 && kg <= MAX_WEIGHT_KG)
+}
+
+/** The date the entry weight is logged on: the date of birth of an animal born here, else the entry date. */
+export function entryWeightDate(a: Pick<Animal, 'entryType' | 'entryDate' | 'dob'>): string {
+  return a.entryType === 'born' && a.dob ? a.dob : a.entryDate
+}
+
+/**
+ * The animal's entry weight log, when there is exactly one live weight log on its entry-weight
+ * date. Two logs on that date are an ambiguity the form leaves alone rather than overwriting.
+ */
+export function findEntryWeightLog(
+  logs: WeightLog[],
+  a: Pick<Animal, 'id' | 'entryType' | 'entryDate' | 'dob'>,
+): WeightLog | undefined {
+  const date = entryWeightDate(a)
+  const at = live(logs).filter((l) => l.targetType === 'animal' && l.targetId === a.id && l.date === date)
+  return at.length === 1 ? at[0] : undefined
+}
 
 /** A live animal with the same tag (ignoring `excludeId`), trimmed and case-insensitive. */
 export function findDuplicateTag(animals: Animal[], tagNo: string, excludeId?: string): Animal | undefined {
@@ -56,6 +96,7 @@ export function saveAnimal(
   const tagNo = input.tagNo.trim()
   return singleFlight(keyOf('animal', opts.replaceId, [input.farmId, tagNo, input.entryDate]), async () => {
     if (!tagNo || !input.entryDate) return { ok: false, reason: 'required' }
+    if (!isValidEntryWeight(input.entryWeightKg)) return { ok: false, reason: 'bad_weight' }
     const animals = await db.animals.where('farmId').equals(input.farmId).toArray()
     if (findDuplicateTag(animals, tagNo, opts.replaceId)) return { ok: false, reason: 'duplicate' }
     const stored = opts.replaceId ? animals.find((a) => a.id === opts.replaceId) : undefined
@@ -63,7 +104,7 @@ export function saveAnimal(
     if (stored) for (const k of EXIT_FIELDS) Object.assign(exit, { [k]: stored[k] })
     const id = opts.replaceId ?? newId()
     const row: Animal = {
-      ...input,
+      ...omit(input, 'entryWeightKg'),
       id,
       tagNo,
       breed: text(input.breed),
@@ -75,7 +116,28 @@ export function saveAnimal(
       purchasePrice: input.entryType === 'born' ? 0 : input.purchasePrice,
       ...exit,
     }
-    await db.animals.put(row)
+    // One transaction, so an animal is never stored without the entry weight it was saved with.
+    await db.transaction('rw', db.animals, db.weightLogs, async () => {
+      await db.animals.put(row)
+      if (input.entryWeightKg === undefined) return
+      // On an edit, reuse the log the form showed (found on the stored row's date, which is what
+      // the form read), so changing the weight — or the entry date — corrects it instead of
+      // adding a second one. Later weight logs are left alone.
+      const logs = stored ? await db.weightLogs.where('[targetType+targetId]').equals(['animal', id]).toArray() : []
+      const existing = stored ? findEntryWeightLog(logs, stored) : undefined
+      await saveWeightLog(
+        db,
+        {
+          farmId: row.farmId,
+          date: entryWeightDate(row),
+          targetType: 'animal',
+          targetId: id,
+          weightKg: input.entryWeightKg,
+          method: 'scale',
+        },
+        existing ? { replaceId: existing.id } : {},
+      )
+    })
     return { ok: true, id }
   })
 }
