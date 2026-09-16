@@ -128,6 +128,66 @@ row-level security so that even a direct query only ever shows an owner their
 own farms. `src/sync/sql.test.ts` runs the real SQL in an embedded Postgres and
 checks these rules on every test run.
 
+## Keeping the free project alive and backed up
+
+The project is on Supabase's free tier: **paused after seven days without API
+activity**, **no managed backups**. Two GitHub Actions workflows (**Actions**
+tab) cover both; a red run is GitHub's email to the owner that something is wrong.
+
+- **Keep Supabase awake** (`.github/workflows/keepalive.yml`): daily, sends
+  one request to `/rest/v1/` and one to `/auth/v1/health` with the publishable
+  key from `.env.production` (no secret needed); fails unless both answer 200.
+- **Nightly database backup** (`.github/workflows/backup.yml`): at 02:30 IST,
+  installs `pg_dump` 17 (the project's Postgres major), dumps the `public`
+  schema (tables, rows, policies, triggers, functions) and the rows of
+  `auth.users` (ids and emails, so memberships survive a restore), checks both
+  with `pg_restore --list`, and keeps them 30 days as the run's artifact
+  `farmers-captain-db-<date>`. Not backed up: sessions, auth settings, email
+  templates, SMTP and rate limits (all in the dashboard).
+
+**One-time: add the secret.** In the Supabase dashboard click **Connect** (top
+bar), choose **Session pooler**, copy the connection string and replace
+`[YOUR-PASSWORD]` with the database password (Project Settings → Database →
+Reset if forgotten). In GitHub go to **Settings → Secrets and variables →
+Actions → New repository secret**, name `SUPABASE_DB_URL`, paste, save. Never
+commit it. The backup fails with a clear message until the secret exists.
+
+**Run by hand:** Actions → the workflow → **Run workflow**. Do it once after
+adding the secret and check the run is green with the artifact listed at the
+bottom of its page. GitHub disables schedules in a repository with no commits
+for 60 days; a push or a manual run re-enables them.
+
+**If the project has paused anyway** (keepalive red, app cannot reach the
+cloud): Supabase dashboard → the project → **Restore project**, wait a few
+minutes, then run the keepalive workflow by hand until it is green. Phones
+catch up at their next sync; nothing on a phone is lost. A project left paused
+for 90 days is deleted, which is what the nightly dump is for.
+
+**Restore a dump into a fresh project** (the same steps repair a damaged one):
+
+1. Download the artifact from the run page and unzip it. Create the project
+   (region ap-south-1), run `supabase/schema.sql` once so the `public` schema
+   and extensions exist, and copy its Session pooler string into `NEW_DB_URL`.
+2. Users first, so the ids that `farm_members.user_id` and `created_by` point
+   at exist: `pg_restore --data-only --no-owner --dbname "$NEW_DB_URL"
+   farmers-captain-<date>-auth-users.dump`.
+3. Data: `pg_restore --clean --if-exists --no-owner --dbname "$NEW_DB_URL"
+   farmers-captain-<date>.dump`. "does not exist, skipping" notices are fine.
+4. Re-run `supabase/functions.sql` and `supabase/grants.sql` in the SQL
+   editor (the dump carries no grants), then redo the dashboard settings in
+   "One-time setup" and the email template above.
+5. Put the new project's URL and publishable key in `.env.production`, commit,
+   and let Vercel deploy. Add the secret again for the new project.
+
+Every phone keeps working: rows carry the same ids on phone and server, so the
+next sync simply continues. Sessions are not restored: every user signs in
+again with an emailed code and lands in the same farms, because their
+`auth.users` row, same id, came back in step 2. If the backup run warned that
+`auth.users` could not be dumped, that file is missing: each user gets a new id
+at sign-in and sees no farm until the owner re-points them in the SQL editor:
+`update public.farm_members set user_id = '<new id from Authentication →
+Users>' where user_id = '<old id in the row>'`.
+
 ## Not included
 
 - Photos are not synced (same as file backups).
