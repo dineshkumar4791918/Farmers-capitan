@@ -55,13 +55,18 @@ export function basisDate(t: Target, basis: HealthScheduleRow['basis']): string 
   return addDays(t.row.entryDate, -(t.row.ageAtArrivalDays ?? 0))
 }
 
-/** Latest health log for a target with this type and name: logged on the target itself, or on the pen it was in that day. */
+/**
+ * Latest health log for a target with this type and name: logged on the target itself, or on the
+ * pen it was in that day while it was on the farm (a pen log from before the animal arrived, or
+ * before it was born, is somebody else's treatment).
+ */
 function lastMatchingLog(s: Snapshot, t: Target, row: Pick<HealthScheduleRow, 'type' | 'name'>): HealthLog | undefined {
   const name = norm(row.name)
   let last: HealthLog | undefined
   for (const h of s.healthLogs) {
     if (h.type !== row.type || norm(h.name) !== name) continue
-    const mine = (h.targetType === t.type && h.targetId === t.row.id) || (h.targetType === 'pen' && penOn(s, t, h.date) === h.targetId)
+    const mine = (h.targetType === t.type && h.targetId === t.row.id)
+      || (h.targetType === 'pen' && penOn(s, t, h.date) === h.targetId && countOn(s, t, h.date) > 0)
     if (!mine) continue
     if (!last || h.date > last.date) last = h
   }
@@ -92,7 +97,8 @@ export function scheduledHealthItems(s: Snapshot, horizonDays = 7, only?: { type
   const out: DueItem[] = []
   for (const t of allTargets(s)) {
     if (only && (t.type !== only.type || t.row.id !== only.id)) continue
-    if (countOn(s, t, s.today) <= 0) continue
+    // Active targets only: on the day of a sale or a batch close, countOn still says the head count is on the farm.
+    if (t.row.status !== 'active' || countOn(s, t, s.today) <= 0) continue
     const targetName = t.type === 'animal' ? t.row.tagNo : t.row.name
     for (const row of rows) {
       if (row.species !== t.row.species || !row.name.trim() || !(row.firstDueDays >= 0)) continue

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import schemaSql from '../../supabase/schema.sql?raw'
 import functionsSql from '../../supabase/functions.sql?raw'
 import rationsMigrationSql from '../../supabase/migrations/0002_rations.sql?raw'
+import schedulesMigrationSql from '../../supabase/migrations/0003_health_schedules.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -266,6 +267,29 @@ describe('owner push and pull', () => {
     // Editing the recipe replaces the whole array.
     await push(FARM, { feed_items: [{ id: 'feed-ration', client_updated_at: iso(HOUR), recipe: [{ feedItemId: FEED_ITEM, dryKg: 12 }] }] })
     expect((await pull(FARM)).tables.feed_items!.find((f) => f.id === 'feed-ration')!.recipe).toEqual([{ feedItemId: FEED_ITEM, dryKg: 12 }])
+  })
+
+  it('health_schedules: create_farm keeps it, [] and rows round-trip, null clears it, a worker receives it; migration 0003 is idempotent (item 8)', async () => {
+    await signIn(OWNER)
+    await db.exec(schedulesMigrationSql)
+    const rows = [{ id: 'x', species: 'goat', type: 'vaccine', name: 'PPR', firstDueDays: 150, basis: 'birth', repeatDays: 365 }]
+    // create_farm inserts the column from the uploaded row (uploadFarm sends the whole farm row).
+    await db.query('select public.create_farm($1::jsonb)', [asJson({ id: 'farm-hs', name: 'Sched', health_schedules: rows })])
+    expect((await pull('farm-hs')).tables.farms![0].health_schedules).toEqual(rows)
+    await db.query('select public.create_farm($1::jsonb)', [asJson({ id: 'farm-hs-none', name: 'None', health_schedules: null })])
+    expect((await pull('farm-hs-none')).tables.farms![0].health_schedules).toBeNull()
+    // On the shared farm: saved rows reach the worker (not money), [] means "none", null means "defaults" (Reset on a phone).
+    const farmRow = async () => (await pull(FARM)).tables.farms!.find((f) => f.id === FARM)!
+    expect((await push(FARM, { farms: [{ id: FARM, client_updated_at: iso(HOUR), health_schedules: rows }] })).rejected).toEqual([])
+    expect((await farmRow()).health_schedules).toEqual(rows)
+    await signIn(WORKER)
+    expect((await farmRow()).health_schedules).toEqual(rows)
+    await signIn(OWNER)
+    expect((await push(FARM, { farms: [{ id: FARM, client_updated_at: iso(2 * HOUR), health_schedules: [] }] })).rejected).toEqual([])
+    expect((await farmRow()).health_schedules).toEqual([])
+    expect((await push(FARM, { farms: [{ id: FARM, client_updated_at: iso(3 * HOUR), health_schedules: null }] })).rejected).toEqual([])
+    expect((await farmRow()).health_schedules).toBeNull()
+    for (const id of ['farm-hs', 'farm-hs-none']) await db.query('select public.delete_farm($1)', [id])
   })
 
   it('rejects rows with unknown columns, a missing id or a farm id mismatch without aborting the push', async () => {

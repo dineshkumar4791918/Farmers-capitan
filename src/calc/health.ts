@@ -35,7 +35,8 @@ export function dueHealthItems(s: Snapshot, horizonDays = 7): DueItem[] {
   }
   const targets = allTargets(s)
   const names = new Map<string, string>()
-  for (const t of targets) if (countOn(s, t, s.today) > 0) names.set(`${t.type}:${t.row.id}`, t.type === 'animal' ? t.row.tagNo : t.row.name)
+  // Active targets only: on the day of a sale or a batch close, countOn still says the head count is on the farm.
+  for (const t of targets) if (t.row.status === 'active' && countOn(s, t, s.today) > 0) names.set(`${t.type}:${t.row.id}`, t.type === 'animal' ? t.row.tagNo : t.row.name)
   for (const p of s.pens) names.set(`pen:${p.id}`, p.name)
 
   const out: DueItem[] = []
