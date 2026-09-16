@@ -274,6 +274,63 @@ error reports are sent only when the user chooses to send one.
   dump artifact (backup) on the owner's repository; the Privacy page states
   the facts above; Tamil strings present.
 
+### 11. Engineering baseline — in build
+
+Reason: strangers will run this and other people will change it. Nothing here
+adds a feature; each line makes the next change safer, or closes a way for bad
+data to enter. Decided 2026-09-16: all three tiers, built together.
+
+Tier 1, tooling:
+
+- **Continuous integration.** A GitHub Actions workflow runs typecheck, lint,
+  unit tests, build and the browser tests on every push and pull request.
+  `main` should be protected so it merges only when that passes (owner sets
+  the branch rule; the workflow is the check it requires).
+- **Browser tests in the repository.** The Playwright test runner under
+  `e2e/`, covering farm setup, feed log and the Today tab, health schedules,
+  rations, worker guards, the crash boundary and the problem report, run
+  against the built app at 360 px.
+- **Lint and format.** ESLint (TypeScript, React hooks, accessibility rules)
+  and Prettier, applied to the whole tree once, then enforced in CI.
+- **Typed translation keys**, so a misspelt key fails the typecheck.
+- **Security headers** on Vercel: a content security policy that allows only
+  the app's own origin and the Supabase project, no framing, no sniffing.
+- **Releases.** A version bump script that tags a release and writes
+  CHANGELOG.md; the app, backups and problem reports already show the version.
+- **Dependabot** for weekly dependency and Actions updates.
+
+Tier 2, structure:
+
+- **One write path per table.** Every database write from a screen goes
+  through a function in `src/db/` (animals, batches, pens, farm, feed items,
+  purchases, expenses, as logs already do), with single-flight saves and the
+  duplicate checks living there. No `db.<table>.add/put/update/delete` in
+  `src/pages` or `src/components`.
+- **Validation at the boundaries.** A backup file and every pulled cloud row
+  are checked against a schema before they touch the local database; a bad
+  file is refused with a readable reason, a bad row is skipped and reported.
+- **Migrations as the single source of truth** for the cloud schema:
+  `supabase/migrations/0001_initial.sql` onward, `schema.sql` generated from
+  them, the PGlite tests applying migrations in order.
+
+Tier 3, scale:
+
+- **Per-table live queries** so a write re-reads only its own table, not all
+  fourteen; the snapshot and summary stay the same shape.
+- **Lazy-loaded More screens** (reports, settings, backup, privacy, expenses,
+  pens) as the Cloud screen already is.
+- **Component tests** with React Testing Library for the sheets and forms,
+  in the same vitest run.
+
+- Done when: CI is green on `main` with all five jobs; `npm run lint` and
+  `npm run format:check` pass on the whole tree; the e2e suite passes locally
+  and in CI; a misspelt `t()` key fails `tsc`; response headers on
+  production include the policy; `grep` finds no direct table writes outside
+  `src/db`; a backup file with a wrong shape is refused with a message and a
+  pulled row with a wrong shape is skipped and counted; migrations alone
+  bring up the PGlite test database; a feed-log save re-reads one table
+  (measured); unit test count and speed numbers do not regress.
+
 ### Hardening pass (2026-09-16) — merged to main
 
 Three reviews ran against items 1–9 after the backlog emptied. What they fixed:
