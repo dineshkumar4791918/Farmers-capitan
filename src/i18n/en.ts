@@ -120,6 +120,16 @@ export const en = {
     deleteFarm: 'Delete from cloud', offline: 'You are offline. Upload will run when you are back online.', failed: 'Cloud request failed. Check your connection.',
     conflictBanner: 'Cloud backup needs attention.', invalidCode: 'That code is not valid.',
   },
+  onTrack: {
+    title: 'On track?', day: 'day', dayN: 'Day {{n}}', curve: 'Growth curve', weight: 'Weight', mortality: 'Deaths', fcr: 'FCR',
+    onTrack: 'On track', behind: '{{pct}} % behind', worse: '{{pct}} % worse', legend: 'this batch / expected', noWeight: 'No weight yet', logWeightPrompt: 'Log a weight to compare', noFcr: 'Log feed and a weight',
+    noCurve: 'No growth curve for this batch', reference: 'Reference', sample: 'This batch',
+    ageAtArrival: 'Age at arrival (days)', ageHint: 'Day-old chicks arrive at day 0 or 1.',
+    curves: 'Growth curves', curvesHint: 'Expected weight per bird, cumulative feed conversion and cumulative deaths by age. Every batch is compared against the curve chosen for it.',
+    builtIn: 'Built-in', edited: 'Edited', custom: 'Own curve', newCurve: 'New curve', curveName: 'Curve name',
+    dayCol: 'Day', weightCol: 'kg / bird', fcrCol: 'FCR', mortCol: 'Deaths %', addRow: 'Add row', reset: 'Reset to default',
+    deleteCurve: 'Delete curve', rows: 'rows', behindShort: 'Behind', farBehind: 'Far behind', needRow: 'Enter at least one row with a day and a weight.',
+  },
 }
 
 type DeepString<T> = { [K in keyof T]: T[K] extends string ? string : DeepString<T[K]> }

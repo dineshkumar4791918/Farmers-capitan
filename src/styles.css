@@ -123,3 +123,16 @@ h3 { font-size: 0.95rem; }
 .timeline li { display: grid; grid-template-columns: 84px 1fr auto; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 0.9rem; }
 .timeline li:first-child { border-top: 0; }
 .timeline .d { color: var(--muted); font-size: 0.8rem; }
+
+/* Batch on track (growth curve) */
+.tiles.three { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tiles.three .tile { padding: 10px 8px; min-height: 84px; }
+.tile .value.verdict { font-size: 0.98rem; line-height: 1.25; }
+.tile .value.ok { color: var(--green); }
+.tile .value.warn { color: var(--amber); }
+.tile .value.bad { color: var(--red); }
+.tile .value.dim { color: var(--muted); font-weight: 600; }
+.curve-grid { display: grid; grid-template-columns: 1fr 1.25fr 1fr 1fr 30px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.curve-grid .h { font-size: 0.72rem; color: var(--muted); }
+.curve-grid input { width: 100%; min-height: 40px; padding: 6px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.curve-grid .x { background: none; border: 0; color: var(--muted); font-size: 1.2rem; min-height: 40px; padding: 0; cursor: pointer; }
