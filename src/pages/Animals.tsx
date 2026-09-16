@@ -78,17 +78,41 @@ export default function Animals({ s, f }: PageProps) {
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
-      {s.pens.length > 0 && (
-        <Chips
-          value={pen}
-          onChange={setPen}
-          options={[{ value: 'all', label: t('common.all') }, ...s.pens.map((p) => ({ value: p.id, label: p.name }))]}
-        />
-      )}
-      <label className="row small muted">
-        <input type="checkbox" checked={showExited} onChange={(e) => setShowExited(e.target.checked)} />{' '}
-        {t('animals.showExited')}
-      </label>
+      {/* The pens and the exited toggle share one scrolling row: every row saved above the
+          list is another animal visible on a 360x640 screen. */}
+      <div className="chips">
+        {s.pens.length > 0 && (
+          <>
+            <button
+              type="button"
+              className={'chip' + (pen === 'all' ? ' on' : '')}
+              aria-pressed={pen === 'all'}
+              onClick={() => setPen('all')}
+            >
+              {t('common.all')}
+            </button>
+            {s.pens.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={'chip' + (pen === p.id ? ' on' : '')}
+                aria-pressed={pen === p.id}
+                onClick={() => setPen(p.id)}
+              >
+                {p.name}
+              </button>
+            ))}
+          </>
+        )}
+        <button
+          type="button"
+          className={'chip' + (showExited ? ' on' : '')}
+          aria-pressed={showExited}
+          onClick={() => setShowExited((x) => !x)}
+        >
+          {t('animals.showExited')}
+        </button>
+      </div>
       {mode === 'animal' && isOwner && (
         <div className="row" style={{ gap: 8 }}>
           <span className="small muted" style={{ flex: 'none' }}>
@@ -153,7 +177,7 @@ export default function Animals({ s, f }: PageProps) {
                           sum.lastWeight && (
                             <>
                               <i className="sep" />
-                              {num(sum.lastWeight.kg)} {t('common.kg')}
+                              {num(sum.lastWeight.kg)} kg
                             </>
                           )
                         )}

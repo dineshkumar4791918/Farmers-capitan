@@ -117,6 +117,10 @@ export default function Home({ s, f }: PageProps) {
   const due = useMemo(() => allHealthDue(s), [s])
   const births = useMemo(() => expectedBirths(s), [s])
   const [doing, setDoing] = useState<DueItem | null>(null)
+  // A farm that has not treated anything for a year can have twenty items due; five is the
+  // compact list the plan asks for, and the rest are one tap away.
+  const [allDue, setAllDue] = useState(false)
+  const shownDue = allDue ? due : due.slice(0, 5)
   const installPrompt = useInstallPrompt()
   const installable = useMemo(() => installHint(readInstallEnv()) === 'ios', []) || !!installPrompt
   const backupDue = hasAny && backupOverdue()
@@ -181,7 +185,7 @@ export default function Home({ s, f }: PageProps) {
             {t('health.due')} ({due.length})
           </div>
           <ul className="list">
-            {due.map((d) => (
+            {shownDue.map((d) => (
               <li key={d.log.id}>
                 <div className="grow">
                   <div className="title">
@@ -198,6 +202,11 @@ export default function Home({ s, f }: PageProps) {
               </li>
             ))}
           </ul>
+          {due.length > shownDue.length && (
+            <button type="button" className="btn ghost block" onClick={() => setAllDue(true)}>
+              {t('home.showAll', { count: due.length })}
+            </button>
+          )}
         </div>
       )}
 
