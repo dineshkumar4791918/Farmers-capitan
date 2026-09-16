@@ -1,5 +1,7 @@
 # Farmers Captain
 
+[![CI](https://github.com/dineshkumar4791918/Farmers-capitan/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dineshkumar4791918/Farmers-capitan/actions/workflows/ci.yml)
+
 Mobile-first, offline-first web app for small livestock farms. Tracks every
 animal or batch from arrival to sale: days on farm, feed given and its cost,
 weight gained, milk and eggs, and profit before and after shared costs.
@@ -50,6 +52,21 @@ npm test           # calculation engine tests
 npm run build      # typecheck + production build to dist/
 npm run cap:sync   # build and copy into the Android project (docs/PLAY_STORE.md)
 ```
+
+## Checks and releases
+
+```
+npm run typecheck      # tsc; a misspelt t('...') key fails here (src/i18n/i18next.d.ts)
+npm run lint           # ESLint: TypeScript, React hooks, accessibility (eslint.config.js)
+npm run format:check   # Prettier (.prettierrc); `npm run format` rewrites
+npm run test:e2e       # Playwright browser tests against the built app (e2e/)
+npm run release -- patch|minor|major   # bump, move CHANGELOG "Unreleased", commit, tag; prints the push command
+```
+
+The CI workflow (`.github/workflows/ci.yml`) runs typecheck, lint, format
+check, unit tests, build and the browser tests on every push and pull request.
+Dependabot opens grouped weekly updates. Response headers, including the
+content security policy, live in `vercel.json`.
 
 ## Deploy
 
