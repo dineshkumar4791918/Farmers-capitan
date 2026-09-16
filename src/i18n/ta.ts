@@ -88,4 +88,18 @@ export const ta: Translation = {
     failed: 'கோப்பைப் படிக்க முடியவில்லை.', hint: 'கோப்பை Google Drive-ல் சேமிக்கவும் அல்லது WhatsApp-ல் உங்களுக்கே அனுப்பவும்.',
   },
   units: { kg: 'கிலோ', bundle: 'கட்டு', litre: 'லிட்டர்', count: 'எண்' },
+  health: {
+    title: 'மருத்துவம்', log: 'மருத்துவ பதிவு', type: 'வகை', vaccine: 'தடுப்பூசி', deworm: 'குடற்புழு நீக்கம்', treatment: 'சிகிச்சை', checkup: 'பரிசோதனை',
+    name: 'மருந்து / தடுப்பூசி', cost: 'செலவு', nextDue: 'அடுத்த தேதி', repeatIn: 'மீண்டும்', days: 'நாட்களில்', none: 'மீண்டும் இல்லை',
+    due: 'மருத்துவம் தேவை', overdue: 'தாமதம்', today: 'இன்று', soon: 'விரைவில்', markDone: 'முடிந்தது', noDue: 'இந்த வாரம் எதுவும் இல்லை.', whole: 'முழு கொட்டகை',
+    dueOn: 'தேதி', daysLate: 'நாட்கள் தாமதம்', inDays: 'இன்னும்',
+  },
+  breeding: {
+    title: 'இனப்பெருக்கம்', mating: 'சினை பதிவு', mated: 'சினை', birth: 'பிறப்பு பதிவு', sire: 'கிடா / காளை', sireNote: 'கிடா (பண்ணையில் இல்லையெனில்)', matingDate: 'சினை தேதி',
+    expected: 'பிறப்பு எதிர்பார்ப்பு', expectedShort: 'எதிர்பார்ப்பு', expecting: 'சினையில்', delivered: 'ஈன்றது', failed: 'சினை பிடிக்கவில்லை',
+    birthDate: 'பிறந்த தேதி', bornAlive: 'உயிருடன் பிறந்தவை', stillborn: 'இறந்து பிறந்தவை', kids: 'குட்டிகள்', tag: 'குறி எண்', offspring: 'குட்டிகள்', mother: 'தாய்',
+    births: 'பிறப்பு எதிர்பார்ப்பு', noBirths: 'விரைவில் பிறப்பு இல்லை.', daysLeft: 'நாட்கள்', overdue: 'தாமதம்', markFailed: 'சினை இல்லை எனக் குறி',
+    createNote: 'ஒவ்வொரு குட்டியும் இங்கு பிறந்த கால்நடையாக தாயுடன் இணைக்கப்பட்டு சேர்க்கப்படும்.', pregnant: 'சினை',
+  },
+  penMove: { date: 'மாற்றிய தேதி', from: 'இருந்து', to: 'க்கு' },
 }

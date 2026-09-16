@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { CostBar, Field, Input, Money, NumberInput, PageHead, Pill, Sheet, Tile } from '../components/ui'
-import { MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
+import { HealthSheet, MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
 import { Timeline } from '../components/Timeline'
 import { db, newId } from '../db/db'
 import type { BatchCountEvent } from '../db/types'
@@ -17,7 +17,7 @@ export default function BatchDetail({ s, f }: PageProps) {
   const { id = '' } = useParams()
   const b = s.batches.find((x) => x.id === id)
   const sum = f.targets.get(`batch:${id}`)
-  const [sheet, setSheet] = useState<'weight' | 'output' | 'pen' | 'died' | 'sold' | 'added' | null>(null)
+  const [sheet, setSheet] = useState<'weight' | 'output' | 'pen' | 'died' | 'sold' | 'added' | 'health' | null>(null)
   if (!b || !sum) return <div className="page"><PageHead title="?" back /></div>
   const pen = s.pens.find((p) => p.id === b.penId)
   const close = () => setSheet(null)
@@ -72,6 +72,7 @@ export default function BatchDetail({ s, f }: PageProps) {
             <button className="btn" onClick={() => setSheet('output')}>{t('log.output')}</button>
             <button className="btn" onClick={() => setSheet('pen')}>{t('detail.movePen')}</button>
           </div>
+          <button className="btn block" onClick={() => setSheet('health')}>{t('health.log')}</button>
         </div>
       )}
       <button className={'btn block ' + (b.status === 'active' ? 'danger' : '')} onClick={toggleClose}>{b.status === 'active' ? t('detail.closeBatch') : t('detail.reopen')}</button>
@@ -81,6 +82,7 @@ export default function BatchDetail({ s, f }: PageProps) {
       {sheet === 'weight' && <WeightSheet s={s} target={{ type: 'batch', id }} open onClose={close} />}
       {sheet === 'output' && <OutputSheet s={s} target={{ type: 'batch', id }} open onClose={close} />}
       {sheet === 'pen' && <MovePenSheet s={s} target={{ type: 'batch', id }} current={b.penId} open onClose={close} />}
+      {sheet === 'health' && <HealthSheet s={s} target={{ type: 'batch', id }} open onClose={close} />}
       {(sheet === 'died' || sheet === 'sold' || sheet === 'added') && (
         <EventSheet s={s} batchId={id} type={sheet} max={sum.currentCount ?? 0} onClose={close} />
       )}

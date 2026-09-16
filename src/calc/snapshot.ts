@@ -1,6 +1,6 @@
 import type {
-  Animal, Batch, BatchCountEvent, Expense, Farm, FeedItem, FeedLog, FeedPurchase,
-  HealthLog, OutputLog, Pen, WeightLog,
+  Animal, Batch, BatchCountEvent, Breeding, Expense, Farm, FeedItem, FeedLog, FeedPurchase,
+  HealthLog, OutputLog, Pen, PenMove, WeightLog,
 } from '../db/types'
 
 /** Everything the calculation engine needs, loaded into memory. */
@@ -17,6 +17,8 @@ export interface Snapshot {
   outputLogs: OutputLog[]
   healthLogs: HealthLog[]
   expenses: Expense[]
+  breedings: Breeding[]
+  penMoves: PenMove[]
   today: string
 }
 

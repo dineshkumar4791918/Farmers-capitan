@@ -9,6 +9,7 @@ export function Timeline({ s, type, id }: { s: Snapshot; type: 'animal' | 'batch
   const { t } = useTranslation()
   const ev: Ev[] = []
   const feedName = (fid: string) => s.feedItems.find((f) => f.id === fid)?.name ?? '?'
+  const penName = (pid?: string) => s.pens.find((p) => p.id === pid)?.name ?? t('common.none')
   for (const l of s.feedLogs) if (l.targetType === type && l.targetId === id)
     ev.push({ key: l.id, date: l.date, text: `${t(`session.${l.session}`)} · ${feedName(l.feedItemId)} ${num(l.qty)}`, amt: money(-l.costAtLog) })
   for (const w of s.weightLogs) if (w.targetType === type && w.targetId === id)
@@ -16,7 +17,9 @@ export function Timeline({ s, type, id }: { s: Snapshot; type: 'animal' | 'batch
   for (const o of s.outputLogs) if (o.targetType === type && o.targetId === id)
     ev.push({ key: o.id, date: o.date, text: `${t(`log.${o.type}`)} ${num(o.qty)} ${t(`units.${o.unit}`)} · ${t(`log.${o.disposition === 'fed_back' ? 'fedBack' : o.disposition}`)}`, amt: o.disposition === 'sold' ? money(o.qty * (o.pricePerUnit ?? 0)) : undefined })
   for (const h of s.healthLogs) if (h.targetType === type && h.targetId === id)
-    ev.push({ key: h.id, date: h.date, text: `${h.name}`, amt: money(-h.cost) })
+    ev.push({ key: h.id, date: h.date, text: `${t(`health.${h.type}`)} · ${h.name}${h.nextDueDate ? ` · ${t('health.nextDue')} ${dateShort(h.nextDueDate)}` : ''}`, amt: h.cost ? money(-h.cost) : undefined })
+  for (const m of s.penMoves) if (m.targetType === type && m.targetId === id)
+    ev.push({ key: m.id, date: m.date, text: `${t('detail.movePen')}: ${penName(m.fromPenId)} → ${penName(m.penId)}` })
   for (const e of s.expenses) if (e.targetType === type && e.targetId === id)
     ev.push({ key: e.id, date: e.periodStart, text: t(`expenses.${e.category}`), amt: money(-e.amount) })
   if (type === 'animal') {
@@ -26,6 +29,12 @@ export function Timeline({ s, type, id }: { s: Snapshot; type: 'animal' | 'batch
       ev.push({ key: 'exit', date: a.exitDate, text: `${t(`exit.${a.exitType ?? 'live'}`)}${w}`, amt: a.exitPrice ? money(a.exitPrice) : undefined })
     }
     ev.push({ key: 'entry', date: a?.entryDate ?? '', text: t(`animals.${a?.entryType ?? 'purchased'}`), amt: a?.purchasePrice ? money(-a.purchasePrice) : undefined })
+    for (const b of s.breedings) {
+      if (b.motherId !== id) continue
+      const sire = b.sireId ? s.animals.find((x) => x.id === b.sireId)?.tagNo : b.sireNote
+      if (b.matingDate) ev.push({ key: b.id + 'm', date: b.matingDate, text: `${t('breeding.mated')}${sire ? ` · ${sire}` : ''} · ${t('breeding.expectedShort')} ${dateShort(b.expectedDate ?? '')}${b.status === 'failed' ? ` · ${t('breeding.failed')}` : ''}` })
+      if (b.birthDate) ev.push({ key: b.id + 'b', date: b.birthDate, text: `${t('breeding.delivered')} · ${b.bornAlive ?? 0} ${t('breeding.bornAlive').toLowerCase()}${b.stillborn ? `, ${b.stillborn} ${t('breeding.stillborn').toLowerCase()}` : ''}` })
+    }
   }
   if (type === 'batch') {
     const b = s.batches.find((x) => x.id === id)

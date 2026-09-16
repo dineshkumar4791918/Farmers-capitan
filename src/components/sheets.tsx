@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { db, newId } from '../db/db'
 import type { Snapshot } from '../calc/snapshot'
-import type { OutputType, OutputUnit, Disposition } from '../db/types'
+import { HEALTH_TYPES, type HealthLog, type OutputType, type OutputUnit, type Disposition, type TargetType } from '../db/types'
+import { addDays } from '../calc/dates'
+import { dateShort } from '../lib/format'
 import { Field, Input, NumberInput, Select, Sheet } from './ui'
 import { toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
@@ -92,18 +94,65 @@ export function OutputSheet({ s, target, open, onClose, onSaved }: { s: Snapshot
 export function MovePenSheet({ s, target, current, open, onClose }: { s: Snapshot; target: TargetRef; current?: string; open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const [penId, setPenId] = useState(current ?? '')
+  const [date, setDate] = useState(s.today)
   const save = async () => {
     const v = penId || undefined
-    if (target.type === 'animal') await db.animals.update(target.id, { penId: v })
-    else await db.batches.update(target.id, { penId: v })
+    if (v === current) { onClose(); return }
+    await db.transaction('rw', db.animals, db.batches, db.penMoves, async () => {
+      await db.penMoves.add({ id: newId(), farmId: s.farm.id, targetType: target.type, targetId: target.id, date, fromPenId: current, penId: v })
+      if (target.type === 'animal') await db.animals.update(target.id, { penId: v })
+      else await db.batches.update(target.id, { penId: v })
+    })
     onClose()
   }
+  const curName = s.pens.find((p) => p.id === current)?.name ?? t('common.none')
   return (
     <Sheet open={open} onClose={onClose} title={t('detail.movePen')}>
-      <Field label={t('common.pen')}>
-        <Select value={penId} onChange={(e) => setPenId(e.target.value)} options={[{ value: '', label: t('common.none') }, ...s.pens.map((p) => ({ value: p.id, label: p.name }))]} />
-      </Field>
+      <div className="field-row">
+        <Field label={`${t('penMove.to')} (${t('penMove.from')}: ${curName})`}>
+          <Select value={penId} onChange={(e) => setPenId(e.target.value)} options={[{ value: '', label: t('common.none') }, ...s.pens.map((p) => ({ value: p.id, label: p.name }))]} />
+        </Field>
+        <Field label={t('penMove.date')}><Input type="date" value={date} max={s.today} onChange={(e) => setDate(e.target.value)} /></Field>
+      </div>
       <div className="btn-row"><button className="btn" onClick={onClose}>{t('common.cancel')}</button><button className="btn primary" onClick={save}>{t('common.save')}</button></div>
+    </Sheet>
+  )
+}
+
+const REPEAT_OPTIONS = [0, 7, 14, 21, 30, 60, 90, 180, 365]
+
+export function HealthSheet({ s, target, open, onClose, prefill }: { s: Snapshot; target: { type: TargetType; id: string }; open: boolean; onClose: () => void; prefill?: { type: HealthLog['type']; name: string; repeatDays?: number } }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const [date, setDate] = useState(s.today)
+  const [type, setType] = useState<HealthLog['type']>(prefill?.type ?? 'deworm')
+  const [name, setName] = useState(prefill?.name ?? '')
+  const [cost, setCost] = useState('')
+  const [repeat, setRepeat] = useState<number>(prefill?.repeatDays ?? 0)
+  const [notes, setNotes] = useState('')
+  const nextDue = repeat > 0 ? addDays(date, repeat) : undefined
+  const save = async () => {
+    if (!name.trim()) return
+    await db.healthLogs.add({ id: newId(), farmId: s.farm.id, date, targetType: target.type, targetId: target.id, type, name: name.trim(), cost: toPaise(cost || 0), nextDueDate: nextDue, notes: notes.trim() || undefined })
+    toast(t('log.saved')); onClose()
+  }
+  return (
+    <Sheet open={open} onClose={onClose} title={t('health.log')}>
+      <div className="field-row">
+        <Field label={t('health.type')}>
+          <Select value={type} onChange={(e) => setType(e.target.value as HealthLog['type'])} options={HEALTH_TYPES.map((x) => ({ value: x, label: t(`health.${x}`) }))} />
+        </Field>
+        <Field label={t('common.date')}><Input type="date" value={date} max={s.today} onChange={(e) => setDate(e.target.value)} /></Field>
+      </div>
+      <Field label={t('health.name')}><Input value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder="PPR, Albendazole…" /></Field>
+      <div className="field-row">
+        <Field label={`${t('health.cost')} (${s.farm.currency})`}><NumberInput value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
+        <Field label={t('health.repeatIn')} hint={nextDue ? `${t('health.nextDue')}: ${dateShort(nextDue)}` : undefined}>
+          <Select value={String(repeat)} onChange={(e) => setRepeat(parseInt(e.target.value, 10))} options={REPEAT_OPTIONS.map((d) => ({ value: String(d), label: d === 0 ? t('health.none') : `${d} ${t('health.days')}` }))} />
+        </Field>
+      </div>
+      <Field label={t('common.notes')}><Input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+      <div className="btn-row"><button className="btn" onClick={onClose}>{t('common.cancel')}</button><button className="btn primary" disabled={!name.trim()} onClick={save}>{t('common.save')}</button></div>
     </Sheet>
   )
 }

@@ -1,4 +1,5 @@
 import type { Snapshot, Target } from './snapshot'
+import type { PenMove } from '../db/types'
 import { eachDay, inclusiveDays, maxDate, minDate } from './dates'
 
 /** Last date the target is counted on the farm (today if still there). */
@@ -51,7 +52,31 @@ export function weightedHeadDays(s: Snapshot, t: Target, from: string, to: strin
   return headDays(s, t, from, to) * speciesWeight(s, t)
 }
 
-/** Targets housed in a pen (by current pen assignment) that are on the farm on a date. */
+/** Pen the target was in on a date, reconstructed from pen moves; falls back to the current pen. */
+export function penOn(s: Snapshot, t: Target, date: string): string | undefined {
+  let first: PenMove | undefined
+  let latest: PenMove | undefined
+  for (const m of s.penMoves) {
+    if (m.targetType !== t.type || m.targetId !== t.row.id) continue
+    if (!first || m.date < first.date) first = m
+    if (m.date <= date && (!latest || m.date > latest.date)) latest = m
+  }
+  if (latest) return latest.penId
+  if (first) return first.fromPenId
+  return t.row.penId
+}
+
+/** Targets housed in a pen on a date that are on the farm that day. */
 export function targetsInPenOn(s: Snapshot, penId: string, date: string, targets: Target[]): Target[] {
-  return targets.filter((t) => t.row.penId === penId && countOn(s, t, date) > 0)
+  return targets.filter((t) => penOn(s, t, date) === penId && countOn(s, t, date) > 0)
+}
+
+/** Weighted head-days a target spent in a pen within [from, to]. */
+export function weightedHeadDaysInPen(s: Snapshot, t: Target, penId: string, from: string, to: string): number {
+  const start = maxDate(from, t.row.entryDate)
+  const end = minDate(to, lastDayOnFarm(t, s.today))
+  if (end < start) return 0
+  let total = 0
+  for (const d of eachDay(start, end)) if (penOn(s, t, d) === penId) total += countOn(s, t, d)
+  return total * speciesWeight(s, t)
 }

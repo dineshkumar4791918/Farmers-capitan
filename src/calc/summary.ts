@@ -1,6 +1,6 @@
 import type { Snapshot, Target } from './snapshot'
 import { allTargets, targetKey } from './snapshot'
-import { countOn, currentCount, daysOnFarm, headDays, targetsInPenOn, weightedHeadDays } from './headcount'
+import { countOn, currentCount, daysOnFarm, headDays, targetsInPenOn, weightedHeadDays, weightedHeadDaysInPen } from './headcount'
 import type { Session } from '../db/types'
 
 export interface WeightPoint { date: string; kg: number }
@@ -120,11 +120,14 @@ export function computeFarm(s: Snapshot): FarmSummary {
       else unallocatedExpense += e.amount
       continue
     }
-    const pool = e.targetType === 'pen' ? targets.filter((t) => t.row.penId === e.targetId) : targets
-    const weights = pool.map((t) => weightedHeadDays(s, t, e.periodStart, e.periodEnd))
+    const pool = targets
+    const weights = pool.map((t) => e.targetType === 'pen'
+      ? weightedHeadDaysInPen(s, t, e.targetId ?? '', e.periodStart, e.periodEnd)
+      : weightedHeadDays(s, t, e.periodStart, e.periodEnd))
     const total = weights.reduce((a, b) => a + b, 0)
     if (total === 0) { unallocatedExpense += e.amount; continue }
     pool.forEach((t, i) => {
+      if (weights[i] === 0) return
       const a = get(t.type, t.row.id)!
       const share = e.amount * (weights[i] / total)
       if (e.targetType === 'pen') a.directExpense += share

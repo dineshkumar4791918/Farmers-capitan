@@ -157,7 +157,7 @@ Current count is derived: `initialCount + Σ added − Σ died − Σ sold`.
 | pricePerUnit | int? | |
 | disposition | `'sold' \| 'home' \| 'fed_back'` | only `sold` counts as revenue |
 
-### HealthLog (phase 2)
+### HealthLog
 | field | type | notes |
 |---|---|---|
 | id | string | |
@@ -182,6 +182,33 @@ Current count is derived: `initialCount + Σ added − Σ died − Σ sold`.
 | periodEnd | date | |
 | notes | string? | |
 
+### Breeding
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| motherId | string | Animal.id |
+| sireId | string? | Animal.id when the sire is on the farm |
+| sireNote | string? | free text otherwise |
+| matingDate | date? | |
+| expectedDate | date? | suggested from species gestation, editable |
+| status | `'expecting' \| 'delivered' \| 'failed'` | |
+| birthDate | date? | |
+| bornAlive | int? | each becomes an Animal with `entryType: 'born'` and `motherId` |
+| stillborn | int? | |
+| notes | string? | |
+
+### PenMove
+| field | type | notes |
+|---|---|---|
+| id | string | |
+| targetType | `'animal' \| 'batch'` | |
+| targetId | string | |
+| date | date | |
+| fromPenId | string? | pen before the move |
+| penId | string? | pen after the move |
+
+The pen a target was in on a date is the latest move on or before that date; before the first move it is that move's `fromPenId`; with no moves it is the current `penId` on the row.
+
 ## Head-days
 
 Head-days for a target over a period = number of days the target was on the
@@ -192,8 +219,8 @@ REQUIREMENTS.md section 7 for a worked example. Computed on demand, not stored.
 
 ## Pen feed allocation
 
-A pen-level feed log on a date is split across every target housed in that pen
-on that date in proportion to head count. Animals count as 1 each; a batch counts
+A pen-level feed log on a date is split across every target that was in that pen
+on that date (per PenMove history) in proportion to head count. Animals count as 1 each; a batch counts
 as its current count. A later phase can add a species weight factor (for
 example one cow ≈ 6 goats) as a farm setting.
 
@@ -204,4 +231,7 @@ example one cow ≈ 6 goats) as a farm setting.
 - FeedLog / WeightLog / OutputLog / HealthLog: `[targetType+targetId]`, `date`
 - FeedPurchase: `feedItemId`
 - Expense: `periodStart`, `[targetType+targetId]`
+- HealthLog: also `nextDueDate`
+- Breeding: `motherId`, `status`, `expectedDate`
+- PenMove: `date`, `[targetType+targetId]`
 - Every table: `farmId`

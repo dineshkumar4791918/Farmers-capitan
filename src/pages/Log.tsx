@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { Empty, Field, Input, NumberInput, PageHead, Seg, Select } from '../components/ui'
-import { OutputSheet } from '../components/sheets'
+import { HealthSheet, OutputSheet } from '../components/sheets'
 import { db, newId } from '../db/db'
 import type { Session, TargetType } from '../db/types'
 import { costPerUnitOf } from '../calc/feed'
@@ -23,13 +23,13 @@ export default function Log({ s }: PageProps) {
   const { t } = useTranslation()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
-  const mode = params.get('mode') === 'output' ? 'output' : 'feed'
+  const mode = params.get('mode') === 'output' ? 'output' : params.get('mode') === 'health' ? 'health' : 'feed'
   const [target, setTarget] = useState<Pick | null>(null)
   const targets = useMemo(() => allTargets(s).filter((x) => countOn(s, x, s.today) > 0), [s])
 
   const picks: Pick[] = useMemo(() => {
     const out: Pick[] = []
-    if (mode === 'feed') for (const p of s.pens) {
+    if (mode !== 'output') for (const p of s.pens) {
       const members = targetsInPenOn(s, p.id, s.today, targets)
       const heads = members.reduce((a, m) => a + countOn(s, m, s.today), 0)
       if (heads > 0) out.push({ type: 'pen', id: p.id, name: p.name, sub: `${t('common.pen')} · ${heads} ${t('common.count')}` })
@@ -50,7 +50,7 @@ export default function Log({ s }: PageProps) {
   const recent = useMemo(() => {
     const seen = new Set<string>()
     const list: Pick[] = []
-    const logs = mode === 'feed' ? s.feedLogs : s.outputLogs
+    const logs = mode === 'feed' ? s.feedLogs : mode === 'output' ? s.outputLogs : s.healthLogs
     for (const l of [...logs].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40)) {
       const k = `${l.targetType}:${l.targetId}`
       if (seen.has(k)) continue
@@ -66,7 +66,7 @@ export default function Log({ s }: PageProps) {
   return (
     <div className="page stack">
       <PageHead title={t('log.title')} />
-      <Seg value={mode} onChange={(m) => { setTarget(null); setParams(m === 'output' ? { mode: 'output' } : {}) }} options={[{ value: 'feed', label: t('detail.feed') }, { value: 'output', label: t('log.output') }]} />
+      <Seg value={mode} onChange={(m) => { setTarget(null); setParams(m === 'feed' ? {} : { mode: m }) }} options={[{ value: 'feed', label: t('detail.feed') }, { value: 'output', label: t('log.output') }, { value: 'health', label: t('health.title') }]} />
 
       {!target && (
         <>
@@ -82,6 +82,9 @@ export default function Log({ s }: PageProps) {
       )}
       {target && mode === 'output' && target.type !== 'pen' && (
         <OutputSheet s={s} target={{ type: target.type, id: target.id }} open onClose={() => setTarget(null)} />
+      )}
+      {target && mode === 'health' && (
+        <HealthSheet s={s} target={{ type: target.type, id: target.id }} open onClose={() => setTarget(null)} />
       )}
     </div>
   )

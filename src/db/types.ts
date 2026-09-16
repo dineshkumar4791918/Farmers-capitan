@@ -165,6 +165,39 @@ export interface Expense {
   notes?: string
 }
 
+export type BreedingStatus = 'expecting' | 'delivered' | 'failed'
+
+export interface Breeding {
+  id: string
+  farmId: string
+  motherId: string
+  sireId?: string
+  sireNote?: string
+  matingDate?: string
+  expectedDate?: string
+  status: BreedingStatus
+  birthDate?: string
+  bornAlive?: number
+  stillborn?: number
+  notes?: string
+}
+
+/** A pen move. `fromPenId` is the pen before the move, so pen history can be reconstructed. */
+export interface PenMove {
+  id: string
+  farmId: string
+  targetType: 'animal' | 'batch'
+  targetId: string
+  date: string
+  fromPenId?: string
+  penId?: string
+}
+
+/** Typical gestation length in days, used to suggest an expected birth date. */
+export const GESTATION_DAYS: Record<string, number> = { goat: 150, sheep: 147, cow: 283, buffalo: 310, other: 150 }
+
+export const HEALTH_TYPES = ['vaccine', 'deworm', 'treatment', 'checkup'] as const
+
 export const DEFAULT_SPECIES_WEIGHTS: Record<string, number> = {
   cow: 5,
   buffalo: 5,

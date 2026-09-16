@@ -23,7 +23,7 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
     farm: { id: farmId, name: 'Test', currency: 'INR', language: 'en', speciesWeights: DEFAULT_SPECIES_WEIGHTS, createdAt: '' },
     pens: [{ id: 'p1', farmId, name: 'Goat shed' }, { id: 'p2', farmId, name: 'Chick shed' }],
     animals: [], batches: [], batchEvents: [], feedItems: [], feedPurchases: [], feedLogs: [],
-    weightLogs: [], outputLogs: [], healthLogs: [], expenses: [],
+    weightLogs: [], outputLogs: [], healthLogs: [], expenses: [], breedings: [], penMoves: [],
     today: '2026-03-30',
     ...over,
   }

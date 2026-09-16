@@ -1,7 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type {
-  Animal, Batch, BatchCountEvent, Expense, Farm, FeedItem, FeedLog, FeedPurchase,
-  HealthLog, OutputLog, Pen, WeightLog,
+  Animal, Batch, BatchCountEvent, Breeding, Expense, Farm, FeedItem, FeedLog, FeedPurchase,
+  HealthLog, OutputLog, Pen, PenMove, WeightLog,
 } from './types'
 
 export class FarmDB extends Dexie {
@@ -17,6 +17,8 @@ export class FarmDB extends Dexie {
   outputLogs!: EntityTable<OutputLog, 'id'>
   healthLogs!: EntityTable<HealthLog, 'id'>
   expenses!: EntityTable<Expense, 'id'>
+  breedings!: EntityTable<Breeding, 'id'>
+  penMoves!: EntityTable<PenMove, 'id'>
 
   constructor(name = 'farmers-captain') {
     super(name)
@@ -34,6 +36,11 @@ export class FarmDB extends Dexie {
       healthLogs: 'id, farmId, date, [targetType+targetId]',
       expenses: 'id, farmId, periodStart, [targetType+targetId]',
     })
+    this.version(2).stores({
+      healthLogs: 'id, farmId, date, nextDueDate, [targetType+targetId]',
+      breedings: 'id, farmId, motherId, status, expectedDate',
+      penMoves: 'id, farmId, date, [targetType+targetId]',
+    })
   }
 }
 
@@ -41,7 +48,7 @@ export const db = new FarmDB()
 
 export const TABLE_NAMES = [
   'farms', 'pens', 'animals', 'batches', 'batchEvents', 'feedItems', 'feedPurchases',
-  'feedLogs', 'weightLogs', 'outputLogs', 'healthLogs', 'expenses',
+  'feedLogs', 'weightLogs', 'outputLogs', 'healthLogs', 'expenses', 'breedings', 'penMoves',
 ] as const
 export type TableName = (typeof TABLE_NAMES)[number]
 

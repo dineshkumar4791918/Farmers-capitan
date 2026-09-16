@@ -6,7 +6,7 @@ weight gained, milk and eggs, and profit before and after shared costs.
 
 Docs: [Requirements](docs/REQUIREMENTS.md) · [Data model](docs/DATA_MODEL.md) · [Screens](docs/SCREENS.md)
 
-## Phase 1 (this version)
+## Phase 1
 
 - Farm setup, English and Tamil, currency choice
 - Pens, individually tagged animals (goat, sheep, cow, buffalo) and count-based batches (chicken, duck, quail)
@@ -18,6 +18,14 @@ Docs: [Requirements](docs/REQUIREMENTS.md) · [Data model](docs/DATA_MODEL.md) �
 - Per-animal and per-batch summary: days on farm, ADG, FCR, cost breakdown, profit
 - Backup to a JSON file and restore; weekly reminder
 - Installable (PWA) and fully offline; all data stays on the phone in IndexedDB
+
+## Phase 2
+
+- Health log (vaccine, deworming, treatment, check-up) for an animal, batch or whole pen, with repeat interval and next due date
+- Dashboard reminders for overdue and upcoming health items; "Done" logs the repeat in one tap
+- Breeding: mating record with sire and expected date from species gestation; expected births on the dashboard
+- Birth record creates each newborn as an animal born on the farm, linked to the mother; offspring list and mother link
+- Pen moves are dated, so feed and pen expenses are shared by who was actually in the pen each day
 
 ## Run locally
 

@@ -4,7 +4,11 @@ import type { PageProps } from '../App'
 import { Money, Tile } from '../components/ui'
 import { backupOverdue } from '../db/backup'
 import type { TargetSummary } from '../calc/summary'
-import { money } from '../lib/format'
+import { dateShort, money } from '../lib/format'
+import { dueHealthItems, type DueItem } from '../calc/health'
+import { expectedBirths } from '../calc/breeding'
+import { HealthSheet } from '../components/sheets'
+import { useMemo, useState } from 'react'
 
 export default function Home({ s, f }: PageProps) {
   const { t } = useTranslation()
@@ -12,6 +16,10 @@ export default function Home({ s, f }: PageProps) {
   const hasAny = s.animals.length + s.batches.length > 0
   const sessions = ['morning', 'evening'] as const
   const link = (x: TargetSummary) => (x.type === 'animal' ? `/animals/${x.id}` : `/batches/${x.id}`)
+  const due = useMemo(() => dueHealthItems(s), [s])
+  const births = useMemo(() => expectedBirths(s), [s])
+  const [doing, setDoing] = useState<DueItem | null>(null)
+  const dueText = (d: DueItem) => d.status === 'overdue' ? `${-d.daysLeft} ${t('health.daysLate')}` : d.status === 'today' ? t('health.today') : `${t('health.inDays')} ${d.daysLeft} ${t('common.days')}`
 
   return (
     <div className="page stack">
@@ -57,6 +65,42 @@ export default function Home({ s, f }: PageProps) {
           <button className="btn primary big" onClick={() => nav('/log')}>{t('home.logFeed')}</button>
           <button className="btn big" onClick={() => nav('/log?mode=output')}>{t('home.logOutput')}</button>
         </div>
+      )}
+
+      {due.length > 0 && (
+        <div className="card pad0">
+          <div className="muted small" style={{ padding: '10px 14px 0' }}>{t('health.due')} ({due.length})</div>
+          <ul className="list">
+            {due.map((d) => (
+              <li key={d.log.id}>
+                <div className="grow">
+                  <div className="title">{d.targetName} · {d.log.name}</div>
+                  <div className="meta">{t(`health.${d.log.type}`)} · <span className={d.status === 'soon' ? '' : 'neg'}>{dueText(d)}</span> · {dateShort(d.dueDate)}</div>
+                </div>
+                <button className="btn" style={{ minHeight: 36 }} onClick={() => setDoing(d)}>{t('health.markDone')}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {births.length > 0 && (
+        <div className="card pad0">
+          <div className="muted small" style={{ padding: '10px 14px 0' }}>{t('breeding.births')} ({births.length})</div>
+          <ul className="list">
+            {births.map((b) => (
+              <li key={b.breeding.id} className="clickable" onClick={() => nav(`/animals/${b.mother.id}`)}>
+                <div className="grow"><div className="title">{b.mother.tagNo}</div><div className="meta">{t('breeding.expectedShort')} {dateShort(b.breeding.expectedDate ?? '')}</div></div>
+                <span className={'pill ' + (b.daysLeft < 0 ? 'bad' : b.daysLeft <= 3 ? 'warn' : 'dim')}>{b.daysLeft < 0 ? t('breeding.overdue') : `${b.daysLeft} ${t('breeding.daysLeft')}`}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {doing && (
+        <HealthSheet s={s} target={{ type: doing.log.targetType, id: doing.log.targetId }} open onClose={() => setDoing(null)}
+          prefill={{ type: doing.log.type, name: doing.log.name, repeatDays: doing.log.nextDueDate ? Math.max(0, Math.round((new Date(doing.log.nextDueDate).getTime() - new Date(doing.log.date).getTime()) / 86400000)) : 0 }} />
       )}
 
       {(f.best || f.worst) && (

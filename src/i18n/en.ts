@@ -86,6 +86,20 @@ export const en = {
     failed: 'Could not read that file.', hint: 'Save the file to Google Drive or send it to yourself on WhatsApp.',
   },
   units: { kg: 'kg', bundle: 'bundle', litre: 'litre', count: 'nos' },
+  health: {
+    title: 'Health', log: 'Log health', type: 'Type', vaccine: 'Vaccine', deworm: 'Deworming', treatment: 'Treatment', checkup: 'Check-up',
+    name: 'Medicine / vaccine', cost: 'Cost', nextDue: 'Next due', repeatIn: 'Repeat in', days: 'days', none: 'No repeat',
+    due: 'Health due', overdue: 'Overdue', today: 'Today', soon: 'Soon', markDone: 'Done', noDue: 'Nothing due this week.', whole: 'Whole pen',
+    dueOn: 'due', daysLate: 'days late', inDays: 'in',
+  },
+  breeding: {
+    title: 'Breeding', mating: 'Record mating', mated: 'Mated', birth: 'Record birth', sire: 'Sire (male)', sireNote: 'Sire (if not on farm)', matingDate: 'Mating date',
+    expected: 'Expected birth', expectedShort: 'Expected', expecting: 'Expecting', delivered: 'Delivered', failed: 'Did not conceive',
+    birthDate: 'Birth date', bornAlive: 'Born alive', stillborn: 'Stillborn', kids: 'Newborns', tag: 'Tag', offspring: 'Offspring', mother: 'Mother',
+    births: 'Births expected', noBirths: 'No births expected soon.', daysLeft: 'days', overdue: 'overdue', markFailed: 'Mark as not pregnant',
+    createNote: 'Each newborn is added as an animal born here, linked to the mother.', pregnant: 'Pregnant',
+  },
+  penMove: { date: 'Move date', from: 'From', to: 'To' },
 }
 
 type DeepString<T> = { [K in keyof T]: T[K] extends string ? string : DeepString<T[K]> }

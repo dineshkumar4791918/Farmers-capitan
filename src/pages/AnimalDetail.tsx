@@ -3,7 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { CostBar, Field, Input, Money, NumberInput, PageHead, Pill, Select, Sheet, Tile } from '../components/ui'
-import { MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
+import { HealthSheet, MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
+import { BirthSheet, MatingSheet } from '../components/BreedingSheets'
+import { offspringOf } from '../calc/breeding'
+import { Link } from 'react-router-dom'
 import { Timeline } from '../components/Timeline'
 import { db } from '../db/db'
 import type { Animal, ExitType } from '../db/types'
@@ -16,10 +19,14 @@ export default function AnimalDetail({ s, f }: PageProps) {
   const { id = '' } = useParams()
   const a = s.animals.find((x) => x.id === id)
   const sum = f.targets.get(`animal:${id}`)
-  const [sheet, setSheet] = useState<'weight' | 'output' | 'pen' | 'exit' | null>(null)
+  const [sheet, setSheet] = useState<'weight' | 'output' | 'pen' | 'exit' | 'health' | 'mating' | 'birth' | null>(null)
   if (!a || !sum) return <div className="page"><PageHead title="?" back /></div>
   const pen = s.pens.find((p) => p.id === a.penId)
   const close = () => setSheet(null)
+  const mother = a.motherId ? s.animals.find((x) => x.id === a.motherId) : undefined
+  const kids = offspringOf(s, id)
+  const pregnancy = s.breedings.find((b) => b.motherId === id && b.status === 'expecting')
+  const markFailed = async () => { if (pregnancy && confirm(t('common.confirm'))) await db.breedings.update(pregnancy.id, { status: 'failed' }) }
 
   return (
     <div className="page stack">
@@ -30,6 +37,8 @@ export default function AnimalDetail({ s, f }: PageProps) {
             <div>{t(`species.${a.species}`)} · {t(`sex.${a.sex}`)}{a.breed ? ` · ${a.breed}` : ''}</div>
             <div className="muted">{pen?.name ?? t('common.none')} · {t('animals.daysOnFarm')}: {sum.daysOnFarm}</div>
             {a.status !== 'active' && <div className="muted">{t('detail.exitedOn')} {dateShort(a.exitDate ?? '')} · {t(`exit.${a.exitType}`)}</div>}
+            {mother && <div className="muted">{t('breeding.mother')}: <Link to={`/animals/${mother.id}`} style={{ textDecoration: 'underline' }}>{mother.tagNo}</Link></div>}
+            {pregnancy && <div className="muted"><Pill tone="warn">{t('breeding.pregnant')}</Pill> {t('breeding.expectedShort')} {dateShort(pregnancy.expectedDate ?? '')}</div>}
           </div>
           <Pill tone={a.status === 'active' ? 'ok' : a.status === 'dead' ? 'bad' : 'dim'}>{t(`animals.${a.status}`)}</Pill>
         </div>
@@ -62,9 +71,34 @@ export default function AnimalDetail({ s, f }: PageProps) {
             <button className="btn" onClick={() => setSheet('output')}>{t('log.output')}</button>
           </div>
           <div className="btn-row">
+            <button className="btn" onClick={() => setSheet('health')}>{t('health.log')}</button>
             <button className="btn" onClick={() => setSheet('pen')}>{t('detail.movePen')}</button>
-            <button className="btn danger" onClick={() => setSheet('exit')}>{t('detail.exit')}</button>
           </div>
+          {a.sex === 'female' && (
+            <div className="btn-row">
+              {!pregnancy && <button className="btn" onClick={() => setSheet('mating')}>{t('breeding.mating')}</button>}
+              <button className="btn" onClick={() => setSheet('birth')}>{t('breeding.birth')}</button>
+              {pregnancy && <button className="btn" onClick={markFailed}>{t('breeding.markFailed')}</button>}
+            </div>
+          )}
+          <button className="btn danger block" onClick={() => setSheet('exit')}>{t('detail.exit')}</button>
+        </div>
+      )}
+
+      {kids.length > 0 && (
+        <div className="card pad0">
+          <div className="muted small" style={{ padding: '10px 14px 0' }}>{t('breeding.offspring')} ({kids.length})</div>
+          <ul className="list">
+            {kids.map((k) => {
+              const ks = f.targets.get(`animal:${k.id}`)
+              return (
+                <li key={k.id} className="clickable" onClick={() => nav(`/animals/${k.id}`)}>
+                  <div className="grow"><div className="title">{k.tagNo}</div><div className="meta">{t(`sex.${k.sex}`)} · {dateShort(k.dob ?? k.entryDate)}{ks?.lastWeight ? ` · ${num(ks.lastWeight.kg)} kg` : ''}</div></div>
+                  {k.status !== 'active' && <span className="pill dim">{t(`animals.${k.status}`)}</span>}
+                </li>
+              )
+            })}
+          </ul>
         </div>
       )}
 
@@ -74,6 +108,9 @@ export default function AnimalDetail({ s, f }: PageProps) {
       {sheet === 'output' && <OutputSheet s={s} target={{ type: 'animal', id }} open onClose={close} />}
       {sheet === 'pen' && <MovePenSheet s={s} target={{ type: 'animal', id }} current={a.penId} open onClose={close} />}
       {sheet === 'exit' && <ExitSheet s={s} a={a} lastKg={sum.lastWeight?.kg} open onClose={close} />}
+      {sheet === 'health' && <HealthSheet s={s} target={{ type: 'animal', id }} open onClose={close} />}
+      {sheet === 'mating' && <MatingSheet s={s} mother={a} onClose={close} />}
+      {sheet === 'birth' && <BirthSheet s={s} mother={a} breeding={pregnancy} onClose={close} />}
     </div>
   )
 }

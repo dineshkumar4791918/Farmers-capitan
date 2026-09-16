@@ -43,16 +43,17 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 12. **Farm dashboard**: head count, today's feed entered or not, profit to date, best and worst animals.
 13. **Backup**: export the whole database to a file and restore from it. Weekly reminder if no backup has been taken.
 
-### Phase 2 – health and breeding
+### Phase 2 – health and breeding (built)
 
-14. **Health log**: vaccination, deworming, treatment. Cost and next due date, with a due-today list on the dashboard.
-15. **Breeding**: kidding / calving records that create new animals linked to the mother.
+14. **Health log**: vaccine, deworming, treatment, check-up. Name, cost, optional repeat interval that sets the next due date. Logged for an animal, a batch or a whole pen. Dashboard lists items overdue or due within seven days; "Done" opens a prefilled entry that clears the reminder.
+15. **Breeding**: mating record with sire and an expected date suggested from species gestation (goat 150, sheep 147, cow 283, buffalo 310 days). Dashboard lists births expected within fourteen days. Birth record creates each newborn as an animal born on the farm, linked to the mother, with suggested tags. Mother shows her offspring; a kid links back to its mother.
+16. **Pen history**: every pen move is recorded with a date, so pen-level feed and pen-tagged expenses are shared by who was actually in the pen on each day.
 
 ### Phase 3 – insight and sharing
 
-16. Reports and charts: weight curves, profit per animal ranking, monthly cash flow.
-17. Export to CSV / spreadsheet.
-18. Cloud backup and sync, accounts, multiple farms, farm workers with limited access.
+17. Reports and charts: weight curves, profit per animal ranking, monthly cash flow.
+18. Export to CSV / spreadsheet.
+19. Cloud backup and sync, accounts, multiple farms, farm workers with limited access.
 
 ## 4. Formulas
 
@@ -78,6 +79,7 @@ Born-on-farm animals start with purchase price 0. Their mother's feed during pre
 ## 5. Caveats that shaped the design
 
 - Individual and batch records are separate types that share the same log tables through a polymorphic target.
+- Pen membership is historical: a pen move records the date and the previous pen, and allocation uses the pen an animal was in on the day of the log.
 - Feed logging must be possible at pen level or the per-animal numbers will never be filled in.
 - Shared cost allocation is a policy, not a fact. The app shows it separately from direct costs so a farmer can see both.
 - Weights may be estimates. The method is stored so estimated and measured weights can be told apart.
