@@ -1,0 +1,89 @@
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import type { Snapshot } from '../calc/snapshot'
+import { costPerUnitOf } from '../calc/feed'
+import { db } from '../db/db'
+import { findDuplicateFeed, saveFeedLog } from '../db/logs'
+import type { FeedLog, Session, TargetType } from '../db/types'
+import { useBusy } from '../hooks/useBusy'
+import { money, num } from '../lib/format'
+import { OwnerOnly } from './OwnerOnly'
+import { DuplicatePrompt, SheetActions } from './sheets'
+import { Field, Input, NumberInput, Select } from './ui'
+
+export interface FeedTarget { type: TargetType; id: string; name: string; sub?: string }
+
+export function defaultSession(): Session {
+  const h = new Date().getHours()
+  return h < 11 ? 'morning' : h < 15 ? 'noon' : 'evening'
+}
+
+/**
+ * The feed log form: a card on the Log screen (with "Save and next" when `next` is given) and,
+ * with `existing`, the edit form inside the correction sheet. Saving a new entry for a target,
+ * session and date that already has one asks to replace it or add anyway.
+ */
+export function FeedForm({ s, target, next, existing, onDone, onCancel, onDelete, note }: {
+  s: Snapshot; target: FeedTarget; next?: FeedTarget; existing?: FeedLog
+  onDone: (goNext: boolean) => void; onCancel: () => void; onDelete?: () => void; note?: string
+}) {
+  const { t } = useTranslation()
+  const last = useMemo(() => [...s.feedLogs].filter((l) => l.targetType === target.type && l.targetId === target.id).sort((a, b) => b.date.localeCompare(a.date))[0], [s, target])
+  const [date, setDate] = useState(existing?.date ?? s.today)
+  const [session, setSession] = useState<Session>(existing?.session ?? defaultSession())
+  const [itemId, setItemId] = useState(existing?.feedItemId ?? last?.feedItemId ?? s.feedItems[0]?.id ?? '')
+  const [qty, setQty] = useState(existing ? String(existing.qty) : '')
+  const [dup, setDup] = useState<{ row: FeedLog; goNext: boolean } | null>(null)
+  const [busy, run] = useBusy()
+  const item = s.feedItems.find((f) => f.id === itemId)
+  const unitCost = item ? costPerUnitOf(s, item.id) : 0
+  const q = parseFloat(qty)
+  const cost = q > 0 ? Math.round(q * unitCost) : 0
+  const unit = item ? t(`units.${item.unit}`) : ''
+
+  const write = (goNext: boolean, replaceId?: string) => run(async () => {
+    if (!(q > 0) || !item) return
+    await saveFeedLog(db, { farmId: s.farm.id, date, session, feedItemId: item.id, qty: q, costAtLog: cost, targetType: target.type, targetId: target.id }, { replaceId })
+    setDup(null)
+    onDone(goNext)
+  })
+  const save = (goNext: boolean) => {
+    if (!(q > 0) || !item) return
+    if (existing) return write(false, existing.id)
+    const found = findDuplicateFeed(s.feedLogs, { targetType: target.type, targetId: target.id, date, session })
+    if (found) { setDup({ row: found, goNext }); return }
+    return write(goNext)
+  }
+
+  if (s.feedItems.length === 0) {
+    return <div className="card"><p className="muted" style={{ marginTop: 0 }}>{t('log.noFeedItems')}</p><Link to="/feed" className="btn primary block">{t('log.addFeedItem')}</Link></div>
+  }
+
+  const body = (
+    <>
+      <div className="row between" style={{ marginBottom: 10 }}>
+        <div><div style={{ fontWeight: 700 }}>{target.name}</div>{target.sub && <div className="muted small">{target.sub}</div>}</div>
+        {!existing && last && <button className="btn" style={{ minHeight: 36 }} onClick={() => { setItemId(last.feedItemId); setQty(String(last.qty)) }}>{t('log.sameAsYesterday')}</button>}
+      </div>
+      <div className="field-row">
+        <Field label={t('log.feedItem')}><Select value={itemId} onChange={(e) => setItemId(e.target.value)} options={s.feedItems.map((f) => ({ value: f.id, label: f.name }))} /></Field>
+        <Field label={`${t('log.qty')} (${unit})`}><NumberInput value={qty} onChange={(e) => { setQty(e.target.value); setDup(null) }} autoFocus /></Field>
+      </div>
+      <div className="field-row">
+        <Field label={t('log.session')}><Select value={session} onChange={(e) => { setSession(e.target.value as Session); setDup(null) }} options={(['morning', 'noon', 'evening'] as Session[]).map((x) => ({ value: x, label: t(`session.${x}`) }))} /></Field>
+        <Field label={t('common.date')}><Input type="date" value={date} max={s.today} onChange={(e) => { setDate(e.target.value); setDup(null) }} /></Field>
+      </div>
+      <OwnerOnly><div className="muted small" style={{ marginBottom: 12 }}>{t('log.cost')}: {money(cost)} ({money(unitCost)} / {unit}{last && !existing ? ` · ${t('log.recent')}: ${num(last.qty)}` : ''})</div></OwnerOnly>
+      {dup && (
+        <DuplicatePrompt text={t('logs.duplicateFeed', { what: `${s.feedItems.find((f) => f.id === dup.row.feedItemId)?.name ?? '?'} ${num(dup.row.qty)} ${unit}` })}
+          busy={busy} onReplace={() => write(dup.goNext, dup.row.id)} onAdd={() => write(dup.goNext)} />
+      )}
+      {!dup && (
+        <SheetActions busy={busy} disabled={!(q > 0)} onCancel={onCancel} onSave={() => save(false)} onDelete={onDelete} note={note}
+          extra={next && !existing ? <button className="btn primary" disabled={busy || !(q > 0)} onClick={() => save(true)}>{t('log.saveNext')}</button> : undefined} />
+      )}
+    </>
+  )
+  return existing ? body : <div className="card">{body}</div>
+}

@@ -6,6 +6,7 @@
 import { expect } from 'vitest'
 import { FarmDB, LOCAL_MONEY_FIELDS, TABLE_NAMES } from '../db/db'
 import { DEFAULT_SPECIES_WEIGHTS } from '../db/types'
+import { canDeleteLog, canEditLog, deleteLog, findDuplicateFeed, saveFeedLog } from '../db/logs'
 import { MONEY_COLUMNS, RPC, WORKER_HIDDEN_TABLES, type FarmMembership } from './contract'
 import { SyncEngine, type SyncApi } from './engine'
 
@@ -211,4 +212,80 @@ export function assertWorkerTrafficClean(pulls: unknown[], pushes: Record<string
       for (const r of rows) for (const c of MONEY_COLUMNS[t as keyof typeof MONEY_COLUMNS] ?? []) expect(r[c] ?? null, `${t}.${c}`).toBeNull()
     }
   }
+}
+
+/**
+ * Backlog item 6's done line, on the same server: a worker logs qty 10 by mistake, corrects it
+ * to 1 through the app's save path and syncs; the owner pulls and sees qty 1 attributed to the
+ * worker. The worker may not edit the owner's row (the permission helper says no, and the
+ * server refuses it when a tampered client pushes it anyway).
+ */
+export async function runCorrectionScenario(apiFor: (u: User) => SyncApi) {
+  const ownerDb = freshDb('owner6')
+  const workerDb = freshDb('worker6')
+  const owner = new SyncEngine(ownerDb, apiFor(OWNER), { isOnline: () => true, log: () => {} })
+  const worker = new SyncEngine(workerDb, apiFor(WORKER), { isOnline: () => true, log: () => {} })
+  const FARM = 'farm-6', ANIMAL = 'animal-6', FEED = 'feed-6'
+  await ownerDb.farms.add({ id: FARM, name: 'Hill farm', currency: 'INR', language: 'en', speciesWeights: { ...DEFAULT_SPECIES_WEIGHTS }, createdAt: '2026-01-01T00:00:00.000Z' })
+  await ownerDb.animals.add({ id: ANIMAL, farmId: FARM, tagNo: 'G-1', species: 'goat', sex: 'female', entryDate: '2026-08-01', entryType: 'purchased', purchasePrice: 850000, status: 'active' })
+  await ownerDb.feedItems.add({ id: FEED, farmId: FARM, name: 'Groundnut cake', unit: 'kg' })
+  await owner.uploadFarm(OWNER.id)
+  await owner.api.rpc(RPC.inviteMember, { p_farm_id: FARM, p_email: WORKER.email, p_role: 'worker' })
+  await worker.api.rpc(RPC.acceptInvites)
+  await worker.openFarm(FARM, 'worker', WORKER.id)
+
+  // 1. The worker logs 10 kg by mistake and corrects it to 1 kg before syncing: one row, qty 1.
+  await sleep(5)
+  const input = { farmId: FARM, date: '2026-09-16', session: 'morning' as const, feedItemId: FEED, qty: 10, costAtLog: 0, targetType: 'animal' as const, targetId: ANIMAL }
+  const id = await saveFeedLog(workerDb, input)
+  expect(findDuplicateFeed(await workerDb.feedLogs.toArray(), input)?.id).toBe(id) // what the Replace prompt would find
+  await saveFeedLog(workerDb, { ...input, qty: 1 }, { replaceId: id })
+  expect((await workerDb.feedLogs.toArray()).filter((l) => !l.deletedAt)).toHaveLength(1)
+  expect(canEditLog((await workerDb.feedLogs.get(id))!, 'worker', WORKER.id)).toBe(true) // no createdBy yet: own row
+  await sleep(5)
+  const w1 = await worker.sync(FARM)
+  expect(w1.rejected).toEqual([])
+  expect(w1.pushed).toBe(1)
+
+  // 2. The owner pulls: qty 1, created by the worker.
+  const o1 = await owner.sync(FARM)
+  expect(o1.rejected).toEqual([])
+  expect(await ownerDb.feedLogs.get(id)).toMatchObject({ qty: 1, createdBy: WORKER.id })
+  expect(canEditLog((await ownerDb.feedLogs.get(id))!, 'owner', OWNER.id)).toBe(true)
+
+  // 3. A later correction after the sync (own row, createdBy known) also goes through.
+  await sleep(5)
+  await saveFeedLog(workerDb, { ...input, qty: 1.5 }, { replaceId: id })
+  await sleep(5)
+  expect((await worker.sync(FARM)).rejected).toEqual([])
+  await owner.sync(FARM)
+  expect(await ownerDb.feedLogs.get(id)).toMatchObject({ qty: 1.5, createdBy: WORKER.id })
+
+  // 4. The owner logs a row; on the worker's phone it is read-only, and a forced edit is refused and reverted.
+  await sleep(5)
+  const ownerRow = await saveFeedLog(ownerDb, { ...input, session: 'evening', qty: 2, costAtLog: 8000 })
+  await sleep(5)
+  await owner.sync(FARM)
+  await worker.sync(FARM)
+  const theirs = (await workerDb.feedLogs.get(ownerRow))!
+  expect(theirs).toMatchObject({ qty: 2, createdBy: OWNER.id })
+  expect(canEditLog(theirs, 'worker', WORKER.id)).toBe(false)
+  expect(canDeleteLog(theirs, 'worker', WORKER.id)).toBe(false)
+  expect(canDeleteLog((await workerDb.feedLogs.get(id))!, 'worker', WORKER.id)).toBe(false) // already on the server: the owner deletes
+  await sleep(5)
+  await saveFeedLog(workerDb, { ...input, session: 'evening', qty: 99 }, { replaceId: ownerRow }) // forced past the UI
+  const w3 = await worker.sync(FARM)
+  expect(w3.rejected).toEqual([{ table: 'feed_logs', id: ownerRow, reason: 'not created by caller' }])
+  expect(await workerDb.feedLogs.get(ownerRow)).toMatchObject({ qty: 2 })
+  await owner.sync(FARM)
+  expect(await ownerDb.feedLogs.get(ownerRow)).toMatchObject({ qty: 2 })
+
+  // 5. The owner deletes the worker's corrected row; the worker's phone follows.
+  await sleep(5)
+  await deleteLog(ownerDb, { kind: 'feed', row: (await ownerDb.feedLogs.get(id))! })
+  await owner.sync(FARM)
+  await worker.sync(FARM)
+  expect((await workerDb.feedLogs.get(id))!.deletedAt).toBeTruthy()
+  await assertNoMoney(workerDb)
+  return { ownerDb, workerDb, FARM, id, ownerRow }
 }

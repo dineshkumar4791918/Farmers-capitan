@@ -210,6 +210,19 @@ export const en = {
     failed: 'Cloud request failed. Check your connection.', signInExisting: 'Join a farm shared with you',
     rejected: '{{count}} change(s) were refused by the server and reverted.', used: 'Used',
   },
+  logs: {
+    today: 'Today', todayEmpty: 'Nothing logged today yet.', todayHint: 'Tap an entry to correct or delete it.',
+    feed: 'Feed', weight: 'Weight', output: 'Milk / eggs', health: 'Health', batchEvent: 'Batch count', penMove: 'Pen move',
+    you: 'you', owner: 'owner', by: 'by {{who}}',
+    pending: 'Waiting', synced: 'Synced', failed: 'Not synced',
+    waiting: '{{count}} entries waiting to sync', waiting_one: '1 entry waiting to sync',
+    editTitle: 'Correct entry', readOnlyTitle: 'Entry', readOnly: 'Logged by {{who}}. Only the owner can change it.',
+    ownerDeletes: 'This entry is already in the cloud; only the owner can delete it.',
+    deleteConfirm: 'Delete this entry?', deleted: 'Entry deleted.', updated: 'Entry updated.',
+    duplicateFeed: 'Already logged for this session: {{what}}.', duplicateOutput: 'Already logged for this session: {{what}}.',
+    duplicateWeight: 'Already weighed on this date: {{what}}.',
+    replace: 'Replace', addAnyway: 'Add anyway',
+  },
 }
 
 type DeepString<T> = { [K in keyof T]: T[K] extends string ? string : DeepString<T[K]> }

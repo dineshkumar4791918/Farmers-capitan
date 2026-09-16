@@ -6,6 +6,7 @@ import { db, newId, softDelete } from '../db/db'
 import type { Expense, ExpenseCategory } from '../db/types'
 import { addDays } from '../calc/dates'
 import { dateShort, money, toPaise } from '../lib/format'
+import { useBusy } from '../hooks/useBusy'
 
 const CATS: ExpenseCategory[] = ['labour', 'electricity', 'rent', 'water', 'other']
 
@@ -31,12 +32,13 @@ export default function Expenses({ s }: PageProps) {
     if (e.targetType === 'batch') return s.batches.find((b) => b.id === e.targetId)?.name ?? '?'
     return s.animals.find((a) => a.id === e.targetId)?.tagNo ?? '?'
   }
-  const save = async () => {
+  const [busy, run] = useBusy()
+  const save = () => run(async () => {
     if (!(parseFloat(amount) > 0) || to < from) return
     const [tt, tid] = charge === 'farm' ? ['farm', undefined] : charge.split(':')
     await db.expenses.add({ id: newId(), farmId: s.farm.id, targetType: tt as Expense['targetType'], targetId: tid, category: cat, amount: toPaise(amount), periodStart: from, periodEnd: to, notes: notes.trim() || undefined })
     setAmount(''); setNotes(''); setOpen(false)
-  }
+  })
   const remove = async (id: string) => { if (confirm(t('common.confirm'))) await softDelete('expenses', id) }
   const rows = [...s.expenses].sort((a, b) => b.periodStart.localeCompare(a.periodStart))
 
@@ -67,7 +69,7 @@ export default function Expenses({ s }: PageProps) {
         </div>
         <Field label={t('expenses.chargeTo')}><Select value={charge} onChange={(e) => setCharge(e.target.value)} options={chargeOptions} /></Field>
         <Field label={t('common.notes')}><Input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-        <div className="btn-row"><button className="btn" onClick={() => setOpen(false)}>{t('common.cancel')}</button><button className="btn primary" disabled={!(parseFloat(amount) > 0) || to < from} onClick={save}>{t('common.save')}</button></div>
+        <div className="btn-row"><button className="btn" onClick={() => setOpen(false)}>{t('common.cancel')}</button><button className="btn primary" disabled={busy || !(parseFloat(amount) > 0) || to < from} onClick={save}>{t('common.save')}</button></div>
       </Sheet>
     </div>
   )

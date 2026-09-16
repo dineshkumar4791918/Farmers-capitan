@@ -6,6 +6,7 @@ import type { Animal, Breeding } from '../db/types'
 import { buildOffspring, expectedDateFor, suggestKidTags, type NewbornSpec } from '../calc/breeding'
 import { Field, Input, NumberInput, Select, Sheet } from './ui'
 import { useToast } from '../hooks/useToast'
+import { useBusy } from '../hooks/useBusy'
 import { dateShort } from '../lib/format'
 
 export function MatingSheet({ s, mother, onClose }: { s: Snapshot; mother: Animal; onClose: () => void }) {
@@ -16,10 +17,11 @@ export function MatingSheet({ s, mother, onClose }: { s: Snapshot; mother: Anima
   const [sireNote, setSireNote] = useState('')
   const [expected, setExpected] = useState(expectedDateFor(mother.species, s.today))
   const males = s.animals.filter((a) => a.sex === 'male' && a.status === 'active' && a.species === mother.species)
-  const save = async () => {
+  const [busy, run] = useBusy()
+  const save = () => run(async () => {
     await db.breedings.add({ id: newId(), farmId: s.farm.id, motherId: mother.id, sireId: sireId || undefined, sireNote: sireNote.trim() || undefined, matingDate: date, expectedDate: expected, status: 'expecting' })
     toast(t('log.saved')); onClose()
-  }
+  })
   return (
     <Sheet open onClose={onClose} title={t('breeding.mating')}>
       <div className="field-row">
@@ -30,7 +32,7 @@ export function MatingSheet({ s, mother, onClose }: { s: Snapshot; mother: Anima
         <Field label={t('breeding.sire')}><Select value={sireId} onChange={(e) => setSireId(e.target.value)} options={[{ value: '', label: t('common.none') }, ...males.map((m) => ({ value: m.id, label: m.tagNo }))]} /></Field>
       )}
       {!sireId && <Field label={t('breeding.sireNote')}><Input value={sireNote} onChange={(e) => setSireNote(e.target.value)} /></Field>}
-      <div className="btn-row"><button className="btn" onClick={onClose}>{t('common.cancel')}</button><button className="btn primary" onClick={save}>{t('common.save')}</button></div>
+      <div className="btn-row"><button className="btn" onClick={onClose}>{t('common.cancel')}</button><button className="btn primary" disabled={busy} onClick={save}>{t('common.save')}</button></div>
     </Sheet>
   )
 }
@@ -51,7 +53,8 @@ export function BirthSheet({ s, mother, breeding, onClose }: { s: Snapshot; moth
     } else setKids(kids.slice(0, n))
   }
   const dup = kids.some((k, i) => !k.tagNo.trim() || existing.has(k.tagNo.trim().toLowerCase()) || kids.findIndex((o) => o.tagNo.trim().toLowerCase() === k.tagNo.trim().toLowerCase()) !== i)
-  const save = async () => {
+  const [busy, run] = useBusy()
+  const save = () => run(async () => {
     if (dup) return
     const rows = buildOffspring(mother, date, kids, kids.map(() => newId()))
     await db.transaction('rw', db.animals, db.breedings, async () => {
@@ -62,7 +65,7 @@ export function BirthSheet({ s, mother, breeding, onClose }: { s: Snapshot; moth
       await db.breedings.put(rec)
     })
     toast(t('log.saved')); onClose()
-  }
+  })
   return (
     <Sheet open onClose={onClose} title={t('breeding.birth')}>
       {breeding?.expectedDate && <p className="muted small" style={{ marginTop: 0 }}>{t('breeding.expected')}: {dateShort(breeding.expectedDate)}</p>}
@@ -79,7 +82,7 @@ export function BirthSheet({ s, mother, breeding, onClose }: { s: Snapshot; moth
         </div>
       ))}
       <p className="muted small">{t('breeding.createNote')}</p>
-      <div className="btn-row"><button className="btn" onClick={onClose}>{t('common.cancel')}</button><button className="btn primary" disabled={dup} onClick={save}>{t('common.save')}</button></div>
+      <div className="btn-row"><button className="btn" onClick={onClose}>{t('common.cancel')}</button><button className="btn primary" disabled={dup || busy} onClick={save}>{t('common.save')}</button></div>
     </Sheet>
   )
 }

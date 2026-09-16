@@ -188,6 +188,21 @@ and why:
 - **Joining from a new phone.** A phone without a farm can open More → Cloud
   (linked from the Setup screen when the cloud is configured), sign in and
   "Open on this phone", so a worker never has to create a throwaway farm.
+- **Triggers, backoff and pending count** (`src/sync/scheduler.ts`, backlog item 6).
+  Besides the triggers listed above (start, every 5 min, 20 s after a write, the
+  `online` event), the sync runs when `document.visibilitychange` turns visible and
+  the last successful run is 30 s old or more. A failed run is retried after 30 s,
+  then 1 min, 2 min, and every 5 min (cap) until a run succeeds; the `online` event
+  resets the backoff and runs at once. The status carries `pendingCount`, the number
+  of rows the next push would send (`updatedAt` after `lastPushedAt`, counted the
+  same way `collectChanges` does), refreshed after every local write and every run;
+  Home and the Log screen show "N entries waiting to sync" from it. A local write
+  never waits for connectivity. Timeline rows use `createdBy` for "by you / owner /
+  member" and the Today list compares each row's `updatedAt` with `lastPushedAt`
+  for its waiting / synced mark.
+- **Worker deletes.** The server refuses every delete from a worker, so the app offers
+  Delete to a worker only for rows that have no `createdBy` yet (never pushed); a
+  synced own row can be corrected but only the owner can delete it.
 - **`deleteFarmEverywhere()`** (`src/sync/index.ts`) deletes the farm from the
   cloud when this phone owns it and then wipes the phone; the Privacy page of
   backlog item 5 calls it.

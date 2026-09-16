@@ -7,6 +7,7 @@ import type { FeedItem, FeedUnit } from '../db/types'
 import { feedStocks } from '../calc/feed'
 import { dateShort, money, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
+import { useBusy } from '../hooks/useBusy'
 import { OwnerOnly } from '../components/OwnerOnly'
 import { useIsOwner } from '../sync/role'
 
@@ -23,17 +24,18 @@ export default function Feed({ s }: PageProps) {
   const [date, setDate] = useState(s.today)
   const [qty, setQty] = useState('')
   const [cost, setCost] = useState('')
+  const [busy, run] = useBusy()
 
-  const saveItem = async () => {
+  const saveItem = () => run(async () => {
     if (!name.trim()) return
     await db.feedItems.add({ id: newId(), farmId: s.farm.id, name: name.trim(), unit })
     setName(''); setAddItem(false); toast(t('log.saved'))
-  }
-  const savePurchase = async () => {
+  })
+  const savePurchase = () => run(async () => {
     if (!buyFor || !(parseFloat(qty) > 0)) return
     await db.feedPurchases.add({ id: newId(), farmId: s.farm.id, feedItemId: buyFor.id, date, qty: parseFloat(qty), totalCost: toPaise(cost || 0) })
     setQty(''); setCost(''); setBuyFor(null); toast(t('log.saved'))
-  }
+  })
 
   return (
     <div className="page stack">
@@ -76,7 +78,7 @@ export default function Feed({ s }: PageProps) {
       <Sheet open={addItem} onClose={() => setAddItem(false)} title={t('feed.addItem')}>
         <Field label={t('feed.itemName')}><Input value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder="Concentrate, Green fodder, Broiler starter" /></Field>
         <Field label={t('feed.unit')}><Select value={unit} onChange={(e) => setUnit(e.target.value as FeedUnit)} options={(['kg', 'bundle', 'litre'] as FeedUnit[]).map((u) => ({ value: u, label: t(`units.${u}`) }))} /></Field>
-        <div className="btn-row"><button className="btn" onClick={() => setAddItem(false)}>{t('common.cancel')}</button><button className="btn primary" disabled={!name.trim()} onClick={saveItem}>{t('common.save')}</button></div>
+        <div className="btn-row"><button className="btn" onClick={() => setAddItem(false)}>{t('common.cancel')}</button><button className="btn primary" disabled={busy || !name.trim()} onClick={saveItem}>{t('common.save')}</button></div>
       </Sheet>
 
       <Sheet open={!!buyFor} onClose={() => setBuyFor(null)} title={`${t('feed.addPurchase')} · ${buyFor?.name ?? ''}`}>
@@ -86,7 +88,7 @@ export default function Feed({ s }: PageProps) {
           <Field label={`${t('feed.totalCost')} (${s.farm.currency})`}><NumberInput value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
         </div>
         {parseFloat(qty) > 0 && parseFloat(cost) > 0 && <div className="muted small" style={{ marginBottom: 12 }}>{money(toPaise(cost) / parseFloat(qty))} / {buyFor ? t(`units.${buyFor.unit}`) : ''}</div>}
-        <div className="btn-row"><button className="btn" onClick={() => setBuyFor(null)}>{t('common.cancel')}</button><button className="btn primary" disabled={!(parseFloat(qty) > 0)} onClick={savePurchase}>{t('common.save')}</button></div>
+        <div className="btn-row"><button className="btn" onClick={() => setBuyFor(null)}>{t('common.cancel')}</button><button className="btn primary" disabled={busy || !(parseFloat(qty) > 0)} onClick={savePurchase}>{t('common.save')}</button></div>
       </Sheet>
     </div>
   )

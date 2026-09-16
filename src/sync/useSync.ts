@@ -1,14 +1,13 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
+import type { SyncState } from '../db/types'
 import type { CloudState } from '../hooks/useCloud'
 import { getEngine } from './index'
 import type { SyncStatus } from './engine'
+import { browserHost, SyncScheduler } from './scheduler'
 
-const EVERY_MS = 5 * 60_000
-const QUIET_MS = 20_000
-
-/** The engine's status for the UI (idle / syncing / ok / offline / error / privilege). */
+/** The engine's status for the UI (idle / syncing / ok / offline / error / privilege, pendingCount). */
 export function useSyncStatus(): SyncStatus {
   const engine = getEngine()
   return useSyncExternalStore((fn) => engine.subscribe(fn), () => engine.status, () => engine.status)
@@ -20,10 +19,16 @@ export function useLinkedFarm(userId: string | undefined) {
   return rows?.find((r) => !!r.userId && r.userId === userId)
 }
 
+/** The phone's sync row (linked farm, role, user id, cursors), whoever is signed in; null when not linked, undefined while loading. */
+export function useSyncState(): SyncState | null | undefined {
+  const rows = useLiveQuery(() => db.syncState.toArray(), [])
+  if (!rows) return undefined
+  return rows.find((r) => !!r.userId) ?? null
+}
+
 /**
- * Runs the sync in the background: at start when online and signed in with a linked farm,
- * every 5 minutes while the app is open, 20 s after the last local write, and when the phone
- * comes back online. One line in App.tsx.
+ * Runs the sync in the background (see scheduler.ts for the triggers and the backoff) while
+ * signed in with a linked farm. One line in App.tsx.
  */
 export function useSyncScheduler(cloud: CloudState): void {
   const userId = cloud.configured ? cloud.session?.user.id : undefined
@@ -31,13 +36,6 @@ export function useSyncScheduler(cloud: CloudState): void {
   const farmId = linked?.farmId
   useEffect(() => {
     if (!farmId) return
-    const engine = getEngine()
-    const run = () => { if (navigator.onLine) engine.sync(farmId).catch(() => { /* status carries the error */ }) }
-    run()
-    const every = window.setInterval(run, EVERY_MS)
-    let quiet: number | undefined
-    const unsubscribe = db.onWrite(() => { window.clearTimeout(quiet); quiet = window.setTimeout(run, QUIET_MS) })
-    window.addEventListener('online', run)
-    return () => { window.clearInterval(every); window.clearTimeout(quiet); unsubscribe(); window.removeEventListener('online', run) }
+    return new SyncScheduler(getEngine(), farmId, browserHost(db)).start()
   }, [farmId])
 }

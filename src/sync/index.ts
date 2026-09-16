@@ -7,7 +7,8 @@ import { supabaseApi } from './supabaseApi'
 
 export { SyncEngine, SyncError, type SyncApi, type SyncOutcome, type SyncStatus, type SyncStateName } from './engine'
 export { useIsOwner, useRole } from './role'
-export { useSyncScheduler, useSyncStatus } from './useSync'
+export { useSyncScheduler, useSyncState, useSyncStatus } from './useSync'
+export { authorOf, ensureMembers, setMembers, useMembers, type Author } from './members'
 
 let engine: SyncEngine | undefined
 
