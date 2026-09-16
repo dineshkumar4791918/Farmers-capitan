@@ -1,8 +1,38 @@
-import Dexie, { type EntityTable } from 'dexie'
+import Dexie, { type EntityTable, type Transaction } from 'dexie'
 import type {
   Animal, Batch, BatchCountEvent, Breeding, Expense, Farm, FeedItem, FeedLog, FeedPurchase,
-  HealthLog, OutputLog, Pen, PenMove, WeightLog,
+  HealthLog, OutputLog, Pen, PenMove, Role, SyncState, WeightLog,
 } from './types'
+
+export const TABLE_NAMES = [
+  'farms', 'pens', 'animals', 'batches', 'batchEvents', 'feedItems', 'feedPurchases',
+  'feedLogs', 'weightLogs', 'outputLogs', 'healthLogs', 'expenses', 'breedings', 'penMoves',
+] as const
+export type TableName = (typeof TABLE_NAMES)[number]
+
+/**
+ * Money fields per local table (camelCase twins of contract.ts MONEY_COLUMNS). On a worker's
+ * phone the write hooks drop these from every local write, so the worker's database never
+ * holds a price even if some code path tries to store one. feedPurchases and expenses are
+ * whole-table money: a worker never receives them and cannot add them (their UI is hidden).
+ */
+export const LOCAL_MONEY_FIELDS: Partial<Record<TableName, readonly string[]>> = {
+  farms: ['marketRates'],
+  animals: ['purchasePrice', 'source', 'exitRatePerKg', 'exitPrice'],
+  batches: ['purchasePrice'],
+  batchEvents: ['price'],
+  feedLogs: ['costAtLog'],
+  outputLogs: ['pricePerUnit'],
+  healthLogs: ['cost'],
+}
+
+/** Marker the sync engine sets on a transaction so the hooks leave pulled rows untouched. */
+const REMOTE = Symbol('fc-remote')
+type Marked = Transaction & { [REMOTE]?: boolean }
+
+/** Call inside `db.transaction(...)` when applying rows that came from the server. */
+export function markRemote(tx: Transaction): void { (tx as Marked)[REMOTE] = true }
+function isRemote(tx: Transaction | undefined): boolean { return !!tx && (tx as Marked)[REMOTE] === true }
 
 export class FarmDB extends Dexie {
   farms!: EntityTable<Farm, 'id'>
@@ -19,6 +49,13 @@ export class FarmDB extends Dexie {
   expenses!: EntityTable<Expense, 'id'>
   breedings!: EntityTable<Breeding, 'id'>
   penMoves!: EntityTable<PenMove, 'id'>
+  syncState!: EntityTable<SyncState, 'farmId'>
+
+  /** Role of this phone in its farm; 'owner' until a cloud farm is linked. Kept in step with syncState by src/sync/role.ts. */
+  role: Role = 'owner'
+  /** True after a local (non-sync) write since the last push. */
+  dirty = false
+  private writeListeners = new Set<() => void>()
 
   constructor(name = 'farmers-captain') {
     super(name)
@@ -41,18 +78,63 @@ export class FarmDB extends Dexie {
       breedings: 'id, farmId, motherId, status, expectedDate',
       penMoves: 'id, farmId, date, [targetType+targetId]',
     })
+    // Record-level sync (docs/SYNC_DESIGN.md): every row gets updatedAt / deletedAt (not indexed;
+    // the tables are small enough to scan) and syncState holds the cursors of the linked farm.
+    this.version(3).stores({ syncState: 'farmId' }).upgrade(async (tx) => {
+      const now = new Date().toISOString()
+      for (const t of TABLE_NAMES) {
+        await tx.table(t).toCollection().modify((row: { updatedAt?: string }) => { if (!row.updatedAt) row.updatedAt = now })
+      }
+    })
+
+    const self = this
+    for (const t of TABLE_NAMES) {
+      const money = LOCAL_MONEY_FIELDS[t] ?? []
+      this.table(t).hook('creating', function (_pk, obj: Record<string, unknown>, tx) {
+        if (isRemote(tx)) return
+        obj.updatedAt = new Date().toISOString()
+        if (self.role === 'worker') for (const k of money) delete obj[k]
+        self.noteWrite()
+      })
+      this.table(t).hook('updating', function (mods: object, _pk, _obj, tx) {
+        if (isRemote(tx)) return undefined
+        const out: Record<string, unknown> = { updatedAt: new Date().toISOString() }
+        if (self.role === 'worker') for (const k of money) if (k in (mods as Record<string, unknown>)) out[k] = undefined
+        self.noteWrite()
+        return out
+      })
+    }
+  }
+
+  /** Subscribe to local writes (for the "sync 20 s after the last change" trigger). Returns an unsubscribe. */
+  onWrite(fn: () => void): () => void {
+    this.writeListeners.add(fn)
+    return () => { this.writeListeners.delete(fn) }
+  }
+
+  private noteWrite(): void {
+    this.dirty = true
+    for (const fn of this.writeListeners) fn()
   }
 }
 
 export const db = new FarmDB()
 
-export const TABLE_NAMES = [
-  'farms', 'pens', 'animals', 'batches', 'batchEvents', 'feedItems', 'feedPurchases',
-  'feedLogs', 'weightLogs', 'outputLogs', 'healthLogs', 'expenses', 'breedings', 'penMoves',
-] as const
-export type TableName = (typeof TABLE_NAMES)[number]
-
 export function newId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
   return 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36)
+}
+
+/** Soft delete: the row stays, marked deleted, so the deletion syncs to the other phones. */
+export async function softDelete(table: TableName, id: string): Promise<void> {
+  await db.table(table).update(id, { deletedAt: new Date().toISOString() })
+}
+
+/** Everything on this phone, including the sync cursors. Used when opening another farm or deleting the farm. */
+export async function wipeLocal(target: FarmDB = db): Promise<void> {
+  const tables = [...TABLE_NAMES.map((n) => target.table(n)), target.syncState]
+  await target.transaction('rw', tables, async () => {
+    for (const t of tables) await t.clear()
+  })
+  target.dirty = false
 }

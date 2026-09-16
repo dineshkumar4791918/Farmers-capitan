@@ -6,6 +6,7 @@ import { db, newId } from '../db/db'
 import { ANIMAL_SPECIES, type Animal, type AnimalSpecies } from '../db/types'
 import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { fromPaise, toPaise } from '../lib/format'
+import { OwnerOnly } from '../components/OwnerOnly'
 
 async function shrinkPhoto(file: File): Promise<Blob> {
   const bmp = await createImageBitmap(file)
@@ -63,12 +64,12 @@ export default function AnimalForm({ s }: PageProps) {
         <Field label={t('animals.entryType')}><Select value={v.entryType} onChange={(e) => set('entryType', e.target.value as Animal['entryType'])} options={[{ value: 'purchased', label: t('animals.purchased') }, { value: 'born', label: t('animals.born') }, { value: 'transferred', label: t('animals.transferred') }]} /></Field>
         <Field label={t('animals.entryDate')}><Input type="date" value={v.entryDate ?? ''} max={s.today} onChange={(e) => set('entryDate', e.target.value)} /></Field>
       </div>
-      {v.entryType !== 'born' && (
+      <OwnerOnly>{v.entryType !== 'born' && (
         <div className="field-row">
           <Field label={`${t('animals.purchasePrice')} (${s.farm.currency})`}><NumberInput value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
           <Field label={t('animals.source')}><Input value={v.source ?? ''} onChange={(e) => set('source', e.target.value)} /></Field>
         </div>
-      )}
+      )}</OwnerOnly>
       {v.entryType === 'born' && mothers.length > 0 && (
         <Field label={t('animals.mother')}><Select value={v.motherId ?? ''} onChange={(e) => set('motherId', e.target.value)} options={[{ value: '', label: t('common.none') }, ...mothers.map((m) => ({ value: m.id, label: m.tagNo }))]} /></Field>
       )}

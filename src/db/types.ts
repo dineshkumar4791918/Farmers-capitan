@@ -1,5 +1,10 @@
 // All money values are integers in the smallest currency unit (paise).
 // All dates are ISO 'YYYY-MM-DD' strings.
+//
+// Every synced table carries three optional sync fields at the end of its type
+// (updatedAt, deletedAt, createdBy). On a worker's phone the money fields
+// (purchase prices, sale prices, costs, market rates) are never present: the
+// server strips them and the Dexie hooks drop them from local writes.
 
 export type AnimalSpecies = 'goat' | 'sheep' | 'cow' | 'buffalo' | 'other'
 export type BatchSpecies = 'chicken' | 'duck' | 'quail' | 'other'
@@ -21,6 +26,12 @@ export interface Farm {
   marketRates?: Record<string, { perKgLive: number; enteredOn: string }>
   /** True for the sample farm seeded by "Try with a demo farm"; Home shows a banner with a delete button. */
   demo?: boolean
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
 }
 
 export interface Pen {
@@ -28,6 +39,12 @@ export interface Pen {
   farmId: string
   name: string
   notes?: string
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
 }
 
 export type AnimalStatus = 'active' | 'sold' | 'dead' | 'transferred'
@@ -57,6 +74,12 @@ export interface Animal {
   exitRatePerKg?: number
   exitPrice?: number
   exitNotes?: string
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
 }
 
 export interface Batch {
@@ -75,6 +98,12 @@ export interface Batch {
   ageAtArrivalDays?: number
   /** Reference growth curve id; 'none' switches the comparison off. Chicken batches default to Cobb 500. */
   growthCurveId?: string
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
 }
 
 export interface BatchCountEvent {
@@ -87,6 +116,12 @@ export interface BatchCountEvent {
   totalWeightKg?: number
   price?: number
   notes?: string
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
 }
 
 export type FeedUnit = 'kg' | 'bundle' | 'litre'
@@ -96,6 +131,12 @@ export interface FeedItem {
   farmId: string
   name: string
   unit: FeedUnit
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
 }
 
 export interface FeedPurchase {
@@ -105,6 +146,12 @@ export interface FeedPurchase {
   date: string
   qty: number
   totalCost: number
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
 }
 
 export interface FeedLog {
@@ -114,9 +161,16 @@ export interface FeedLog {
   session: Session
   feedItemId: string
   qty: number
-  costAtLog: number
+  /** qty × cost per unit at logging time (paise). Missing when logged on a worker's phone, which has no purchase history; the owner's summary then prices it from the purchases on or before the log date (see calc/feed.ts). */
+  costAtLog?: number
   targetType: TargetType
   targetId: string
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
 }
 
 export interface WeightLog {
@@ -128,6 +182,12 @@ export interface WeightLog {
   weightKg: number
   method: 'scale' | 'estimate'
   sampleSize?: number
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
 }
 
 export type OutputType = 'milk' | 'eggs' | 'manure' | 'other'
@@ -146,6 +206,12 @@ export interface OutputLog {
   unit: OutputUnit
   pricePerUnit?: number
   disposition: Disposition
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
 }
 
 export interface HealthLog {
@@ -159,6 +225,12 @@ export interface HealthLog {
   cost: number
   nextDueDate?: string
   notes?: string
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
 }
 
 export type ExpenseCategory = 'labour' | 'electricity' | 'rent' | 'water' | 'other'
@@ -173,6 +245,12 @@ export interface Expense {
   periodStart: string
   periodEnd: string
   notes?: string
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
 }
 
 export type BreedingStatus = 'expecting' | 'delivered' | 'failed'
@@ -190,6 +268,12 @@ export interface Breeding {
   bornAlive?: number
   stillborn?: number
   notes?: string
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
 }
 
 /** A pen move. `fromPenId` is the pen before the move, so pen history can be reconstructed. */
@@ -201,6 +285,12 @@ export interface PenMove {
   date: string
   fromPenId?: string
   penId?: string
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
 }
 
 /** Typical gestation length in days, used to suggest an expected birth date. */
@@ -237,4 +327,21 @@ export interface GrowthCurve {
   id: string
   name: string
   points: GrowthCurvePoint[]
+}
+
+/** Role of this phone's account in the farm. 'owner' when no cloud account is linked. */
+export type Role = 'owner' | 'worker'
+
+/** One row per linked farm (one farm per phone): where this phone is in the sync exchange. */
+export interface SyncState {
+  farmId: string
+  /** server_time of the last successful pull; the next pull starts PULL_OVERLAP_MS before it. Null = never pulled. */
+  lastPulledAt: string | null
+  /** Phone clock at the start of the last successful push; rows with updatedAt after it are still to be pushed. Null = nothing pushed yet. */
+  lastPushedAt: string | null
+  role: Role
+  /** Auth user id the farm is linked to. Sync runs only while this user is signed in. */
+  userId?: string
+  /** True while there are local changes not yet pushed. */
+  dirty?: boolean
 }

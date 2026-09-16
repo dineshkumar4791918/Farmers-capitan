@@ -190,6 +190,26 @@ export const en = {
     deleteCloud: 'Delete my farm from the cloud', deleteCloudHint: 'Removes this farm from your cloud account and signs out. Data on this phone stays.',
     deleteCloudConfirm: 'Delete this farm from the cloud and sign out?', deleted: 'Deleted.',
   },
+  sync: {
+    title: 'Cloud sync',
+    intro: 'Sign in with your email to share this farm with your workers and keep it in the cloud. Workers never see prices or costs.',
+    status: 'Sync', idle: 'Not synced yet', syncing: 'Syncing…', ok: 'Synced', offline: 'Offline', error: 'Sync failed', privilege: 'No access to this farm',
+    lastSync: 'Last sync', never: 'Never', syncNow: 'Sync now',
+    owner: 'Owner', worker: 'Worker', thisPhone: 'this phone',
+    linkedAs: 'This phone follows {{name}} as {{role}}.',
+    uploadTitle: 'Upload this farm', uploadBody: 'Put this farm in the cloud under your account. You become its owner and can invite workers by email.',
+    upload: 'Upload this farm to the cloud', uploaded: 'Farm uploaded.',
+    farms: 'Farms in this account', open: 'Open on this phone',
+    openWarning: 'This replaces everything on this phone with that farm. Export a backup first if you want to keep the current data.',
+    noFarms: 'No farm is shared with this account yet.', askOwner: 'Ask the farm owner to invite {{email}}.',
+    members: 'Members', invites: 'Invited', invite: 'Invite', inviteEmail: 'Email to invite', inviteRole: 'Role',
+    invited: 'Invited. They join when they sign in with that email.', cancelInvite: 'Cancel', remove: 'Remove',
+    removeConfirm: 'Remove this member? The records they logged stay in the farm.', you: 'you',
+    workerHint: 'A worker logs feed, weights, outputs, health and batch counts, can edit only what they logged, and never sees prices, costs or reports.',
+    deleteFarm: 'Delete farm from cloud', deleteConfirm: 'This deletes the farm and every record for every member, and clears this phone. This cannot be undone.', deleted: 'Farm deleted.',
+    failed: 'Cloud request failed. Check your connection.', signInExisting: 'Join a farm shared with you',
+    rejected: '{{count}} change(s) were refused by the server and reverted.', used: 'Used',
+  },
 }
 
 type DeepString<T> = { [K in keyof T]: T[K] extends string ? string : DeepString<T[K]> }

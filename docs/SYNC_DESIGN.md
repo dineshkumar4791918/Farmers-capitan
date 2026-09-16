@@ -141,3 +141,61 @@ available in the build environment, the API-level assertion is proven by the
 PGlite tests against the real SQL, and the two-context flow is proven by the
 sync engine's tests against an in-memory implementation of the same RPC
 contract. A live round trip is verified once the owner configures Supabase.
+
+## Client notes
+
+Where the client (`src/sync/*`, `src/db/db.ts`) departs from the section above,
+and why:
+
+- **syncState** is `{ farmId, lastPulledAt, lastPushedAt, role, userId?, dirty? }`.
+  There is no `pendingSince`: a row is pending when its `updatedAt` is after
+  `lastPushedAt`, so the cursor alone says what is left to push. `userId` ties
+  the link to the account that made it (sync runs only while that user is
+  signed in; another account on the same phone sees the farm as not linked).
+- **Phone clock only for "pending".** Rows applied from a pull get
+  `updatedAt = the run's start time on the phone`, not the server's
+  `updated_at`, and `lastPushedAt` is that same start time. Comparing a server
+  stamp with a phone stamp to decide what is unpushed would lose local writes
+  whenever the phone clock lags the server; this way skew cannot. The server
+  still orders last-writer-wins by its own clock against `client_updated_at`,
+  exactly as the SQL section says.
+- **No `[farmId+updatedAt]` index.** The tables are small enough to scan on
+  each sync, and one farm per phone makes the compound index pointless.
+- **Workers omit money columns** instead of sending them as null (both are
+  accepted): `health_logs.cost` is `not null default 0`, so an explicit null
+  would fail the insert.
+- **Defence in depth on the phone.** The Dexie `creating`/`updating` hooks drop
+  every money field from a worker's local writes (`LOCAL_MONEY_FIELDS`), so a
+  worker's database never holds a price even if a code path tries to store
+  one; the tests scan every row of the worker's database for that.
+- **Rejected pushes are reverted.** A row the server refused (`stale`,
+  `not created by caller`, `workers cannot delete`, `missing client_updated_at`)
+  takes the server's version: from the same pull when it is there, otherwise
+  from one extra `pull_changes(farm, null)` filtered to those ids. A rejected
+  row the server never had is simply no longer pending.
+- **Worker edits outside the writable tables** (for example the animal's
+  `penId` that "Move pen" also updates) are never pushed; the pen move row
+  itself is, and pen history is reconstructed from pen moves on every phone.
+  The stale `penId` is overwritten by the next remote change to that row.
+- **Feed cost of a worker's log** is priced on the owner's phone by
+  `calc/feed.ts` (`feedCoster`): purchases of that item dated on or before the
+  log, else the overall average, else 0; the summary, reports and timeline all
+  use it, so feed cost does not depend on who logged the feed.
+- **"Upload this farm"** is offered whenever the phone's farm is not one of
+  the account's farms (a superset of "the account has no farms"), so an owner
+  with a second farm can still upload. A signed-in account with no farms also
+  sees "Ask the owner to invite <email>".
+- **Joining from a new phone.** A phone without a farm can open More → Cloud
+  (linked from the Setup screen when the cloud is configured), sign in and
+  "Open on this phone", so a worker never has to create a throwaway farm.
+- **`deleteFarmEverywhere()`** (`src/sync/index.ts`) deletes the farm from the
+  cloud when this phone owns it and then wipes the phone; the Privacy page of
+  backlog item 5 calls it.
+- **File restore unlinks the phone** (`importBackup` clears `syncState`); the
+  restored rows are re-stamped as local changes and are uploaded in full when
+  the farm is linked again.
+- **Tests.** `engine.test.ts` proves the done line against an in-memory server
+  that mirrors `functions.sql` (`fakeServer.ts`); `e2e.test.ts` runs the very
+  same scenario (`testScenario.ts`) against the real SQL in PGlite through the
+  same `SyncApi` interface.
+

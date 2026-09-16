@@ -9,6 +9,7 @@ import { useToast } from '../hooks/useToast'
 import { GrowthCurvesCard } from '../components/GrowthCurves'
 import { isRateStale, marketRateFor, rateAge, SELL_SPECIES } from '../calc/sellSignal'
 import { dateShort, fromPaise, toPaise } from '../lib/format'
+import { OwnerOnly } from '../components/OwnerOnly'
 
 const SPECIES = Object.keys(DEFAULT_SPECIES_WEIGHTS)
 
@@ -42,6 +43,7 @@ export default function Settings({ s }: PageProps) {
         <Field label={t('settings.language')}><Select value={language} onChange={(e) => setLang(e.target.value as Language)} options={[{ value: 'en', label: t('settings.english') }, { value: 'ta', label: t('settings.tamil') }]} /></Field>
         <Field label={t('settings.currency')}><Select value={currency} onChange={(e) => setCurrency(e.target.value)} options={['INR', 'LKR', 'USD', 'EUR', 'GBP', 'AED'].map((c) => ({ value: c, label: c }))} /></Field>
       </div>
+      <OwnerOnly>
       <div className="card">
         <h2>{t('settings.weights')}</h2>
         <p className="muted small" style={{ marginTop: 0 }}>{t('settings.weightsHint')}</p>
@@ -66,8 +68,9 @@ export default function Settings({ s }: PageProps) {
           })}
         </div>
       </div>
+      </OwnerOnly>
       <button className="btn primary block" onClick={save}>{t('common.save')}</button>
-      <GrowthCurvesCard s={s} />
+      <OwnerOnly><GrowthCurvesCard s={s} /></OwnerOnly>
     </div>
   )
 }

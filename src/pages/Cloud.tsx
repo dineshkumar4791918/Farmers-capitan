@@ -1,33 +1,42 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { PageProps } from '../App'
+import { useNavigate } from 'react-router-dom'
+import type { Snapshot } from '../calc/snapshot'
 import { Field, Input, PageHead, Pill } from '../components/ui'
-import { autoBackupEnabled, setAutoBackup } from '../cloud/config'
-import { sendOtp, signOut, supabaseCloudApi, verifyOtp } from '../cloud/supabase'
-import { rememberSeen } from '../cloud/sync'
-import { importBackup, markBackedUp } from '../db/backup'
-import { cloudConflict, lastCloudUpload, uploadNow, type CloudState } from '../hooks/useCloud'
+import { Members } from '../components/Members'
+import { sendOtp, signOut, verifyOtp } from '../cloud/supabase'
+import type { CloudState } from '../hooks/useCloud'
 import { useToast } from '../hooks/useToast'
-import type { CloudFarm } from '../cloud/api'
+import { RPC, type FarmMembership } from '../sync/contract'
+import { getEngine } from '../sync'
+import { useLinkedFarm, useSyncStatus } from '../sync/useSync'
 
-export default function Cloud({ s, cloud }: PageProps & { cloud: CloudState }) {
+/** More → Cloud: sign in, upload or open a farm, sync status, members (owner), delete (owner). `s` is null when the phone has no farm yet. */
+export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudState }) {
   const { t } = useTranslation()
   const toast = useToast()
+  const nav = useNavigate()
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [auto, setAuto] = useState(autoBackupEnabled())
-  const [farms, setFarms] = useState<Omit<CloudFarm, 'data'>[]>([])
-  const [conflict, setConflictState] = useState(cloudConflict())
-  const [last, setLast] = useState(lastCloudUpload())
-  const signedIn = cloud.configured && !!cloud.session
+  const [farms, setFarms] = useState<FarmMembership[] | null>(null)
+  const session = cloud.configured ? cloud.session : null
+  const userId = session?.user.id
+  const linked = useLinkedFarm(userId)
+  const status = useSyncStatus()
 
-  const refresh = async () => { try { setFarms(await supabaseCloudApi.listFarms()) } catch { /* offline */ } }
-  useEffect(() => { if (signedIn) void refresh() }, [signedIn])
+  const refresh = useCallback(async () => {
+    try {
+      const engine = getEngine()
+      await engine.api.rpc(RPC.acceptInvites)
+      setFarms(await engine.api.rpc<FarmMembership[]>(RPC.myFarms))
+    } catch { setFarms([]); toast(t('sync.failed')) }
+  }, [t, toast])
+  useEffect(() => { if (userId) void refresh(); else setFarms(null) }, [userId, refresh])
 
   if (!cloud.configured) {
-    return <div className="page stack"><PageHead title={t('cloud.title')} back /><div className="banner warn">{t('cloud.notConfigured')}</div></div>
+    return <div className="page stack"><PageHead title={t('sync.title')} back /><div className="banner warn">{t('cloud.notConfigured')}</div></div>
   }
 
   const send = async () => {
@@ -38,40 +47,32 @@ export default function Cloud({ s, cloud }: PageProps & { cloud: CloudState }) {
     setBusy(true)
     try { await verifyOtp(email.trim(), code.trim()) } catch { toast(t('cloud.invalidCode')) } finally { setBusy(false) }
   }
-  const doUpload = async (force = false) => {
+  const run = async (fn: () => Promise<unknown>, done?: string) => {
     setBusy(true)
-    const r = await uploadNow(s, force)
-    setBusy(false)
-    setConflictState(cloudConflict()); setLast(lastCloudUpload())
-    if (r === 'uploaded') { toast(t('cloud.uploaded')); void refresh() }
-    else if (r === 'offline') toast(t('cloud.offline'))
-    else if (r === 'error') toast(t('cloud.failed'))
+    try { await fn(); if (done) toast(done) } catch (e) { toast((e as { kind?: string }).kind === 'offline' ? t('cloud.offline') : t('sync.failed')) } finally { setBusy(false) }
   }
-  const download = async (farmId: string) => {
-    if (!confirm(t('cloud.openWarning'))) return
-    setBusy(true)
-    try {
-      const row = await supabaseCloudApi.getFarm(farmId)
-      if (!row?.data) throw new Error('missing')
-      await importBackup(row.data)
-      rememberSeen(farmId, row.updatedAt)
-      localStorage.removeItem('fc:cloudConflict')
-      markBackedUp()
-      setConflictState(false)
-      toast(t('backup.restored'))
-    } catch { toast(t('cloud.failed')) } finally { setBusy(false) }
+  const syncNow = () => linked && run(() => getEngine().sync(linked.farmId))
+  const upload = () => userId && run(async () => { await getEngine().uploadFarm(userId); await refresh() }, t('sync.uploaded'))
+  const open = (fm: FarmMembership) => {
+    if (!userId || !confirm(t('sync.openWarning'))) return
+    void run(async () => { await getEngine().openFarm(fm.farm_id, fm.role, userId); nav('/') })
   }
-  const remove = async (farmId: string) => {
-    if (!confirm(t('common.confirm'))) return
-    try { await supabaseCloudApi.deleteFarm(farmId); rememberSeen(farmId, null); void refresh() } catch { toast(t('cloud.failed')) }
+  const remove = () => {
+    if (!linked || !confirm(t('sync.deleteConfirm'))) return
+    void run(async () => { await getEngine().deleteFarm(linked.farmId); nav('/') }, t('sync.deleted'))
   }
+
+  const localInCloud = !!s && farms?.some((fm) => fm.farm_id === s.farm.id)
+  const stateText = status.state === 'idle' ? (linked?.lastPulledAt ? t('sync.ok') : t('sync.idle')) : t(`sync.${status.state}`)
+  const stateTone = status.state === 'syncing' ? 'dim' : status.state === 'ok' || status.state === 'idle' ? 'ok' : status.state === 'offline' ? 'warn' : 'bad'
+  const last = status.at ?? linked?.lastPulledAt
 
   return (
     <div className="page stack">
-      <PageHead title={t('cloud.title')} back />
-      {!cloud.ready ? null : !signedIn ? (
+      <PageHead title={t('sync.title')} back />
+      {!cloud.ready ? null : !session ? (
         <div className="card">
-          <p className="muted small" style={{ marginTop: 0 }}>{t('cloud.intro')}</p>
+          <p className="muted small" style={{ marginTop: 0 }}>{t('sync.intro')}</p>
           <Field label={t('cloud.email')}><Input type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={sent} /></Field>
           {!sent ? (
             <button className="btn primary block" disabled={busy || !/.+@.+\..+/.test(email)} onClick={send}>{t('cloud.sendCode')}</button>
@@ -89,47 +90,62 @@ export default function Cloud({ s, cloud }: PageProps & { cloud: CloudState }) {
         <>
           <div className="card">
             <div className="row between">
-              <div className="grow"><div className="muted small">{t('cloud.signedInAs')}</div><div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{cloud.session?.user.email}</div></div>
+              <div className="grow"><div className="muted small">{t('cloud.signedInAs')}</div><div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{session.user.email}</div></div>
               <button className="btn" onClick={() => signOut()}>{t('cloud.signOut')}</button>
             </div>
           </div>
 
-          {conflict && (
-            <div className="card" style={{ borderColor: 'var(--red)' }}>
-              <h2 style={{ color: 'var(--red)' }}>{t('cloud.conflictTitle')}</h2>
-              <p className="muted small">{t('cloud.conflictBody')}</p>
-              <div className="btn-row">
-                <button className="btn primary" disabled={busy} onClick={() => download(s.farm.id)}>{t('cloud.download')}</button>
-                <button className="btn danger" disabled={busy} onClick={() => doUpload(true)}>{t('cloud.overwrite')}</button>
+          {linked && s && (
+            <div className="card">
+              <div className="row between">
+                <h2 style={{ margin: 0 }}>{t('sync.status')}</h2>
+                <Pill tone={stateTone}>{stateText}</Pill>
               </div>
+              <p className="muted small">{t('sync.linkedAs', { name: s.farm.name, role: t(`sync.${linked.role}`) })}</p>
+              <div className="muted small">{t('sync.lastSync')}: {last ? new Date(last).toLocaleString() : t('sync.never')}</div>
+              {status.message && status.state !== 'ok' && status.state !== 'syncing' && <div className="small neg" style={{ marginTop: 6, overflowWrap: 'anywhere' }}>{status.message}</div>}
+              {status.rejected && <div className="small" style={{ marginTop: 6 }}>{t('sync.rejected', { count: status.rejected.length })}</div>}
+              <button className="btn primary block" style={{ marginTop: 10 }} disabled={busy || status.state === 'syncing'} onClick={syncNow}>{status.state === 'syncing' ? t('sync.syncing') : t('sync.syncNow')}</button>
             </div>
           )}
 
-          <div className="card">
-            <div className="muted small">{t('cloud.lastUpload')}: {last ? new Date(last).toLocaleString() : t('cloud.never')}</div>
-            <label className="row" style={{ margin: '10px 0' }}>
-              <input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); setAutoBackup(e.target.checked) }} /> {t('cloud.auto')}
-            </label>
-            <button className="btn primary block" disabled={busy} onClick={() => doUpload(false)}>{busy ? t('cloud.uploading') : t('cloud.upload')}</button>
-          </div>
+          {linked && s && linked.role === 'owner' && <Members farmId={linked.farmId} api={getEngine().api} selfId={session.user.id} />}
 
-          <div className="card pad0">
-            <div className="muted small" style={{ padding: '10px 14px 0' }}>{t('cloud.farms')}</div>
-            {farms.length === 0 ? <div className="empty">{t('common.empty')}</div> : (
+          {!linked && s && farms && !localInCloud && (
+            <div className="card">
+              <h2>{t('sync.uploadTitle')}</h2>
+              <p className="muted small">{t('sync.uploadBody')}</p>
+              <button className="btn primary block" disabled={busy} onClick={upload}>{busy ? t('sync.syncing') : t('sync.upload')}</button>
+            </div>
+          )}
+
+          {farms && farms.length === 0 && (
+            <div className="banner warn"><span className="grow">{t('sync.noFarms')} {t('sync.askOwner', { email: session.user.email })}</span></div>
+          )}
+
+          {farms && farms.length > 0 && (
+            <div className="card pad0">
+              <div className="muted small" style={{ padding: '10px 14px 0' }}>{t('sync.farms')}</div>
               <ul className="list">
-                {farms.map((fm) => (
-                  <li key={fm.farmId}>
-                    <div className="grow">
-                      <div className="title">{fm.name} {fm.farmId === s.farm.id && <Pill tone="ok">{t('cloud.thisFarm')}</Pill>}</div>
-                      <div className="meta">{new Date(fm.updatedAt).toLocaleString()}</div>
-                    </div>
-                    <button className="btn" style={{ minHeight: 36 }} disabled={busy} onClick={() => download(fm.farmId)}>{t('cloud.openFarm')}</button>
-                    <button className="btn ghost" style={{ minHeight: 36, color: 'var(--red)' }} disabled={busy} onClick={() => remove(fm.farmId)}>✕</button>
-                  </li>
-                ))}
+                {farms.map((fm) => {
+                  const here = linked?.farmId === fm.farm_id
+                  return (
+                    <li key={fm.farm_id}>
+                      <div className="grow">
+                        <div className="title">{fm.name} {here && <Pill tone="ok">{t('sync.thisPhone')}</Pill>}</div>
+                        <div className="meta">{t(`sync.${fm.role}`)} · {fm.currency}</div>
+                      </div>
+                      {!here && <button className="btn" style={{ minHeight: 36 }} disabled={busy} onClick={() => open(fm)}>{t('sync.open')}</button>}
+                    </li>
+                  )
+                })}
               </ul>
-            )}
-          </div>
+            </div>
+          )}
+
+          {linked && s && linked.role === 'owner' && (
+            <button className="btn danger block" disabled={busy} onClick={remove}>{t('sync.deleteFarm')}</button>
+          )}
         </>
       )}
     </div>

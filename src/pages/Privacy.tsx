@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { Field, Input, PageHead } from '../components/ui'
-import { rememberSeen } from '../cloud/sync'
+import { deleteFarmEverywhere } from '../sync'
 import { clearLocalPrefs, wipeAllTables } from '../db/wipe'
 import type { CloudState } from '../hooks/useCloud'
 import { useToast } from '../hooks/useToast'
 import { savedLanguage, setLanguage } from '../i18n'
 
-export default function Privacy({ s, cloud }: PageProps & { cloud: CloudState }) {
+export default function Privacy({ cloud }: PageProps & { cloud: CloudState }) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const toast = useToast()
@@ -33,11 +33,11 @@ export default function Privacy({ s, cloud }: PageProps & { cloud: CloudState })
     if (!confirm(t('onboard.deleteCloudConfirm'))) return
     setBusy(true)
     try {
+      await deleteFarmEverywhere()
       const m = await import('../cloud/supabase')
-      await m.supabaseCloudApi.deleteFarm(s.farm.id)
-      rememberSeen(s.farm.id, null)
       await m.signOut()
       toast(t('onboard.deleted'))
+      nav('/', { replace: true })
     } catch { toast(t('cloud.failed')) } finally { setBusy(false) }
   }
 

@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { Money, Tile } from '../components/ui'
 import { backupOverdue } from '../db/backup'
-import { cloudConflict } from '../hooks/useCloud'
+import { OwnerOnly } from '../components/OwnerOnly'
+import { SyncStatusLine } from '../components/SyncStatusLine'
 import type { TargetSummary } from '../calc/summary'
 import { dateShort, money } from '../lib/format'
 import { dueHealthItems, type DueItem } from '../calc/health'
@@ -30,12 +31,7 @@ export default function Home({ s, f }: PageProps) {
       <div className="page-head"><h1>{s.farm.name}</h1></div>
 
       <DemoBanner s={s} />
-      {cloudConflict() && (
-        <div className="banner warn">
-          <span className="grow">{t('cloud.conflictBanner')}</span>
-          <Link to="/more/cloud" className="btn">{t('cloud.title')}</Link>
-        </div>
-      )}
+      <SyncStatusLine />
       {hasAny && backupOverdue() && (
         <div className="banner warn">
           <span className="grow">{t('home.backupDue')}</span>
@@ -46,8 +42,8 @@ export default function Home({ s, f }: PageProps) {
       <div className="tiles">
         <Tile label={t('home.headcount')} value={f.activeAnimals} sub={t('home.animals')} />
         <Tile label={t('animals.batches')} value={f.activeBatches} sub={`${f.activeBirds} ${t('home.birds')}`} />
-        <Tile label={t('home.profit')} value={<Money v={f.totalProfit} />}
-          sub={<>{t('home.revenue')} {money(f.totalRevenue)} · {t('home.cost')} {money(f.totalCost)}</>} />
+        <OwnerOnly><Tile label={t('home.profit')} value={<Money v={f.totalProfit} />}
+          sub={<>{t('home.revenue')} {money(f.totalRevenue)} · {t('home.cost')} {money(f.totalCost)}</>} /></OwnerOnly>
         <div className="tile">
           <div className="label">{t('home.todayFeed')}</div>
           <div className="stack" style={{ marginTop: 6 }}>
@@ -79,7 +75,7 @@ export default function Home({ s, f }: PageProps) {
       )}
 
       <OnTrackHome s={s} f={f} />
-      {hasAny && <SellSignalHome s={s} />}
+      <OwnerOnly>{hasAny && <SellSignalHome s={s} />}</OwnerOnly>
 
       {due.length > 0 && (
         <div className="card pad0">
@@ -117,7 +113,7 @@ export default function Home({ s, f }: PageProps) {
           prefill={{ type: doing.log.type, name: doing.log.name, repeatDays: doing.log.nextDueDate ? Math.max(0, Math.round((new Date(doing.log.nextDueDate).getTime() - new Date(doing.log.date).getTime()) / 86400000)) : 0 }} />
       )}
 
-      {(f.best || f.worst) && (
+      <OwnerOnly>{(f.best || f.worst) && (
         <div className="card pad0">
           <ul className="list">
             {f.best && (
@@ -134,7 +130,7 @@ export default function Home({ s, f }: PageProps) {
             )}
           </ul>
         </div>
-      )}
+      )}</OwnerOnly>
     </div>
   )
 }

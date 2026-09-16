@@ -2,16 +2,20 @@ import { useTranslation } from 'react-i18next'
 import type { Snapshot } from '../calc/snapshot'
 import { dateShort, money, num } from '../lib/format'
 import { Empty } from './ui'
+import { feedCoster } from '../calc/feed'
+import { useIsOwner } from '../sync/role'
 
 interface Ev { date: string; text: string; amt?: string; key: string }
 
 export function Timeline({ s, type, id }: { s: Snapshot; type: 'animal' | 'batch'; id: string }) {
   const { t } = useTranslation()
+  const isOwner = useIsOwner()
+  const costOf = feedCoster(s)
   const ev: Ev[] = []
   const feedName = (fid: string) => s.feedItems.find((f) => f.id === fid)?.name ?? '?'
   const penName = (pid?: string) => s.pens.find((p) => p.id === pid)?.name ?? t('common.none')
   for (const l of s.feedLogs) if (l.targetType === type && l.targetId === id)
-    ev.push({ key: l.id, date: l.date, text: `${t(`session.${l.session}`)} · ${feedName(l.feedItemId)} ${num(l.qty)}`, amt: money(-l.costAtLog) })
+    ev.push({ key: l.id, date: l.date, text: `${t(`session.${l.session}`)} · ${feedName(l.feedItemId)} ${num(l.qty)}`, amt: money(-costOf(l)) })
   for (const w of s.weightLogs) if (w.targetType === type && w.targetId === id)
     ev.push({ key: w.id, date: w.date, text: `${t('log.weight')} ${num(w.weightKg)} kg${w.method === 'estimate' ? ` (${t('log.estimate')})` : ''}` })
   for (const o of s.outputLogs) if (o.targetType === type && o.targetId === id)
@@ -42,6 +46,7 @@ export function Timeline({ s, type, id }: { s: Snapshot; type: 'animal' | 'batch
   }
   if (type === 'batch') for (const b of s.batchEvents) if (b.batchId === id)
     ev.push({ key: b.id, date: b.date, text: `${t(`batchEvent.${b.type}`)} ${b.count}${b.totalWeightKg ? ` · ${num(b.totalWeightKg)} kg` : ''}`, amt: b.price ? money(b.price) : undefined })
+  if (!isOwner) for (const e of ev) e.amt = undefined // workers never see amounts
   ev.sort((a, b) => b.date.localeCompare(a.date))
   if (!ev.length) return <Empty text={t('detail.noData')} />
   return (

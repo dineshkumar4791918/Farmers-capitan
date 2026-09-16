@@ -2,6 +2,7 @@ import type { Snapshot, Target } from './snapshot'
 import { allTargets, targetKey } from './snapshot'
 import { countOn, currentCount, daysOnFarm, headDays, targetsInPenOn, weightedHeadDays, weightedHeadDaysInPen } from './headcount'
 import type { FeedLog, Session } from '../db/types'
+import { feedCoster } from './feed'
 
 export interface WeightPoint { date: string; kg: number }
 
@@ -76,6 +77,7 @@ export function allocateFeed(s: Snapshot, logs: FeedLog[], targets: Target[]): {
   const byTarget = new Map<string, FeedShare>()
   for (const t of targets) byTarget.set(targetKey(t.type, t.row.id), { feedCost: 0, feedQtyKg: 0 })
   const kgItems = new Set(s.feedItems.filter((f) => f.unit === 'kg').map((f) => f.id))
+  const costOf = feedCoster(s)
   let unallocatedCost = 0
   for (const log of logs) {
     const isKg = kgItems.has(log.feedItemId)
@@ -83,17 +85,17 @@ export function allocateFeed(s: Snapshot, logs: FeedLog[], targets: Target[]): {
       const members = targetsInPenOn(s, log.targetId, log.date, targets)
       const counts = members.map((m) => countOn(s, m, log.date))
       const total = counts.reduce((a, b) => a + b, 0)
-      if (total === 0) { unallocatedCost += log.costAtLog; continue }
+      if (total === 0) { unallocatedCost += costOf(log); continue }
       members.forEach((m, i) => {
         const a = byTarget.get(targetKey(m.type, m.row.id))!
         const share = counts[i] / total
-        a.feedCost += log.costAtLog * share
+        a.feedCost += costOf(log) * share
         if (isKg) a.feedQtyKg += log.qty * share
       })
     } else {
       const a = byTarget.get(targetKey(log.targetType, log.targetId))
-      if (!a) { unallocatedCost += log.costAtLog; continue }
-      a.feedCost += log.costAtLog
+      if (!a) { unallocatedCost += costOf(log); continue }
+      a.feedCost += costOf(log)
       if (isKg) a.feedQtyKg += log.qty
     }
   }
@@ -120,12 +122,12 @@ export function computeFarm(s: Snapshot): FarmSummary {
       const members = targetsInPenOn(s, h.targetId, h.date, targets)
       const counts = members.map((m) => countOn(s, m, h.date))
       const total = counts.reduce((a, b) => a + b, 0)
-      if (total === 0) { unallocatedExpense += h.cost; continue }
-      members.forEach((m, i) => { get(m.type, m.row.id)!.healthCost += h.cost * (counts[i] / total) })
+      if (total === 0) { unallocatedExpense += (h.cost ?? 0); continue }
+      members.forEach((m, i) => { get(m.type, m.row.id)!.healthCost += (h.cost ?? 0) * (counts[i] / total) })
     } else {
       const a = get(h.targetType, h.targetId)
-      if (a) a.healthCost += h.cost
-      else unallocatedExpense += h.cost
+      if (a) a.healthCost += (h.cost ?? 0)
+      else unallocatedExpense += (h.cost ?? 0)
     }
   }
 
@@ -206,7 +208,8 @@ function summarize(s: Snapshot, t: Target, a: Acc): TargetSummary {
     id: t.row.id,
     species: t.row.species,
     daysOnFarm: daysOnFarm(t, s.today),
-    purchasePrice: t.row.purchasePrice,
+    // Missing on a worker's phone (the server strips money): treated as 0, never shown there.
+    purchasePrice: t.row.purchasePrice ?? 0,
     feedCost: a.feedCost,
     feedQtyKg: a.feedQtyKg,
     healthCost: a.healthCost,

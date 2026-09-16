@@ -14,6 +14,7 @@ import { db } from '../db/db'
 import type { Animal, ExitType } from '../db/types'
 import { dateShort, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
+import { OwnerOnly } from '../components/OwnerOnly'
 
 export default function AnimalDetail({ s, f }: PageProps) {
   const { t } = useTranslation()
@@ -34,7 +35,7 @@ export default function AnimalDetail({ s, f }: PageProps) {
 
   return (
     <div className="page stack">
-      <PageHead title={a.tagNo} back right={<button className="btn ghost" onClick={() => nav(`/animals/${id}/edit`)}>{t('common.edit')}</button>} />
+      <PageHead title={a.tagNo} back right={<OwnerOnly><button className="btn ghost" onClick={() => nav(`/animals/${id}/edit`)}>{t('common.edit')}</button></OwnerOnly>} />
       <div className="card">
         <div className="row between">
           <div>
@@ -52,9 +53,10 @@ export default function AnimalDetail({ s, f }: PageProps) {
         <Tile label={t('animals.lastWeight')} value={sum.lastWeight ? `${num(sum.lastWeight.kg)} kg` : '–'} sub={sum.weightGainedKg !== undefined ? `${t('detail.weightGained')} ${num(sum.weightGainedKg)} kg` : t('animals.noWeight')} />
         <Tile label={t('detail.adg')} value={sum.adgKg !== undefined ? `${num(sum.adgKg * 1000, 0)} g` : '–'} sub={sum.adgKg !== undefined ? `/ ${t('common.day')}` : undefined} />
         <Tile label={t('detail.fcr')} value={sum.fcr !== undefined ? num(sum.fcr, 2) : '–'} sub={t('detail.fcrHint')} />
-        <Tile label={t('animals.profit')} value={<Money v={sum.profitAfter} sign />} sub={<>{t('detail.profitBefore')}: <Money v={sum.profitBefore} sign /></>} />
+        <OwnerOnly><Tile label={t('animals.profit')} value={<Money v={sum.profitAfter} sign />} sub={<>{t('detail.profitBefore')}: <Money v={sum.profitBefore} sign /></>} /></OwnerOnly>
       </div>
 
+      <OwnerOnly>
       {a.status === 'active' && <SellSignalCard s={s} animal={a} signal={sellSignals.get(id)} />}
 
       <div className="card">
@@ -69,6 +71,7 @@ export default function AnimalDetail({ s, f }: PageProps) {
         <div className="row between" style={{ marginTop: 10 }}><span className="muted">{t('detail.feedKg')}</span><span>{num(sum.feedQtyKg)} kg</span></div>
         <div className="row between"><span className="muted">{t('detail.revenue')}</span><span>{t('detail.outputs')} <Money v={sum.outputRevenue} /> · {t('detail.sale')} <Money v={sum.saleRevenue} /></span></div>
       </div>
+      </OwnerOnly>
 
       {a.status === 'active' && (
         <div className="stack">
@@ -80,14 +83,14 @@ export default function AnimalDetail({ s, f }: PageProps) {
             <button className="btn" onClick={() => setSheet('health')}>{t('health.log')}</button>
             <button className="btn" onClick={() => setSheet('pen')}>{t('detail.movePen')}</button>
           </div>
-          {a.sex === 'female' && (
+          <OwnerOnly>{a.sex === 'female' && (
             <div className="btn-row">
               {!pregnancy && <button className="btn" onClick={() => setSheet('mating')}>{t('breeding.mating')}</button>}
               <button className="btn" onClick={() => setSheet('birth')}>{t('breeding.birth')}</button>
               {pregnancy && <button className="btn" onClick={markFailed}>{t('breeding.markFailed')}</button>}
             </div>
           )}
-          <button className="btn danger block" onClick={() => setSheet('exit')}>{t('detail.exit')}</button>
+          <button className="btn danger block" onClick={() => setSheet('exit')}>{t('detail.exit')}</button></OwnerOnly>
         </div>
       )}
 
@@ -169,10 +172,10 @@ function ExitSheet({ s, a, lastKg, open, onClose }: { s: PageProps['s']; a: Anim
               ? <Field label={t('exit.basis')}><Select value={basis} onChange={(e) => setBasis(e.target.value as 'live' | 'carcass')} options={[{ value: 'live', label: t('exit.liveBasis') }, { value: 'carcass', label: t('exit.carcass') }]} /></Field>
               : <div />}
           </div>
-          <div className="field-row">
+          <OwnerOnly><div className="field-row">
             <Field label={`${t('exit.rate')} (${s.farm.currency})`}><NumberInput value={rate} onChange={(e) => setRate(e.target.value)} /></Field>
             <Field label={`${t('exit.price')} (${s.farm.currency})`}><NumberInput value={price} placeholder={computed !== undefined ? num(computed, 0) : ''} onChange={(e) => setPrice(e.target.value)} /></Field>
-          </div>
+          </div></OwnerOnly>
         </>
       )}
       <Field label={t('common.notes')}><Input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>

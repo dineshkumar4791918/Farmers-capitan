@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PageProps } from '../App'
 import { Empty, Field, Input, PageHead, Sheet } from '../components/ui'
-import { db, newId } from '../db/db'
+import { db, newId, softDelete } from '../db/db'
 import type { Pen } from '../db/types'
 import { countOn } from '../calc/headcount'
 import { allTargets } from '../calc/snapshot'
@@ -20,7 +20,7 @@ export default function Pens({ s }: PageProps) {
   }
   const remove = async () => {
     if (!edit?.id || heads(edit.id) > 0 || !confirm(t('common.confirm'))) return
-    await db.pens.delete(edit.id); setEdit(null)
+    await softDelete('pens', edit.id); setEdit(null)
   }
   return (
     <div className="page stack">

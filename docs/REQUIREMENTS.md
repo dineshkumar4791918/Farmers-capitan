@@ -53,7 +53,7 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 
 17. **Reports**: period filter, revenue / cost / profit for the period, monthly cash-flow chart (cash basis), profit ranking across animals and batches, feed used, milk and eggs, batch mortality. Weight curve on each animal and batch.
 18. **Export to CSV**: animals and batches summary, feed logs, output logs, and a money file with purchases, expenses and health. UTF-8 with BOM so Tamil opens correctly in spreadsheets.
-19. **Cloud backup with accounts** (optional, see CLOUD.md): email code sign-in, one document per farm, automatic upload after changes, conflict detection between two phones, several farms per account with "open on this phone".
+19. **Accounts, worker roles and record-level sync** (optional, see CLOUD.md and SYNC_DESIGN.md; replaces the phase-3 one-document backup): email code sign-in. The owner uploads the phone's farm once ("Upload this farm") and invites workers by email; a worker signs in and opens the farm on their phone (one farm per phone). Every phone keeps its full local database and works offline; in the background (at start, every 5 minutes, 20 s after a change, on reconnect, or "Sync now") changed records are pushed and pulled, the later edit wins per record, and deletions are soft (a `deletedAt` marker) so they reach every phone. Roles: an **owner** sees and edits everything; a **worker** logs feed, weights, outputs, health events, batch counts and pen moves, edits only what they logged, cannot delete, and never receives purchase or sale prices, feed purchases, expenses, market rates or any cost or profit figure. That rule is enforced by the server functions (money columns are removed from a worker's pull and refused in a worker's push) and mirrored in the app, which hides every money field, tile, report and setting for a worker and drops money fields from a worker's local writes. Feed logged on a worker's phone carries no cost; the owner's phone prices it from the feed purchases on or before the log date. Owner controls: members list, invite, cancel invite, remove member, delete the farm from the cloud. File backup and restore stay as they were (restoring unlinks the phone).
 
 ### Phase 4 – decisions (see PRODUCT_PLAN.md)
 
@@ -68,7 +68,7 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 
 ### Later
 
-24. Farm workers with limited access (needs record-level sync and roles).
+24. Finer roles than owner and worker (for example a read-only accountant).
 25. Photos in cloud and file backups.
 
 ## 4. Formulas

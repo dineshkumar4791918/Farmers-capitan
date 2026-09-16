@@ -31,7 +31,7 @@ Docs: [Product plan](docs/PRODUCT_PLAN.md) · [Requirements](docs/REQUIREMENTS.m
 
 - Reports: monthly cash-flow chart, profit ranking, feed used, milk and eggs, batch mortality, weight curves
 - CSV export of animals, feed logs, output logs and money records
-- Optional cloud backup with email sign-in, automatic upload, two-phone conflict detection and several farms per account. Setup in [docs/CLOUD.md](docs/CLOUD.md)
+- Optional cloud sync with email sign-in: the owner and the farm's workers use the same farm from several phones, offline first, with changed records exchanged in the background and the later edit winning per record. A worker logs feed, weights, outputs, health and batch counts and never receives a price, cost or profit figure (enforced by the server, not only hidden). Setup in [docs/CLOUD.md](docs/CLOUD.md), design in [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md)
 
 ## Distribution
 
@@ -56,7 +56,7 @@ npm run cap:sync   # build and copy into the Android project (docs/PLAY_STORE.md
 The repository is linked to the Vercel project `farmers-capitan`. Every push to
 `main` deploys to production; every push to another branch gets a preview URL.
 Framework preset Vite, build `npm run build`, output `dist`, no environment
-variables required. Optional cloud backup needs the two variables described in
+variables required. Optional cloud sync needs the two variables described in
 [docs/CLOUD.md](docs/CLOUD.md).
 
 On a phone, open the deployed URL and use the browser menu **Add to Home screen**
