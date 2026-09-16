@@ -109,11 +109,17 @@ export default function Feed({ s }: PageProps) {
                   {st.item.name} {low && <Pill tone="bad">{t('feed.low')}</Pill>}
                 </div>
                 {isOwner ? (
-                  <div className="muted small">
-                    {t('feed.stock')}: {num(st.stockQty)} {t(`units.${st.item.unit}`)} ·{' '}
-                    {st.costPerUnit ? `${money(st.costPerUnit)} / ${t(`units.${st.item.unit}`)}` : t('feed.never')}
-                    {' · '}
-                    {st.daysLeft !== null ? `${num(st.daysLeft, 0)} ${t('feed.daysLeft')}` : t('feed.noUsage')}
+                  // Three facts, two lines (item 12): the quantity on hand leads, the price and
+                  // the days of cover follow. On one 360 px line the days left fell off the end.
+                  <div className="feed-stock">
+                    <div className="qty">
+                      {t('feed.stock')}: {num(st.stockQty)} {t(`units.${st.item.unit}`)}
+                    </div>
+                    <div className="rest">
+                      {st.costPerUnit ? `${money(st.costPerUnit)} / ${t(`units.${st.item.unit}`)}` : t('feed.never')}
+                      {' · '}
+                      {st.daysLeft !== null ? `${num(st.daysLeft, 0)} ${t('feed.daysLeft')}` : t('feed.noUsage')}
+                    </div>
                   </div>
                 ) : (
                   // Workers see quantities only: no purchases, no cost per unit.

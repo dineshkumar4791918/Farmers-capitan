@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { Empty, PageHead, RowBody, Seg } from '../components/ui'
-import { HealthSheet, OutputSheet } from '../components/sheets'
+import { OutputSheet } from '../components/sheets'
+import { healthLogPath } from '../components/HealthFields'
 import { defaultSession, FeedForm, type FeedTarget } from '../components/FeedForm'
 import { entryText, LogEditor, useLogAuthor } from '../components/LogEditor'
 import { PendingLine } from '../components/SyncStatusLine'
@@ -24,6 +25,7 @@ export default function Log({ s }: PageProps) {
   const [params, setParams] = useSearchParams()
   const m = params.get('mode')
   const mode: Mode = m === 'output' || m === 'health' || m === 'today' ? m : 'feed'
+  const nav = useNavigate()
   const [target, setTarget] = useState<Pick | null>(null)
   const targets = useMemo(() => allTargets(s).filter((x) => countOn(s, x, s.today) > 0), [s])
 
@@ -72,6 +74,10 @@ export default function Log({ s }: PageProps) {
     return list
   }, [s, picks, mode])
 
+  // Health is six fields, so the tab does not open a sheet on the target: it goes to the
+  // full-screen health page (item 12), which comes back here when it is saved or cancelled.
+  const pick = (p: Pick) => (mode === 'health' ? nav(healthLogPath({ type: p.type, id: p.id })) : setTarget(p))
+
   const sess = defaultSession()
   const [day, setDay] = useState(s.today) // the day the Today tab shows (item 7)
   const dayCount = useMemo(() => entriesOn(s, day).length, [s, day])
@@ -117,7 +123,7 @@ export default function Log({ s }: PageProps) {
                       key={`${p.type}:${p.id}`}
                       type="button"
                       className={'chip' + (ok ? ' done' : '')}
-                      onClick={() => setTarget(p)}
+                      onClick={() => pick(p)}
                     >
                       {p.name}
                       {ok ? ' \u2713' : ''}
@@ -130,7 +136,7 @@ export default function Log({ s }: PageProps) {
           {picks.length > 0 && (
             <TargetList
               items={picks}
-              onPick={setTarget}
+              onPick={pick}
               done={(p) => mode === 'feed' && loggedToday.has(`${p.type}:${p.id}:${sess}`)}
             />
           )}
@@ -151,9 +157,6 @@ export default function Log({ s }: PageProps) {
       )}
       {target && mode === 'output' && target.type !== 'pen' && (
         <OutputSheet s={s} target={{ type: target.type, id: target.id }} open onClose={() => setTarget(null)} />
-      )}
-      {target && mode === 'health' && (
-        <HealthSheet s={s} target={{ type: target.type, id: target.id }} open onClose={() => setTarget(null)} />
       )}
     </div>
   )

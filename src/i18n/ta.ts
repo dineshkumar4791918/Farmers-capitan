@@ -84,6 +84,7 @@ export const ta: Translation = {
     hiddenDemo: 'மாதிரி பண்ணை',
     hiddenBackup: 'காப்பு நினைவூட்டல்',
     hiddenInstall: 'செயலியை நிறுவு',
+    hiddenRate: 'சந்தை விலை',
     showAll: 'அனைத்தையும் காட்டு ({{count}})',
   },
   animals: {

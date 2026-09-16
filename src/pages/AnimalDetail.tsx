@@ -15,7 +15,8 @@ import {
   Sheet,
   Tile,
 } from '../components/ui'
-import { HealthSheet, MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
+import { MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
+import { healthLogPath } from '../components/HealthFields'
 import { BirthSheet, MatingSheet } from '../components/BreedingSheets'
 import { offspringOf } from '../calc/breeding'
 import { targetProgress } from '../calc/target'
@@ -202,7 +203,7 @@ export default function AnimalDetail({ s, f }: PageProps) {
             </button>
           </div>
           <div className="btn-row">
-            <button className="btn" onClick={() => setSheet('health')}>
+            <button className="btn" onClick={() => nav(healthLogPath({ type: 'animal', id }))}>
               {t('health.log')}
             </button>
             <button className="btn" onClick={() => setSheet('pen')}>
@@ -283,7 +284,6 @@ export default function AnimalDetail({ s, f }: PageProps) {
       {sheet === 'output' && <OutputSheet s={s} target={{ type: 'animal', id }} open onClose={close} />}
       {sheet === 'pen' && <MovePenSheet s={s} target={{ type: 'animal', id }} current={a.penId} open onClose={close} />}
       {sheet === 'exit' && <ExitSheet s={s} a={a} lastKg={sum.lastWeight?.kg} open onClose={close} />}
-      {sheet === 'health' && <HealthSheet s={s} target={{ type: 'animal', id }} open onClose={close} />}
       {sheet === 'mating' && <MatingSheet s={s} mother={a} onClose={close} />}
       {sheet === 'birth' && <BirthSheet s={s} mother={a} breeding={pregnancy} onClose={close} />}
     </div>

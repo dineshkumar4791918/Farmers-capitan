@@ -146,17 +146,20 @@ export function NumberInput(props: InputHTMLAttributes<HTMLInputElement>) {
  * but the value is read back as dd/mm/yyyy: Chromium shows mm/dd/yyyy whatever the page
  * or element language says, so the reading is painted over the native text and hides
  * while the field has focus. Drop-in for a bare <input type="date"> inside <Field>.
+ *
+ * The reading is drawn by CSS from `data-view` (`.datefield::after` in styles.css), not by a
+ * span in the markup: a span sat inside the wrapping `<label class="field">` and joined its
+ * `textContent`, so the label read "Datedd/mm/yyyy" and every test matching the label's text
+ * had to loosen to a prefix. Generated content is outside the text content and outside the
+ * accessible tree, so the label reads "Date" again while the pixels are unchanged.
  */
 export function DateField(props: InputHTMLAttributes<HTMLInputElement>) {
   const { value, className, ...rest } = props
   const iso = typeof value === 'string' ? value : ''
   const shown = dateDisplay(iso)
   return (
-    <div className="datefield">
+    <div className="datefield" data-view={shown || 'dd/mm/yyyy'} data-empty={shown ? undefined : ''}>
       <input type="date" className={className} value={value} {...rest} />
-      <span className={'datefield-view' + (shown ? '' : ' empty')} aria-hidden="true">
-        {shown || 'dd/mm/yyyy'}
-      </span>
     </div>
   )
 }

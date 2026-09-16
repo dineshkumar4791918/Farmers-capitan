@@ -82,6 +82,7 @@ export const en = {
     hiddenDemo: 'Demo farm',
     hiddenBackup: 'Backup reminder',
     hiddenInstall: 'Install this app',
+    hiddenRate: 'Market rate',
     showAll: 'Show all ({{count}})',
   },
   animals: {

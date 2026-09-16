@@ -1,17 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { db } from '../db/db'
-import {
-  findDuplicateOutput,
-  findDuplicateWeight,
-  saveHealthLog,
-  saveOutputLog,
-  savePenMove,
-  saveWeightLog,
-} from '../db/logs'
+import { findDuplicateOutput, findDuplicateWeight, saveOutputLog, savePenMove, saveWeightLog } from '../db/logs'
 import type { Snapshot } from '../calc/snapshot'
 import {
-  HEALTH_TYPES,
   type HealthLog,
   type OutputLog,
   type OutputType,
@@ -21,9 +13,9 @@ import {
   type TargetType,
   type WeightLog,
 } from '../db/types'
-import { addDays } from '../calc/dates'
-import { dateShort, fromPaise, num } from '../lib/format'
-import { DateField, Field, Input, NumberInput, Select, Sheet } from './ui'
+import { fromPaise, num } from '../lib/format'
+import { DateField, Field, NumberInput, Select, Sheet } from './ui'
+import { useHealthLogForm, type HealthPrefill } from './HealthFields'
 import { toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { useBusy } from '../hooks/useBusy'
@@ -472,13 +464,12 @@ export function MovePenSheet({
   )
 }
 
-const REPEAT_OPTIONS = [0, 7, 14, 21, 30, 60, 90, 180, 365]
-
-function repeatDaysOf(log: HealthLog): number {
-  if (!log.nextDueDate) return 0
-  return Math.max(0, Math.round((new Date(log.nextDueDate).getTime() - new Date(log.date).getTime()) / 86400000))
-}
-
+/**
+ * Correcting a health entry that already exists, opened from the Log editor on a timeline row.
+ * A *new* entry is a full-screen page (`/health/:targetType/:targetId`, item 12: six fields);
+ * this stays a sheet because it is a correction opened on top of the list being read, and it
+ * shares every field and the write itself with that page (HealthFields.tsx).
+ */
 export function HealthSheet({
   s,
   target,
@@ -493,90 +484,17 @@ export function HealthSheet({
   target: { type: TargetType; id: string }
   open: boolean
   onClose: () => void
-  prefill?: { type: HealthLog['type']; name: string; repeatDays?: number }
+  prefill?: HealthPrefill
   existing?: HealthLog
   onDelete?: () => void
   note?: string
 }) {
   const { t } = useTranslation()
-  const toast = useToast()
-  const [date, setDate] = useState(existing?.date ?? s.today)
-  const [type, setType] = useState<HealthLog['type']>(existing?.type ?? prefill?.type ?? 'deworm')
-  const [name, setName] = useState(existing?.name ?? prefill?.name ?? '')
-  const [cost, setCost] = useState(existing?.cost ? fromPaise(existing.cost) : '')
-  const [repeat, setRepeat] = useState<number>(existing ? repeatDaysOf(existing) : (prefill?.repeatDays ?? 0))
-  const [notes, setNotes] = useState(existing?.notes ?? '')
-  const [busy, run] = useBusy()
-  const nextDue = repeat > 0 ? addDays(date, repeat) : undefined
-  const save = () =>
-    run(async () => {
-      if (!name.trim()) return
-      await saveHealthLog(
-        db,
-        {
-          farmId: s.farm.id,
-          date,
-          targetType: target.type,
-          targetId: target.id,
-          type,
-          name: name.trim(),
-          cost: toPaise(cost || 0),
-          nextDueDate: nextDue,
-          notes: notes.trim() || undefined,
-        },
-        { replaceId: existing?.id },
-      )
-      toast(t(existing ? 'logs.updated' : 'log.saved'))
-      onClose()
-    })
+  const { fields, save, busy, canSave } = useHealthLogForm({ s, target, prefill, existing, onSaved: onClose })
   return (
     <Sheet open={open} onClose={onClose} title={existing ? t('logs.editTitle') : t('health.log')}>
-      <div className="field-row">
-        <Field label={t('health.type')}>
-          <Select
-            value={type}
-            onChange={(e) => setType(e.target.value as HealthLog['type'])}
-            options={HEALTH_TYPES.map((x) => ({ value: x, label: t(`health.${x}`) }))}
-          />
-        </Field>
-        <Field label={t('common.date')}>
-          <DateField value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
-        </Field>
-      </div>
-      <Field label={t('health.name')}>
-        <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder={t('health.nameEg')} />
-      </Field>
-      <div className="field-row">
-        <OwnerOnly fallback={<div />}>
-          <Field label={`${t('health.cost')} (${s.farm.currency})`}>
-            <NumberInput value={cost} onChange={(e) => setCost(e.target.value)} />
-          </Field>
-        </OwnerOnly>
-        <Field
-          label={t('health.repeatIn')}
-          hint={nextDue ? `${t('health.nextDue')}: ${dateShort(nextDue)}` : undefined}
-        >
-          <Select
-            value={String(repeat)}
-            onChange={(e) => setRepeat(parseInt(e.target.value, 10))}
-            options={(REPEAT_OPTIONS.includes(repeat)
-              ? REPEAT_OPTIONS
-              : [...REPEAT_OPTIONS, repeat].sort((a, b) => a - b)
-            ).map((d) => ({ value: String(d), label: d === 0 ? t('health.none') : `${d} ${t('health.days')}` }))}
-          />
-        </Field>
-      </div>
-      <Field label={t('common.notes')}>
-        <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </Field>
-      <SheetActions
-        busy={busy}
-        disabled={!name.trim()}
-        onCancel={onClose}
-        onSave={save}
-        onDelete={onDelete}
-        note={note}
-      />
+      {fields}
+      <SheetActions busy={busy} disabled={!canSave} onCancel={onClose} onSave={save} onDelete={onDelete} note={note} />
     </Sheet>
   )
 }
