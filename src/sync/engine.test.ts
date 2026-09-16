@@ -72,6 +72,29 @@ describe('sync engine against the in-memory server', () => {
     void softDelete // the app's helper does the same update on the app database
   })
 
+  it('health schedules travel on the farm row; "Reset to defaults" on one phone clears them on the other (item 8)', async () => {
+    const s = server()
+    const db1 = freshDb('h1'), db2 = freshDb('h2')
+    const p1 = new SyncEngine(db1, s.as(OWNER), { isOnline: () => true, log: () => {} })
+    const p2 = new SyncEngine(db2, s.as(OWNER), { isOnline: () => true, log: () => {} })
+    const rows = [{ id: 'x', species: 'goat' as const, type: 'vaccine' as const, name: 'PPR', firstDueDays: 150, basis: 'birth' as const, repeatDays: 365 }]
+    await db1.farms.add({ id: 'f', name: 'Farm', currency: 'INR', language: 'en', speciesWeights: {}, createdAt: '2026-01-01T00:00:00.000Z', healthSchedules: rows })
+    await p1.uploadFarm(OWNER.id)
+    await p2.openFarm('f', 'owner', OWNER.id)
+    expect((await db2.farms.get('f'))!.healthSchedules).toEqual(rows)
+
+    // Phone 2 switches the farm to "no schedules"; phone 1 sees [] (not the defaults).
+    await sleep(5); await db2.farms.update('f', { healthSchedules: [] })
+    await sleep(5); await p2.sync('f'); await p1.sync('f')
+    expect((await db1.farms.get('f'))!.healthSchedules).toEqual([])
+
+    // Phone 1 resets to the built-in defaults; phone 2 must fall back too (null on the server, absent locally).
+    await sleep(5); await db1.farms.update('f', { healthSchedules: undefined })
+    await sleep(5); await p1.sync('f'); await p2.sync('f')
+    expect(s.farms.get('f')!.tables.get('farms')!.get('f')!.health_schedules).toBeNull()
+    expect('healthSchedules' in (await db2.farms.get('f'))!).toBe(false)
+  })
+
   it('reports offline, privilege and generic errors in its status and runs one sync at a time', async () => {
     const s = server()
     const db1 = freshDb('s1')
