@@ -131,6 +131,41 @@ Reason: strangers must succeed without the owner's help.
 - Done when: a person who has never seen the app sets up a farm and logs a
   feed session without asking a question, observed once.
 
+### 6. Logging that can be corrected and trusted, offline first
+
+Reason: the live two-phone test on 2026-09-16 showed the flow works but has no
+way to fix a wrong entry, no duplicate warning, no author, and no per-entry
+sync state. Offline first with automatic sync when online is a product rule,
+not an option, so this item also hardens the scheduler.
+
+- **Today tab** on the Log screen: every entry logged today across all log
+  types (feed, weight, milk and eggs, deaths and batch events, health, pen
+  moves), newest first, with target, quantity, session, who logged it, and a
+  pending / synced / failed mark per entry.
+- **Edit and delete** any log entry from Today and from every timeline row.
+  Owners may edit anything; workers only entries they created (the server
+  already enforces this; the UI must not offer more). Delete is a soft delete
+  and syncs like any other change.
+- **Duplicate check on save**: same target, same session, same day shows the
+  existing entry and offers Replace or Add anyway.
+- **Double-tap guard**: every save button disables while the write runs; a
+  second tap within a second is ignored. Applies to all log sheets.
+- **Author on every timeline row** when the farm is linked to the cloud
+  (email or "you"; workers see "owner" / their own name only).
+- **Auto-sync hardening**: sync also when the app returns to the foreground
+  (visibilitychange), immediately on the `online` event (already), and with
+  retry and exponential backoff after a failure (30 s, 1 min, 2 min, capped at
+  5 min) instead of waiting for the next timer. A visible count of entries
+  waiting to sync on Home and on the Log screen when offline or failing. The
+  app never blocks any action on connectivity.
+- Done when: a worker logs the wrong quantity, sees it under Today, corrects
+  it, and the owner's device shows the corrected value with the worker's name
+  after a sync (fake-server test plus a live check); a double tap on save
+  creates one row (test); a repeat log for the same animal and session shows
+  the duplicate prompt (render check); with the network cut, a log saves, shows
+  as waiting, and syncs by itself when the network returns without any tap
+  (engine test with a fake offline flag plus a render check).
+
 ### Deferred (not scheduled)
 
 - **Rations / prepared feed** (soaked and sprouted grain). Record dry inputs
@@ -148,7 +183,8 @@ Reason: strangers must succeed without the owner's help.
 
 ## Status (2026-09-16)
 
-All five items are merged to `main`. Done lines verified by tests and browser
+Items 1–5 are merged to `main`; item 4's live round trip was verified on the
+real server (owner and worker, both directions). Item 6 is next. Done lines verified by tests and browser
 checks in the build environment. Two done lines need the owner:
 
 - Item 4: run `supabase/schema.sql`, `functions.sql`, `grants.sql` on the
