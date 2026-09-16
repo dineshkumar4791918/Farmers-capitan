@@ -231,7 +231,7 @@ overstates feed cost and FCR, which feeds the goat sell signal (item 3).
   ingredient cost, and corn stock drops by 1.111 kg; FCR uses dry kg; a render
   check creates a ration and logs it in buckets with the right cost line.
 
-### 10. Production readiness
+### 10. Production readiness — built, on main; owner adds the backup secret
 
 Reason: strangers will install this and trust it with a season of data. Nothing
 here adds a feature; each line removes a way to lose data, lose trust, or lose a
@@ -274,8 +274,45 @@ error reports are sent only when the user chooses to send one.
   dump artifact (backup) on the owner's repository; the Privacy page states
   the facts above; Tamil strings present.
 
+### Hardening pass (2026-09-16) — merged to main
+
+Three reviews ran against items 1–9 after the backlog emptied. What they fixed:
+
+- Health due: a pen-level treatment from before an animal arrived no longer
+  counts as that animal's; a goat sold today or a batch closed today no longer
+  shows in Health due.
+- Sync: phone clock skew is measured against the server on every pull and
+  corrected on push (before, a phone running behind had every edit refused and
+  reverted); a soft delete is final, so an edit from a phone that had not yet
+  seen the delete cannot resurrect the row (migration `0004_delete_wins.sql`,
+  applied live); pushes go in chunks of 500 rows and resume after a failed
+  chunk; "Delete all data on this phone" also clears the sync state, so the
+  next farm on that phone is not pushed into the old cloud farm; a backup
+  restored on a phone linked as worker keeps its prices.
+- Speed on a farm of 80 goats, 3 broiler lots and 6 months of logs, low-end
+  phone profile: cold open 757 → 464 ms, save-to-Today 412 → 159 ms, animals
+  list 149 → 53 ms. Vendor code is now in separate files, so an app update
+  downloads about 73 kB gzipped instead of 197 kB.
+- Test count 199 → 252.
+
 ### Deferred (not scheduled)
 
+- **Server-side referential checks** (hardening #1). A worker's log against a
+  pen, animal or feed item deleted meanwhile lands and shows as "?"; a log
+  against a deleted ration is priced 0 and left out of the feed-usage report.
+  Likely once pens get deleted while a worker is offline.
+- **Off-boarding a worker** (hardening #2). A removed worker's phone keeps the
+  herd data and retries sync every 5 minutes with a "No access" line. Needs a
+  "Leave this farm" action that stops the scheduler and wipes.
+- **Shared phone, second account** (hardening #3). Sign-out leaves the farm on
+  the phone, so another account signing in sees it, money included. Policy
+  decision: wipe on sign-out of a linked farm, or require Open on this phone.
+- **Ration cost rules** (review of item 9). Editing a recipe changes past logs'
+  dry kg and stock but not their cost; an owner's ration log before its grain
+  was bought stays at cost 0; an owner correcting a worker's log re-prices it
+  at today's average. Decide and document after real use.
+- Persist carried push rejections across app restarts; last-owner rule;
+  chunked pull for very large farms.
 - **Ration preparation batches and spoilage** (follow-on to item 9).
 - Cull / buy-again ranking by source and breed.
 - Ration comparison: gain per rupee across pens.
@@ -291,12 +328,16 @@ its live offline check; items 7–9's cloud columns (`farms.health_schedules`,
 ration columns on `feed_items`) are applied on the Supabase project. Done lines
 verified by tests and browser checks in the build environment.
 
-Item 10 (production readiness) is planned, not yet built. Alongside it, the
-next step is a week of real use by the owner and the worker, with friction
-noted as it happens, before the Deferred list is re-ranked.
+Item 10 (production readiness) and the hardening pass are merged to `main`
+and live; migration 0004 is applied. The next step is a week of real use by
+the owner and the worker, with friction noted as it happens, before the
+Deferred list is re-ranked.
 
 Open on the owner's side:
 
+- Item 10: add the repository secret `SUPABASE_DB_URL` (docs/CLOUD.md,
+  "Keeping the free project alive and backed up"), then run the two GitHub
+  Actions jobs once by hand from the Actions tab.
 - Item 5: watch one person who has never seen the app set up a farm and log a
   feed session without asking a question.
 - Sending-domain authentication in Brevo (docs/CLOUD.md, Deliverability):

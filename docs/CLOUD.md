@@ -71,10 +71,13 @@ The design is in `docs/SYNC_DESIGN.md`.
 
    All three can be re-run after an upgrade of the app.
 
-   A project created before backlog item 9 (rations) must also run
-   `supabase/migrations/0002_rations.sql` once (idempotent: it adds the four
-   ration columns to `feed_items`); a phone with a ration gets "unknown
-   columns" rejections on push until it is applied.
+   A project created from an older `schema.sql` must also run the files in
+   `supabase/migrations/` in order, each once (all idempotent): `0002_rations`
+   adds the four ration columns to `feed_items` (a phone with a ration gets
+   "unknown columns" rejections on push until then); `0003_health_schedules`
+   adds `farms.health_schedules`; `0004_delete_wins` makes a soft delete final
+   in `push_changes` (re-running `functions.sql` is equivalent). The
+   `farmers-captain` project has all of them applied.
 3. **Authentication → Providers → Email**: enabled. Turn off "Confirm email"
    if you want first sign-in to be a single step.
 4. **Authentication → Email Templates → Magic Link**: make sure the body
