@@ -1,13 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { captureInstallPrompt, getInstallPrompt, installHint, isIOS, isInstalled, promptInstall, resetInstallPrompt, subscribeInstallPrompt, type BeforeInstallPromptEvent } from './install'
+import {
+  captureInstallPrompt,
+  getInstallPrompt,
+  installHint,
+  isIOS,
+  isInstalled,
+  promptInstall,
+  resetInstallPrompt,
+  subscribeInstallPrompt,
+  type BeforeInstallPromptEvent,
+} from './install'
 
 const UA = {
-  iphoneSafari: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
-  iphoneChrome: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/125.0.6422.80 Mobile/15E148 Safari/604.1',
+  iphoneSafari:
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+  iphoneChrome:
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/125.0.6422.80 Mobile/15E148 Safari/604.1',
   ipad: 'Mozilla/5.0 (iPad; CPU OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1',
-  ipadDesktop: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
-  androidChrome: 'Mozilla/5.0 (Linux; Android 14; SM-A146B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.6422.113 Mobile Safari/537.36',
-  windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+  ipadDesktop:
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
+  androidChrome:
+    'Mozilla/5.0 (Linux; Android 14; SM-A146B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.6422.113 Mobile Safari/537.36',
+  windows:
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
 }
 
 describe('isIOS', () => {
@@ -50,12 +65,21 @@ describe('beforeinstallprompt capture', () => {
   function fakeWindow() {
     const handlers: Record<string, ((e: Event) => void)[]> = {}
     return {
-      addEventListener: (type: string, fn: EventListenerOrEventListenerObject) => { (handlers[type] ??= []).push(fn as (e: Event) => void) },
+      addEventListener: (type: string, fn: EventListenerOrEventListenerObject) => {
+        ;(handlers[type] ??= []).push(fn as (e: Event) => void)
+      },
       fire: (type: string, e: Event) => handlers[type]?.forEach((h) => h(e)),
     }
   }
   function fakeEvent(outcome: 'accepted' | 'dismissed'): BeforeInstallPromptEvent & { prevented: boolean } {
-    const ev = { prevented: false, preventDefault() { ev.prevented = true }, prompt: vi.fn(async () => {}), userChoice: Promise.resolve({ outcome }) }
+    const ev = {
+      prevented: false,
+      preventDefault() {
+        ev.prevented = true
+      },
+      prompt: vi.fn(async () => {}),
+      userChoice: Promise.resolve({ outcome }),
+    }
     return ev as unknown as BeforeInstallPromptEvent & { prevented: boolean }
   }
 

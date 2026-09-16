@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { Empty, PageHead, Seg } from '../components/ui'
+import { Empty, PageHead, RowBody, Seg } from '../components/ui'
 import { HealthSheet, OutputSheet } from '../components/sheets'
 import { defaultSession, FeedForm, type FeedTarget } from '../components/FeedForm'
 import { entryText, LogEditor, useLogAuthor } from '../components/LogEditor'
@@ -29,13 +29,21 @@ export default function Log({ s }: PageProps) {
 
   const picks: Pick[] = useMemo(() => {
     const out: Pick[] = []
-    if (mode !== 'output') for (const p of s.pens) {
-      const members = targetsInPenOn(s, p.id, s.today, targets)
-      const heads = members.reduce((a, m) => a + countOn(s, m, s.today), 0)
-      if (heads > 0) out.push({ type: 'pen', id: p.id, name: p.name, sub: `${t('common.pen')} · ${heads} ${t('common.count')}` })
-    }
+    if (mode !== 'output')
+      for (const p of s.pens) {
+        const members = targetsInPenOn(s, p.id, s.today, targets)
+        const heads = members.reduce((a, m) => a + countOn(s, m, s.today), 0)
+        if (heads > 0)
+          out.push({ type: 'pen', id: p.id, name: p.name, sub: `${t('common.pen')} · ${heads} ${t('common.count')}` })
+      }
     for (const x of targets) {
-      if (x.type === 'batch') out.push({ type: 'batch', id: x.row.id, name: x.row.name, sub: `${t(`species.${x.row.species}`)} · ${countOn(s, x, s.today)} ${t('common.count')}` })
+      if (x.type === 'batch')
+        out.push({
+          type: 'batch',
+          id: x.row.id,
+          name: x.row.name,
+          sub: `${t(`species.${x.row.species}`)} · ${countOn(s, x, s.today)} ${t('common.count')}`,
+        })
       else out.push({ type: 'animal', id: x.row.id, name: x.row.tagNo, sub: t(`species.${x.row.species}`) })
     }
     return out
@@ -55,7 +63,10 @@ export default function Log({ s }: PageProps) {
       const k = `${l.targetType}:${l.targetId}`
       if (seen.has(k)) continue
       const p = picks.find((x) => x.type === l.targetType && x.id === l.targetId)
-      if (p) { seen.add(k); list.push(p) }
+      if (p) {
+        seen.add(k)
+        list.push(p)
+      }
       if (list.length >= 4) break
     }
     return list
@@ -71,10 +82,20 @@ export default function Log({ s }: PageProps) {
   return (
     <div className="page stack">
       <PageHead title={t('log.title')} />
-      <Seg className="compact" value={mode} onChange={(m) => { setTarget(null); setParams(m === 'feed' ? {} : { mode: m }) }} options={[
-        { value: 'feed', label: t('detail.feed') }, { value: 'output', label: t('log.output') }, { value: 'health', label: t('health.title') },
-        { value: 'today', label: dayCount ? `${dayLabel} (${dayCount})` : dayLabel },
-      ]} />
+      <Seg
+        className="compact"
+        value={mode}
+        onChange={(m) => {
+          setTarget(null)
+          setParams(m === 'feed' ? {} : { mode: m })
+        }}
+        options={[
+          { value: 'feed', label: t('detail.feed') },
+          { value: 'output', label: t('log.output') },
+          { value: 'health', label: t('health.title') },
+          { value: 'today', label: dayCount ? `${dayLabel} (${dayCount})` : dayLabel },
+        ]}
+      />
       <PendingLine />
 
       {mode === 'today' && <TodayList s={s} day={day} onDay={setDay} />}
@@ -83,13 +104,36 @@ export default function Log({ s }: PageProps) {
         <>
           <h2>{mode === 'feed' ? t('log.pickTarget') : t('log.whichOne')}</h2>
           {picks.length === 0 && <Empty text={t('log.noTargets')} />}
-          {recent.length > 0 && <TargetList title={t('log.recent')} items={recent} onPick={setTarget} done={(p) => loggedToday.has(`${p.type}:${p.id}:${sess}`)} />}
-          {picks.length > 0 && <TargetList title={t('common.all')} items={picks} onPick={setTarget} done={(p) => mode === 'feed' && loggedToday.has(`${p.type}:${p.id}:${sess}`)} />}
+          {recent.length > 0 && (
+            <TargetList
+              title={t('log.recent')}
+              items={recent}
+              onPick={setTarget}
+              done={(p) => loggedToday.has(`${p.type}:${p.id}:${sess}`)}
+            />
+          )}
+          {picks.length > 0 && (
+            <TargetList
+              title={t('common.all')}
+              items={picks}
+              onPick={setTarget}
+              done={(p) => mode === 'feed' && loggedToday.has(`${p.type}:${p.id}:${sess}`)}
+            />
+          )}
         </>
       )}
 
       {target && mode === 'feed' && (
-        <FeedForm s={s} target={target} next={next} onDone={(goNext) => { toast(t('log.feedDone')); setTarget(goNext ? next ?? null : null) }} onCancel={() => setTarget(null)} />
+        <FeedForm
+          s={s}
+          target={target}
+          next={next}
+          onDone={(goNext) => {
+            toast(t('log.feedDone'))
+            setTarget(goNext ? (next ?? null) : null)
+          }}
+          onCancel={() => setTarget(null)}
+        />
       )}
       {target && mode === 'output' && target.type !== 'pen' && (
         <OutputSheet s={s} target={{ type: target.type, id: target.id }} open onClose={() => setTarget(null)} />
@@ -101,15 +145,32 @@ export default function Log({ s }: PageProps) {
   )
 }
 
-function TargetList({ title, items, onPick, done }: { title: string; items: Pick[]; onPick: (p: Pick) => void; done: (p: Pick) => boolean }) {
+function TargetList({
+  title,
+  items,
+  onPick,
+  done,
+}: {
+  title: string
+  items: Pick[]
+  onPick: (p: Pick) => void
+  done: (p: Pick) => boolean
+}) {
   return (
     <div className="card pad0">
-      <div className="muted small" style={{ padding: '10px 14px 0' }}>{title}</div>
+      <div className="muted small" style={{ padding: '10px 14px 0' }}>
+        {title}
+      </div>
       <ul className="list">
         {items.map((p) => (
-          <li key={`${p.type}:${p.id}`} className="clickable" onClick={() => onPick(p)}>
-            <div className="grow"><div className="title">{p.name}</div><div className="meta">{p.sub}</div></div>
-            {done(p) && <span className="pill ok">✓</span>}
+          <li key={`${p.type}:${p.id}`} className="clickable">
+            <RowBody onClick={() => onPick(p)}>
+              <div className="grow">
+                <div className="title">{p.name}</div>
+                <div className="meta">{p.sub}</div>
+              </div>
+              {done(p) && <span className="pill ok">✓</span>}
+            </RowBody>
           </li>
         ))}
       </ul>
@@ -117,7 +178,8 @@ function TargetList({ title, items, onPick, done }: { title: string; items: Pick
   )
 }
 
-const timeOf = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
+const timeOf = (iso?: string) =>
+  iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
 
 /** Today / Yesterday chips and a date picker (no later than today) for the Today tab. */
 function DayRow({ day, today, onDay }: { day: string; today: string; onDay: (d: string) => void }) {
@@ -125,9 +187,30 @@ function DayRow({ day, today, onDay }: { day: string; today: string; onDay: (d: 
   const kind = dayKind(day, today)
   return (
     <div className="day-row">
-      <button type="button" className={'chip' + (kind === 'today' ? ' on' : '')} aria-pressed={kind === 'today'} onClick={() => onDay(today)}>{t('logs.today')}</button>
-      <button type="button" className={'chip' + (kind === 'yesterday' ? ' on' : '')} aria-pressed={kind === 'yesterday'} onClick={() => onDay(addDays(today, -1))}>{t('fixes.yesterday')}</button>
-      <input type="date" className={kind === 'other' ? 'on' : ''} aria-label={t('fixes.pickDate')} value={day} max={today} onChange={(e) => onDay(pickDay(e.target.value, today))} />
+      <button
+        type="button"
+        className={'chip' + (kind === 'today' ? ' on' : '')}
+        aria-pressed={kind === 'today'}
+        onClick={() => onDay(today)}
+      >
+        {t('logs.today')}
+      </button>
+      <button
+        type="button"
+        className={'chip' + (kind === 'yesterday' ? ' on' : '')}
+        aria-pressed={kind === 'yesterday'}
+        onClick={() => onDay(addDays(today, -1))}
+      >
+        {t('fixes.yesterday')}
+      </button>
+      <input
+        type="date"
+        className={kind === 'other' ? 'on' : ''}
+        aria-label={t('fixes.pickDate')}
+        value={day}
+        max={today}
+        onChange={(e) => onDay(pickDay(e.target.value, today))}
+      />
     </div>
   )
 }
@@ -150,26 +233,45 @@ function TodayList({ s, day, onDay }: { s: PageProps['s']; day: string; onDay: (
     return failed ? { tone: 'bad', text: t('logs.failed') } : { tone: 'warn', text: t('logs.pending') }
   }
   const row = <DayRow day={day} today={s.today} onDay={onDay} />
-  if (entries.length === 0) return <>{row}<Empty text={day === s.today ? t('logs.todayEmpty') : t('fixes.dayEmpty', { date: dateShort(day) })} /></>
+  if (entries.length === 0)
+    return (
+      <>
+        {row}
+        <Empty text={day === s.today ? t('logs.todayEmpty') : t('fixes.dayEmpty', { date: dateShort(day) })} />
+      </>
+    )
   return (
     <>
       {row}
-      <p className="muted small" style={{ margin: 0 }}>{t('logs.todayHint')}</p>
+      <p className="muted small" style={{ margin: 0 }}>
+        {t('logs.todayHint')}
+      </p>
       <div className="card pad0">
         <ul className="list today">
           {entries.map((e) => {
             const x = entryText(s, e, t)
             const who = label(e.row)
             const pill = mark(e)
-            const meta = [t(`logs.${e.kind}`), x.session, who ? t('logs.by', { who }) : undefined, timeOf(e.row.updatedAt)].filter(Boolean).join(' · ')
+            const meta = [
+              t(`logs.${e.kind}`),
+              x.session,
+              who ? t('logs.by', { who }) : undefined,
+              timeOf(e.row.updatedAt),
+            ]
+              .filter(Boolean)
+              .join(' · ')
             return (
-              <li key={`${e.kind}:${e.row.id}`} className="clickable" onClick={() => setEditing(e)} role="button">
-                <div className="grow">
-                  <div className="title">{x.target} <span className="what">· {x.what}</span></div>
-                  <div className="meta">{meta}</div>
-                </div>
-                {pill && <span className={'pill ' + pill.tone}>{pill.text}</span>}
-                <span className="meta">›</span>
+              <li key={`${e.kind}:${e.row.id}`} className="clickable">
+                <RowBody onClick={() => setEditing(e)}>
+                  <div className="grow">
+                    <div className="title">
+                      {x.target} <span className="what">· {x.what}</span>
+                    </div>
+                    <div className="meta">{meta}</div>
+                  </div>
+                  {pill && <span className={'pill ' + pill.tone}>{pill.text}</span>}
+                  <span className="meta">›</span>
+                </RowBody>
               </li>
             )
           })}

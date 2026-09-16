@@ -8,22 +8,59 @@ import { feedStocks } from './feed'
 const farmId = 'f1'
 function goat(id: string, extra: Partial<Animal> = {}): Animal {
   return {
-    id, farmId, tagNo: id, species: 'goat', sex: 'female', entryDate: '2026-03-01',
-    entryType: 'purchased', purchasePrice: 500000, status: 'active', penId: 'p1', ...extra,
+    id,
+    farmId,
+    tagNo: id,
+    species: 'goat',
+    sex: 'female',
+    entryDate: '2026-03-01',
+    entryType: 'purchased',
+    purchasePrice: 500000,
+    status: 'active',
+    penId: 'p1',
+    ...extra,
   }
 }
 function chicks(id: string, extra: Partial<Batch> = {}): Batch {
   return {
-    id, farmId, name: id, species: 'chicken', entryDate: '2026-03-01', initialCount: 200,
-    purchasePrice: 800000, status: 'active', penId: 'p2', ...extra,
+    id,
+    farmId,
+    name: id,
+    species: 'chicken',
+    entryDate: '2026-03-01',
+    initialCount: 200,
+    purchasePrice: 800000,
+    status: 'active',
+    penId: 'p2',
+    ...extra,
   }
 }
 function snap(over: Partial<Snapshot> = {}): Snapshot {
   return {
-    farm: { id: farmId, name: 'Test', currency: 'INR', language: 'en', speciesWeights: DEFAULT_SPECIES_WEIGHTS, createdAt: '' },
-    pens: [{ id: 'p1', farmId, name: 'Goat shed' }, { id: 'p2', farmId, name: 'Chick shed' }],
-    animals: [], batches: [], batchEvents: [], feedItems: [], feedPurchases: [], feedLogs: [],
-    weightLogs: [], outputLogs: [], healthLogs: [], expenses: [], breedings: [], penMoves: [],
+    farm: {
+      id: farmId,
+      name: 'Test',
+      currency: 'INR',
+      language: 'en',
+      speciesWeights: DEFAULT_SPECIES_WEIGHTS,
+      createdAt: '',
+    },
+    pens: [
+      { id: 'p1', farmId, name: 'Goat shed' },
+      { id: 'p2', farmId, name: 'Chick shed' },
+    ],
+    animals: [],
+    batches: [],
+    batchEvents: [],
+    feedItems: [],
+    feedPurchases: [],
+    feedLogs: [],
+    weightLogs: [],
+    outputLogs: [],
+    healthLogs: [],
+    expenses: [],
+    breedings: [],
+    penMoves: [],
     today: '2026-03-30',
     ...over,
   }
@@ -37,7 +74,9 @@ describe('head-days', () => {
     expect(headDays(s, t, '2026-02-01', '2026-03-10')).toBe(10)
   })
   it('stops counting a sold animal after its exit date', () => {
-    const s = snap({ animals: [goat('a1', { status: 'sold', exitDate: '2026-03-15', exitType: 'live', exitPrice: 700000 })] })
+    const s = snap({
+      animals: [goat('a1', { status: 'sold', exitDate: '2026-03-15', exitType: 'live', exitPrice: 700000 })],
+    })
     const t = { type: 'animal' as const, row: s.animals[0] }
     expect(headDays(s, t, '2026-03-01', '2026-03-30')).toBe(15)
   })
@@ -59,7 +98,17 @@ describe('shared expense allocation (worked example from REQUIREMENTS.md)', () =
     const s = snap({
       animals,
       batches: [chicks('b1')],
-      expenses: [{ id: 'x1', farmId, targetType: 'farm', category: 'labour', amount: 600000, periodStart: '2026-03-01', periodEnd: '2026-03-30' }],
+      expenses: [
+        {
+          id: 'x1',
+          farmId,
+          targetType: 'farm',
+          category: 'labour',
+          amount: 600000,
+          periodStart: '2026-03-01',
+          periodEnd: '2026-03-30',
+        },
+      ],
     })
     const f = computeFarm(s)
     const g0 = f.targets.get('animal:g0')!
@@ -71,7 +120,18 @@ describe('shared expense allocation (worked example from REQUIREMENTS.md)', () =
   it('charges a tagged expense directly', () => {
     const s = snap({
       animals: [goat('a1'), goat('a2')],
-      expenses: [{ id: 'x1', farmId, targetType: 'animal', targetId: 'a1', category: 'other', amount: 10000, periodStart: '2026-03-01', periodEnd: '2026-03-01' }],
+      expenses: [
+        {
+          id: 'x1',
+          farmId,
+          targetType: 'animal',
+          targetId: 'a1',
+          category: 'other',
+          amount: 10000,
+          periodStart: '2026-03-01',
+          periodEnd: '2026-03-01',
+        },
+      ],
     })
     const f = computeFarm(s)
     expect(f.targets.get('animal:a1')!.directExpense).toBe(10000)
@@ -85,7 +145,19 @@ describe('feed allocation', () => {
     const s = snap({
       feedItems,
       animals: [goat('a1'), goat('a2')],
-      feedLogs: [{ id: 'l1', farmId, date: '2026-03-10', session: 'morning', feedItemId: 'fi', qty: 4, costAtLog: 12000, targetType: 'pen', targetId: 'p1' }],
+      feedLogs: [
+        {
+          id: 'l1',
+          farmId,
+          date: '2026-03-10',
+          session: 'morning',
+          feedItemId: 'fi',
+          qty: 4,
+          costAtLog: 12000,
+          targetType: 'pen',
+          targetId: 'p1',
+        },
+      ],
     })
     const f = computeFarm(s)
     expect(f.targets.get('animal:a1')!.feedCost).toBe(6000)
@@ -95,7 +167,19 @@ describe('feed allocation', () => {
     const s = snap({
       feedItems,
       animals: [goat('a1'), goat('a2', { status: 'sold', exitDate: '2026-03-05', exitType: 'live', exitPrice: 1 })],
-      feedLogs: [{ id: 'l1', farmId, date: '2026-03-10', session: 'morning', feedItemId: 'fi', qty: 4, costAtLog: 12000, targetType: 'pen', targetId: 'p1' }],
+      feedLogs: [
+        {
+          id: 'l1',
+          farmId,
+          date: '2026-03-10',
+          session: 'morning',
+          feedItemId: 'fi',
+          qty: 4,
+          costAtLog: 12000,
+          targetType: 'pen',
+          targetId: 'p1',
+        },
+      ],
     })
     const f = computeFarm(s)
     expect(f.targets.get('animal:a1')!.feedCost).toBe(12000)
@@ -108,7 +192,19 @@ describe('feed allocation', () => {
         { id: 'p1', farmId, feedItemId: 'fi', date: '2026-03-01', qty: 50, totalCost: 150000 },
         { id: 'p2', farmId, feedItemId: 'fi', date: '2026-03-15', qty: 50, totalCost: 250000 },
       ],
-      feedLogs: [{ id: 'l1', farmId, date: '2026-03-20', session: 'morning', feedItemId: 'fi', qty: 14, costAtLog: 0, targetType: 'pen', targetId: 'p1' }],
+      feedLogs: [
+        {
+          id: 'l1',
+          farmId,
+          date: '2026-03-20',
+          session: 'morning',
+          feedItemId: 'fi',
+          qty: 14,
+          costAtLog: 0,
+          targetType: 'pen',
+          targetId: 'p1',
+        },
+      ],
     })
     const [st] = feedStocks(s)
     expect(st.stockQty).toBe(86)
@@ -122,13 +218,47 @@ describe('profit and growth', () => {
   it('computes ADG, FCR and profit for a goat sold for meat', () => {
     const s = snap({
       feedItems: [{ id: 'fi', farmId, name: 'Concentrate', unit: 'kg' }],
-      animals: [goat('a1', { status: 'sold', exitDate: '2026-03-30', exitType: 'meat', exitWeightKg: 25, exitRatePerKg: 40000, exitPrice: 1000000 })],
-      feedLogs: [{ id: 'l1', farmId, date: '2026-03-10', session: 'morning', feedItemId: 'fi', qty: 30, costAtLog: 120000, targetType: 'animal', targetId: 'a1' }],
+      animals: [
+        goat('a1', {
+          status: 'sold',
+          exitDate: '2026-03-30',
+          exitType: 'meat',
+          exitWeightKg: 25,
+          exitRatePerKg: 40000,
+          exitPrice: 1000000,
+        }),
+      ],
+      feedLogs: [
+        {
+          id: 'l1',
+          farmId,
+          date: '2026-03-10',
+          session: 'morning',
+          feedItemId: 'fi',
+          qty: 30,
+          costAtLog: 120000,
+          targetType: 'animal',
+          targetId: 'a1',
+        },
+      ],
       weightLogs: [
         { id: 'w1', farmId, date: '2026-03-01', targetType: 'animal', targetId: 'a1', weightKg: 20, method: 'scale' },
         { id: 'w2', farmId, date: '2026-03-30', targetType: 'animal', targetId: 'a1', weightKg: 25, method: 'scale' },
       ],
-      outputLogs: [{ id: 'o1', farmId, date: '2026-03-05', targetType: 'animal', targetId: 'a1', type: 'milk', qty: 2, unit: 'litre', pricePerUnit: 6000, disposition: 'sold' }],
+      outputLogs: [
+        {
+          id: 'o1',
+          farmId,
+          date: '2026-03-05',
+          targetType: 'animal',
+          targetId: 'a1',
+          type: 'milk',
+          qty: 2,
+          unit: 'litre',
+          pricePerUnit: 6000,
+          disposition: 'sold',
+        },
+      ],
     })
     const f = computeFarm(s)
     const a = f.targets.get('animal:a1')!
@@ -145,7 +275,20 @@ describe('profit and growth', () => {
   it('does not count home-consumed milk as revenue', () => {
     const s = snap({
       animals: [goat('a1')],
-      outputLogs: [{ id: 'o1', farmId, date: '2026-03-05', targetType: 'animal', targetId: 'a1', type: 'milk', qty: 2, unit: 'litre', pricePerUnit: 6000, disposition: 'home' }],
+      outputLogs: [
+        {
+          id: 'o1',
+          farmId,
+          date: '2026-03-05',
+          targetType: 'animal',
+          targetId: 'a1',
+          type: 'milk',
+          qty: 2,
+          unit: 'litre',
+          pricePerUnit: 6000,
+          disposition: 'home',
+        },
+      ],
     })
     expect(computeFarm(s).targets.get('animal:a1')!.revenue).toBe(0)
   })
@@ -154,7 +297,16 @@ describe('profit and growth', () => {
       batches: [chicks('b1')],
       batchEvents: [
         { id: 'e1', farmId, batchId: 'b1', date: '2026-03-11', type: 'died', count: 20 },
-        { id: 'e2', farmId, batchId: 'b1', date: '2026-03-25', type: 'sold', count: 80, totalWeightKg: 160, price: 1600000 },
+        {
+          id: 'e2',
+          farmId,
+          batchId: 'b1',
+          date: '2026-03-25',
+          type: 'sold',
+          count: 80,
+          totalWeightKg: 160,
+          price: 1600000,
+        },
       ],
     })
     const b = computeFarm(s).targets.get('batch:b1')!

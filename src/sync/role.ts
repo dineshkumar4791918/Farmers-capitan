@@ -24,11 +24,15 @@ export function setRole(role: Role): void {
   for (const l of listeners) l()
 }
 
-export function getRole(): Role { return current }
+export function getRole(): Role {
+  return current
+}
 
 function subscribe(fn: () => void): () => void {
   listeners.add(fn)
-  return () => { listeners.delete(fn) }
+  return () => {
+    listeners.delete(fn)
+  }
 }
 
 /** 'owner' or 'worker'; 'owner' when no cloud farm is linked. */

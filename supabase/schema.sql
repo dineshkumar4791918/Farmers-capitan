@@ -1,7 +1,11 @@
 -- Farmers Captain: record-level sync schema (backlog item 4, see docs/SYNC_DESIGN.md).
 --
--- Run this file first in the Supabase SQL editor, then functions.sql, then grants.sql.
--- The file is idempotent: it can be re-run after an upgrade.
+-- READABLE SNAPSHOT. The source of truth for the cloud schema is supabase/migrations/,
+-- applied in file-name order (docs/CLOUD.md); this file, functions.sql and grants.sql show
+-- the result of applying every migration. src/sync/sql.test.ts builds a database from each
+-- and fails when they differ, so a change goes into a new migration AND into the snapshot.
+-- The file is idempotent: running it on a fresh project gives the same database as the
+-- migrations, except that the migration history is not recorded.
 --
 -- One Postgres table per local Dexie table, columns = the TypeScript fields in
 -- snake_case (src/db/types.ts). Photos are not synced. Every synced table also

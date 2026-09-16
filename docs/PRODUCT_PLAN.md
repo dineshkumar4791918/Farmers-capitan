@@ -17,11 +17,11 @@ reason next to it. The list is revisited only when real use changes our mind.
 A notebook can record what happened. The app exists to answer these three
 questions, in the units the farmer hears at the market.
 
-| # | Question | Who asks | Unit |
-|---|---|---|---|
-| D1 | Is this broiler batch on track for its age? | Broiler farmer, weekly | kg per bird at day N, deaths %, FCR |
-| D2 | What did this batch cost per kilo produced, so what is my break-even price? | Broiler farmer, before selling | ₹ per kg live weight |
-| D3 | Should I sell this goat now? | Meat goat farmer, monthly | ₹ per kg live weight |
+| #   | Question                                                                    | Who asks                       | Unit                                |
+| --- | --------------------------------------------------------------------------- | ------------------------------ | ----------------------------------- |
+| D1  | Is this broiler batch on track for its age?                                 | Broiler farmer, weekly         | kg per bird at day N, deaths %, FCR |
+| D2  | What did this batch cost per kilo produced, so what is my break-even price? | Broiler farmer, before selling | ₹ per kg live weight                |
+| D3  | Should I sell this goat now?                                                | Meat goat farmer, monthly      | ₹ per kg live weight                |
 
 Deferred questions (not built until D1–D3 are in real use): which goats to cull
 or not buy again; which ration gives the best gain per rupee; where the money
@@ -40,16 +40,17 @@ Reason: the weekly question every broiler farmer asks; uses data already logged.
   published performance guide), editable in Settings and per batch:
 
   | Day | Weight kg | Cum. FCR | Cum. mortality % |
-  |---|---|---|---|
-  | 7 | 0.19 | 0.90 | 1.0 |
-  | 14 | 0.49 | 1.10 | 1.5 |
-  | 21 | 0.95 | 1.25 | 2.0 |
-  | 28 | 1.52 | 1.40 | 2.5 |
-  | 35 | 2.16 | 1.52 | 3.0 |
-  | 42 | 2.85 | 1.65 | 3.5 |
+  | --- | --------- | -------- | ---------------- |
+  | 7   | 0.19      | 0.90     | 1.0              |
+  | 14  | 0.49      | 1.10     | 1.5              |
+  | 21  | 0.95      | 1.25     | 2.0              |
+  | 28  | 1.52      | 1.40     | 2.5              |
+  | 35  | 2.16      | 1.52     | 3.0              |
+  | 42  | 2.85      | 1.65     | 3.5              |
 
   Intermediate days are interpolated. A "generic" curve is offered for other
   breeds and the farmer can type in their own.
+
 - Batch age = days since entry date plus an optional "age at arrival" (day-old
   chicks arrive at day 0 or 1).
 - Batch page shows three verdicts against the curve for today: weight
@@ -274,6 +275,63 @@ error reports are sent only when the user chooses to send one.
   dump artifact (backup) on the owner's repository; the Privacy page states
   the facts above; Tamil strings present.
 
+### 11. Engineering baseline — built, on main
+
+Reason: strangers will run this and other people will change it. Nothing here
+adds a feature; each line makes the next change safer, or closes a way for bad
+data to enter. Decided 2026-09-16: all three tiers, built together.
+
+Tier 1, tooling:
+
+- **Continuous integration.** A GitHub Actions workflow runs typecheck, lint,
+  unit tests, build and the browser tests on every push and pull request.
+  `main` should be protected so it merges only when that passes (owner sets
+  the branch rule; the workflow is the check it requires).
+- **Browser tests in the repository.** The Playwright test runner under
+  `e2e/`, covering farm setup, feed log and the Today tab, health schedules,
+  rations, worker guards, the crash boundary and the problem report, run
+  against the built app at 360 px.
+- **Lint and format.** ESLint (TypeScript, React hooks, accessibility rules)
+  and Prettier, applied to the whole tree once, then enforced in CI.
+- **Typed translation keys**, so a misspelt key fails the typecheck.
+- **Security headers** on Vercel: a content security policy that allows only
+  the app's own origin and the Supabase project, no framing, no sniffing.
+- **Releases.** A version bump script that tags a release and writes
+  CHANGELOG.md; the app, backups and problem reports already show the version.
+- **Dependabot** for weekly dependency and Actions updates.
+
+Tier 2, structure:
+
+- **One write path per table.** Every database write from a screen goes
+  through a function in `src/db/` (animals, batches, pens, farm, feed items,
+  purchases, expenses, as logs already do), with single-flight saves and the
+  duplicate checks living there. No `db.<table>.add/put/update/delete` in
+  `src/pages` or `src/components`.
+- **Validation at the boundaries.** A backup file and every pulled cloud row
+  are checked against a schema before they touch the local database; a bad
+  file is refused with a readable reason, a bad row is skipped and reported.
+- **Migrations as the single source of truth** for the cloud schema:
+  `supabase/migrations/0001_initial.sql` onward, `schema.sql` generated from
+  them, the PGlite tests applying migrations in order.
+
+Tier 3, scale:
+
+- **Per-table live queries** so a write re-reads only its own table, not all
+  fourteen; the snapshot and summary stay the same shape.
+- **Lazy-loaded More screens** (reports, settings, backup, privacy, expenses,
+  pens) as the Cloud screen already is.
+- **Component tests** with React Testing Library for the sheets and forms,
+  in the same vitest run.
+
+- Done when: CI is green on `main` with all five jobs; `npm run lint` and
+  `npm run format:check` pass on the whole tree; the e2e suite passes locally
+  and in CI; a misspelt `t()` key fails `tsc`; response headers on
+  production include the policy; `grep` finds no direct table writes outside
+  `src/db`; a backup file with a wrong shape is refused with a message and a
+  pulled row with a wrong shape is skipped and counted; migrations alone
+  bring up the PGlite test database; a feed-log save re-reads one table
+  (measured); unit test count and speed numbers do not regress.
+
 ### Hardening pass (2026-09-16) — merged to main
 
 Three reviews ran against items 1–9 after the backlog emptied. What they fixed:
@@ -328,12 +386,19 @@ its live offline check; items 7–9's cloud columns (`farms.health_schedules`,
 ration columns on `feed_items`) are applied on the Supabase project. Done lines
 verified by tests and browser checks in the build environment.
 
-Item 10 (production readiness) and the hardening pass are merged to `main`
-and live; migration 0004 is applied. The next step is a week of real use by
+Item 10 (production readiness), the hardening pass and item 11 (engineering
+baseline: CI, lint, browser tests in the repository, one write path per
+table, boundary validation, migrations as the source of truth, per-table live
+queries, lazy screens, component tests) are merged to `main` and live.
+Test count 320 unit and component, 22 browser. The next step is a week of real use by
 the owner and the worker, with friction noted as it happens, before the
 Deferred list is re-ranked.
 
 Open on the owner's side:
+
+- Item 11: protect `main` in the repository settings so it merges only when
+  the CI workflow passes (the check names are the CI jobs: "Typecheck, lint,
+  format", "Unit tests", "Build", "Browser tests").
 
 - Item 5: watch one person who has never seen the app set up a farm and log a
   feed session without asking a question.

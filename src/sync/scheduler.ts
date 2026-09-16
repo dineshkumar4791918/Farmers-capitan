@@ -52,7 +52,11 @@ export class SyncScheduler {
   private stops: (() => void)[] = []
   private tasks = new Set<Promise<unknown>>()
 
-  constructor(readonly engine: SyncEngine, readonly farmId: string, readonly host: SchedulerHost) {}
+  constructor(
+    readonly engine: SyncEngine,
+    readonly farmId: string,
+    readonly host: SchedulerHost,
+  ) {}
 
   /** Starts the triggers and runs once. Returns the stop function. */
   start(): () => void {
@@ -66,7 +70,9 @@ export class SyncScheduler {
 
   stop(): void {
     clearInterval(this.every)
-    clearTimeout(this.retryTimer); clearTimeout(this.quietTimer); clearTimeout(this.pendingTimer)
+    clearTimeout(this.retryTimer)
+    clearTimeout(this.quietTimer)
+    clearTimeout(this.pendingTimer)
     this.retryInMs = undefined
     for (const s of this.stops) s()
     this.stops = []
@@ -76,8 +82,12 @@ export class SyncScheduler {
   run = (): Promise<void> => this.track(this.attempt())
 
   private async attempt(): Promise<void> {
-    clearTimeout(this.retryTimer); this.retryInMs = undefined
-    if (!this.host.online()) { await this.engine.refreshPendingCount().catch(() => {}); return }
+    clearTimeout(this.retryTimer)
+    this.retryInMs = undefined
+    if (!this.host.online()) {
+      await this.engine.refreshPendingCount().catch(() => {})
+      return
+    }
     try {
       await this.engine.sync(this.farmId)
       this.failures = 0
@@ -91,7 +101,9 @@ export class SyncScheduler {
 
   private track<T>(p: Promise<T>): Promise<T> {
     this.tasks.add(p)
-    p.finally(() => { this.tasks.delete(p) }).catch(() => {})
+    p.finally(() => {
+      this.tasks.delete(p)
+    }).catch(() => {})
     return p
   }
 
@@ -101,7 +113,10 @@ export class SyncScheduler {
   }
 
   /** Back online: the backoff restarts and the sync runs at once. */
-  onOnline = (): void => { this.failures = 0; void this.run() }
+  onOnline = (): void => {
+    this.failures = 0
+    void this.run()
+  }
 
   /** App back in the foreground: sync when the last success is 30 s old or more. */
   onVisibility = (): void => {
@@ -113,7 +128,9 @@ export class SyncScheduler {
   /** A local write: refresh the pending count soon and sync after 20 s of quiet. */
   onWrite = (): void => {
     clearTimeout(this.pendingTimer)
-    this.pendingTimer = setTimeout(() => { void this.track(this.engine.refreshPendingCount().catch(() => {})) }, PENDING_DEBOUNCE_MS)
+    this.pendingTimer = setTimeout(() => {
+      void this.track(this.engine.refreshPendingCount().catch(() => {}))
+    }, PENDING_DEBOUNCE_MS)
     clearTimeout(this.quietTimer)
     this.quietTimer = setTimeout(this.run, QUIET_MS)
   }

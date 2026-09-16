@@ -34,8 +34,12 @@ export function addDays(s: string, n: number): string {
   return d.toISOString().slice(0, 10)
 }
 
-export function maxDate(a: string, b: string): string { return a > b ? a : b }
-export function minDate(a: string, b: string): string { return a < b ? a : b }
+export function maxDate(a: string, b: string): string {
+  return a > b ? a : b
+}
+export function minDate(a: string, b: string): string {
+  return a < b ? a : b
+}
 
 export function* eachDay(from: string, to: string): Generator<string> {
   let d = from

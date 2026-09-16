@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { costPerKilo, farmFeedRate, hasCostPerKilo, projectTo, saleFigures, salePriceFor, saleWeightFor, soldKilos } from './costPerKilo'
+import {
+  costPerKilo,
+  farmFeedRate,
+  hasCostPerKilo,
+  projectTo,
+  saleFigures,
+  salePriceFor,
+  saleWeightFor,
+  soldKilos,
+} from './costPerKilo'
 import { computeFarm } from './summary'
 import type { Snapshot } from './snapshot'
 import { DEFAULT_SPECIES_WEIGHTS, type Batch, type Expense, type FeedLog, type WeightLog } from '../db/types'
@@ -9,25 +18,69 @@ const today = '2026-09-16'
 /** Entered 24 days before today with 200 chicks bought for ₹4,500. */
 function chicks(extra: Partial<Batch> = {}): Batch {
   return {
-    id: 'b1', farmId, name: 'Lot 3', species: 'chicken', entryDate: '2026-08-23', initialCount: 200,
-    purchasePrice: 450000, status: 'active', ...extra,
+    id: 'b1',
+    farmId,
+    name: 'Lot 3',
+    species: 'chicken',
+    entryDate: '2026-08-23',
+    initialCount: 200,
+    purchasePrice: 450000,
+    status: 'active',
+    ...extra,
   }
 }
 function snap(over: Partial<Snapshot> = {}): Snapshot {
   return {
-    farm: { id: farmId, name: 'Test', currency: 'INR', language: 'en', speciesWeights: DEFAULT_SPECIES_WEIGHTS, createdAt: '' },
-    pens: [], animals: [], batches: [chicks()], batchEvents: [], feedItems: [], feedPurchases: [], feedLogs: [],
-    weightLogs: [], outputLogs: [], healthLogs: [], expenses: [], breedings: [], penMoves: [],
+    farm: {
+      id: farmId,
+      name: 'Test',
+      currency: 'INR',
+      language: 'en',
+      speciesWeights: DEFAULT_SPECIES_WEIGHTS,
+      createdAt: '',
+    },
+    pens: [],
+    animals: [],
+    batches: [chicks()],
+    batchEvents: [],
+    feedItems: [],
+    feedPurchases: [],
+    feedLogs: [],
+    weightLogs: [],
+    outputLogs: [],
+    healthLogs: [],
+    expenses: [],
+    breedings: [],
+    penMoves: [],
     today,
     ...over,
   }
 }
 function weigh(date: string, kg: number): WeightLog {
-  return { id: `w${date}`, farmId, date, targetType: 'batch', targetId: 'b1', weightKg: kg, method: 'scale', sampleSize: 10 }
+  return {
+    id: `w${date}`,
+    farmId,
+    date,
+    targetType: 'batch',
+    targetId: 'b1',
+    weightKg: kg,
+    method: 'scale',
+    sampleSize: 10,
+  }
 }
 /** 150 kg of starter logged to the batch for ₹7,500 → ₹50 per kg. */
 function feed150(): FeedLog {
-  return { id: 'l1', farmId, date: '2026-09-10', session: 'morning', feedItemId: 'fi1', qty: 150, costAtLog: 750000, targetType: 'batch', targetId: 'b1' }
+  return {
+    id: 'l1',
+    farmId,
+    date: '2026-09-10',
+    session: 'morning',
+    feedItemId: 'fi1',
+    qty: 150,
+    costAtLog: 750000,
+    targetType: 'batch',
+    targetId: 'b1',
+  }
 }
 const starter = { id: 'fi1', farmId, name: 'Starter', unit: 'kg' as const }
 
@@ -60,7 +113,15 @@ describe('cost per live kilo today', () => {
   })
   it('shows the before- and after-shared figures separately when shared costs are allocated', () => {
     // ₹2,500 farm-wide labour over the batch's whole stay; it is the only target so it takes all of it.
-    const labour: Expense = { id: 'x1', farmId, targetType: 'farm', category: 'labour', amount: 250000, periodStart: '2026-08-23', periodEnd: today }
+    const labour: Expense = {
+      id: 'x1',
+      farmId,
+      targetType: 'farm',
+      category: 'labour',
+      amount: 250000,
+      periodStart: '2026-08-23',
+      periodEnd: today,
+    }
     const c = calc(sample({ expenses: [labour] }))
     expect(c.costBefore).toBe(1_200_000)
     expect(c.costAfter).toBeCloseTo(1_450_000, 3)
@@ -76,12 +137,23 @@ describe('cost per live kilo today', () => {
     expect(c.costAfter).toBe(1_200_000)
   })
   it('has no per-kg figure when every bird has gone and nothing was weighed on sale', () => {
-    const c = calc(sample({ batchEvents: [{ id: 'e2', farmId, batchId: 'b1', date: '2026-09-15', type: 'sold', count: 200 }] }))
+    const c = calc(
+      sample({ batchEvents: [{ id: 'e2', farmId, batchId: 'b1', date: '2026-09-15', type: 'sold', count: 200 }] }),
+    )
     expect(c.liveKg).toBe(0)
     expect(c.perKgAfter).toBeUndefined()
   })
   it('uses kilos sold for a closed batch with nothing on hand', () => {
-    const sold = { id: 'e2', farmId, batchId: 'b1', date: '2026-09-15', type: 'sold' as const, count: 200, totalWeightKg: 400, price: 4_000_000 }
+    const sold = {
+      id: 'e2',
+      farmId,
+      batchId: 'b1',
+      date: '2026-09-15',
+      type: 'sold' as const,
+      count: 200,
+      totalWeightKg: 400,
+      price: 4_000_000,
+    }
     const s = sample({ batches: [chicks({ status: 'closed', closedDate: '2026-09-15' })], batchEvents: [sold] })
     expect(soldKilos(s, 'b1')).toBe(400)
     const c = calc(s)
@@ -111,7 +183,11 @@ describe('feed rate for the projection', () => {
         { id: 'p2', farmId, feedItemId: 'fi2', date: '2026-08-20', qty: 300, totalCost: 1_500_000 },
         { id: 'p3', farmId, feedItemId: 'fi3', date: '2026-08-20', qty: 10, totalCost: 900000 },
       ],
-      feedItems: [starter, { id: 'fi2', farmId, name: 'Finisher', unit: 'kg' }, { id: 'fi3', farmId, name: 'Hay', unit: 'bundle' }],
+      feedItems: [
+        starter,
+        { id: 'fi2', farmId, name: 'Finisher', unit: 'kg' },
+        { id: 'fi3', farmId, name: 'Hay', unit: 'bundle' },
+      ],
     })
     // (100 × ₹40 + 300 × ₹50) ÷ 400 = ₹47.50; the bundle item is ignored.
     expect(farmFeedRate(s)).toBeCloseTo(4750, 6)
@@ -166,7 +242,15 @@ describe('projection to day 42 for a Cobb 500 batch at day 24', () => {
   })
   it('continues shared costs at the current daily rate', () => {
     // ₹2,500 shared over 25 days on farm = ₹100/day; 18 more days = ₹1,800 more.
-    const labour: Expense = { id: 'x1', farmId, targetType: 'farm', category: 'labour', amount: 250000, periodStart: '2026-08-23', periodEnd: today }
+    const labour: Expense = {
+      id: 'x1',
+      farmId,
+      targetType: 'farm',
+      category: 'labour',
+      amount: 250000,
+      periodStart: '2026-08-23',
+      periodEnd: today,
+    }
     const c = calc(sample({ expenses: [labour] }))
     expect(c.daysOnFarm).toBe(25)
     const p = projectTo(c, 42)!

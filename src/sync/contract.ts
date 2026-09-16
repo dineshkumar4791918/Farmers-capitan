@@ -13,8 +13,20 @@ export type Role = 'owner' | 'worker'
 
 /** Every synced table, in the order the server returns them. `farms` holds one row: the farm itself. */
 export const SYNC_TABLES = [
-  'farms', 'pens', 'animals', 'batches', 'batch_events', 'feed_items', 'feed_purchases',
-  'feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'expenses', 'breedings', 'pen_moves',
+  'farms',
+  'pens',
+  'animals',
+  'batches',
+  'batch_events',
+  'feed_items',
+  'feed_purchases',
+  'feed_logs',
+  'weight_logs',
+  'output_logs',
+  'health_logs',
+  'expenses',
+  'breedings',
+  'pen_moves',
 ] as const
 export type SyncTable = (typeof SYNC_TABLES)[number]
 
@@ -37,7 +49,12 @@ export const WORKER_HIDDEN_TABLES = ['feed_purchases', 'expenses'] as const sati
 
 /** Tables a worker may push (insert, and update of rows the worker created; never delete). */
 export const WORKER_WRITABLE_TABLES = [
-  'batch_events', 'feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'pen_moves',
+  'batch_events',
+  'feed_logs',
+  'weight_logs',
+  'output_logs',
+  'health_logs',
+  'pen_moves',
 ] as const satisfies readonly SyncTable[]
 
 /** Names of the SQL functions, as passed to supabase.rpc(). */

@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CHICK_WEIGHT_KG, COBB500_CURVE, COBB500_ID, GENERIC_BROILER_ID, NO_CURVE_ID,
-  batchAge, behindPct, checkBatch, curveForBatch, curvesFor, expectedAt, normalizePoints, referenceWeights, verdictFor,
+  CHICK_WEIGHT_KG,
+  COBB500_CURVE,
+  COBB500_ID,
+  GENERIC_BROILER_ID,
+  NO_CURVE_ID,
+  batchAge,
+  behindPct,
+  checkBatch,
+  curveForBatch,
+  curvesFor,
+  expectedAt,
+  normalizePoints,
+  referenceWeights,
+  verdictFor,
 } from './growthCurve'
 import { computeFarm } from './summary'
 import type { Snapshot } from './snapshot'
@@ -10,15 +22,40 @@ import { DEFAULT_SPECIES_WEIGHTS, type Batch, type FeedLog, type WeightLog } fro
 const farmId = 'f1'
 function chicks(extra: Partial<Batch> = {}): Batch {
   return {
-    id: 'b1', farmId, name: 'Lot 3', species: 'chicken', entryDate: '2026-08-23', initialCount: 200,
-    purchasePrice: 800000, status: 'active', ...extra,
+    id: 'b1',
+    farmId,
+    name: 'Lot 3',
+    species: 'chicken',
+    entryDate: '2026-08-23',
+    initialCount: 200,
+    purchasePrice: 800000,
+    status: 'active',
+    ...extra,
   }
 }
 function snap(over: Partial<Snapshot> = {}): Snapshot {
   return {
-    farm: { id: farmId, name: 'Test', currency: 'INR', language: 'en', speciesWeights: DEFAULT_SPECIES_WEIGHTS, createdAt: '' },
-    pens: [], animals: [], batches: [], batchEvents: [], feedItems: [], feedPurchases: [], feedLogs: [],
-    weightLogs: [], outputLogs: [], healthLogs: [], expenses: [], breedings: [], penMoves: [],
+    farm: {
+      id: farmId,
+      name: 'Test',
+      currency: 'INR',
+      language: 'en',
+      speciesWeights: DEFAULT_SPECIES_WEIGHTS,
+      createdAt: '',
+    },
+    pens: [],
+    animals: [],
+    batches: [],
+    batchEvents: [],
+    feedItems: [],
+    feedPurchases: [],
+    feedLogs: [],
+    weightLogs: [],
+    outputLogs: [],
+    healthLogs: [],
+    expenses: [],
+    breedings: [],
+    penMoves: [],
     today: '2026-09-16',
     ...over,
   }
@@ -37,20 +74,20 @@ describe('expectedAt: interpolation on the Cobb 500 table', () => {
   it('interpolates linearly at day 10 (between 7 and 14)', () => {
     const p = expectedAt(COBB500_CURVE, 10)
     expect(p.weightKg).toBeCloseTo(0.19 + (0.49 - 0.19) * (3 / 7), 6)
-    expect(p.fcr).toBeCloseTo(0.90 + 0.20 * (3 / 7), 6)
+    expect(p.fcr).toBeCloseTo(0.9 + 0.2 * (3 / 7), 6)
     expect(p.mortalityPct).toBeCloseTo(1.0 + 0.5 * (3 / 7), 6)
   })
   it('interpolates linearly at day 30 (between 28 and 35)', () => {
     const p = expectedAt(COBB500_CURVE, 30)
     expect(p.weightKg).toBeCloseTo(1.52 + (2.16 - 1.52) * (2 / 7), 6)
-    expect(p.fcr).toBeCloseTo(1.40 + 0.12 * (2 / 7), 6)
+    expect(p.fcr).toBeCloseTo(1.4 + 0.12 * (2 / 7), 6)
     expect(p.mortalityPct).toBeCloseTo(2.5 + 0.5 * (2 / 7), 6)
   })
   it('starts from chick weight at day 0 and climbs to the first row', () => {
     expect(expectedAt(COBB500_CURVE, 0).weightKg).toBe(CHICK_WEIGHT_KG)
     expect(expectedAt(COBB500_CURVE, 0).mortalityPct).toBe(0)
     expect(expectedAt(COBB500_CURVE, 3.5).weightKg).toBeCloseTo((CHICK_WEIGHT_KG + 0.19) / 2, 6)
-    expect(expectedAt(COBB500_CURVE, 3.5).fcr).toBe(0.90)
+    expect(expectedAt(COBB500_CURVE, 3.5).fcr).toBe(0.9)
     expect(expectedAt(COBB500_CURVE, -4).weightKg).toBe(CHICK_WEIGHT_KG)
   })
   it('extrapolates beyond day 42 along the last segment', () => {
@@ -104,11 +141,17 @@ describe('curve choice and batch age', () => {
     const farm = { growthCurves: undefined }
     expect(curveForBatch(farm, chicks())?.id).toBe(COBB500_ID)
     expect(curveForBatch(farm, chicks({ species: 'duck' }))).toBeUndefined()
-    expect(curveForBatch(farm, chicks({ species: 'duck', growthCurveId: GENERIC_BROILER_ID }))?.name).toBe('Generic broiler')
+    expect(curveForBatch(farm, chicks({ species: 'duck', growthCurveId: GENERIC_BROILER_ID }))?.name).toBe(
+      'Generic broiler',
+    )
     expect(curveForBatch(farm, chicks({ growthCurveId: NO_CURVE_ID }))).toBeUndefined()
   })
   it('lets an edited copy on the farm replace a built-in, and lists custom curves after them', () => {
-    const edited = { id: COBB500_ID, name: 'Cobb 500 (ours)', points: [{ day: 21, weightKg: 1.0, fcr: 1.2, mortalityPct: 2 }] }
+    const edited = {
+      id: COBB500_ID,
+      name: 'Cobb 500 (ours)',
+      points: [{ day: 21, weightKg: 1.0, fcr: 1.2, mortalityPct: 2 }],
+    }
     const mine = { id: 'c-1', name: 'Vencobb', points: [{ day: 21, weightKg: 0.9, fcr: 1.3, mortalityPct: 2 }] }
     const farm = { growthCurves: [mine, edited] }
     expect(curvesFor(farm).map((c) => c.id)).toEqual([COBB500_ID, GENERIC_BROILER_ID, 'c-1'])
@@ -123,16 +166,28 @@ describe('curve choice and batch age', () => {
 })
 
 describe('done scenario: a batch weighed at three ages against the table', () => {
-  const feedLogs: FeedLog[] = [{ id: 'fl1', farmId, date: '2026-09-13', session: 'morning', feedItemId: 'fi1', qty: 150, costAtLog: 750000, targetType: 'batch', targetId: 'b1' }]
+  const feedLogs: FeedLog[] = [
+    {
+      id: 'fl1',
+      farmId,
+      date: '2026-09-13',
+      session: 'morning',
+      feedItemId: 'fi1',
+      qty: 150,
+      costAtLog: 750000,
+      targetType: 'batch',
+      targetId: 'b1',
+    },
+  ]
   const base = {
     batches: [chicks()],
     feedItems: [{ id: 'fi1', farmId, name: 'Starter', unit: 'kg' as const }],
     feedLogs,
     batchEvents: [{ id: 'e1', farmId, batchId: 'b1', date: '2026-09-01', type: 'died' as const, count: 3 }],
   }
-  const w7 = weigh('w1', '2026-08-30', 0.19)   // day 7: exactly on the table
-  const w14 = weigh('w2', '2026-09-06', 0.44)  // day 14: 10.2 % under 0.49
-  const w21 = weigh('w3', '2026-09-13', 0.76)  // day 21: 20 % under 0.95
+  const w7 = weigh('w1', '2026-08-30', 0.19) // day 7: exactly on the table
+  const w14 = weigh('w2', '2026-09-06', 0.44) // day 14: 10.2 % under 0.49
+  const w21 = weigh('w3', '2026-09-13', 0.76) // day 21: 20 % under 0.95
 
   function run(weights: WeightLog[], over: Partial<Snapshot> = {}) {
     const s = snap({ ...base, weightLogs: weights, ...over })
@@ -157,7 +212,7 @@ describe('done scenario: a batch weighed at three ages against the table', () =>
     const r = run([w7, w14])
     expect(r.weight.day).toBe(14)
     expect(r.weight.expected).toBe(0.49)
-    expect(r.weight.behindPct).toBeCloseTo((0.49 - 0.44) / 0.49 * 100, 6)
+    expect(r.weight.behindPct).toBeCloseTo(((0.49 - 0.44) / 0.49) * 100, 6)
     expect(r.weight.verdict).toBe('warn')
   })
   it('weight 20 % under at day 21 is red', () => {
@@ -166,7 +221,7 @@ describe('done scenario: a batch weighed at three ages against the table', () =>
     expect(r.weight.behindPct).toBeCloseTo(20, 6)
     expect(r.weight.verdict).toBe('bad')
   })
-  it('mortality compares cumulative loss today against the curve at today\'s age', () => {
+  it("mortality compares cumulative loss today against the curve at today's age", () => {
     const r = run([w7, w14, w21])
     // 3 of 200 = 1.5 % vs 2.0 + 0.5 * 3/7 = 2.214 % at day 24: better than the curve
     expect(r.mortality.day).toBe(24)
@@ -174,7 +229,9 @@ describe('done scenario: a batch weighed at three ages against the table', () =>
     expect(r.mortality.expected).toBeCloseTo(2.0 + 0.5 * (3 / 7), 6)
     expect(r.mortality.behindPct).toBeLessThan(0)
     expect(r.mortality.verdict).toBe('ok')
-    const worse = run([w7], { batchEvents: [{ id: 'e1', farmId, batchId: 'b1', date: '2026-09-01', type: 'died', count: 6 }] })
+    const worse = run([w7], {
+      batchEvents: [{ id: 'e1', farmId, batchId: 'b1', date: '2026-09-01', type: 'died', count: 6 }],
+    })
     expect(worse.mortality.actual).toBeCloseTo(3, 6)
     expect(worse.mortality.verdict).toBe('bad')
   })
@@ -185,7 +242,7 @@ describe('done scenario: a batch weighed at three ages against the table', () =>
     expect(r.fcr.actual).toBeCloseTo(fcr, 6)
     expect(r.fcr.day).toBe(21)
     expect(r.fcr.expected).toBe(1.25)
-    expect(r.fcr.behindPct).toBeCloseTo((fcr - 1.25) / 1.25 * 100, 6)
+    expect(r.fcr.behindPct).toBeCloseTo(((fcr - 1.25) / 1.25) * 100, 6)
     expect(r.fcr.verdict).toBe('warn')
   })
   it('falls back to gain from chick weight when only one sample exists', () => {

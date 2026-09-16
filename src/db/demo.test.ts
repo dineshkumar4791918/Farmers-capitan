@@ -51,7 +51,8 @@ describe('demo farm seed', () => {
     const ids = new Set<string>()
     for (const n of TABLE_NAMES) {
       for (const row of a[n] as { id: string; farmId?: string }[]) {
-        expect(ids.has(row.id)).toBe(false); ids.add(row.id)
+        expect(ids.has(row.id)).toBe(false)
+        ids.add(row.id)
         if (n !== 'farms') expect(row.farmId).toBe(DEMO_FARM_ID)
       }
     }

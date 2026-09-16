@@ -6,7 +6,10 @@ let client: SupabaseClient | null = null
 /** The Supabase client: email one-time-code auth and the RPC functions in supabase/functions.sql (see src/sync). */
 export function supabase(): SupabaseClient {
   if (!isCloudConfigured()) throw new Error('cloud-not-configured')
-  if (!client) client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
+  if (!client)
+    client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    })
   return client
 }
 

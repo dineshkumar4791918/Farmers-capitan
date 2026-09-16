@@ -130,7 +130,10 @@ export interface BatchCountEvent {
 export type FeedUnit = 'kg' | 'bundle' | 'litre' | 'bucket' | 'mug'
 
 /** One dry ingredient of a ration: an existing kg feed item and the dry kg of it in one prepared batch. */
-export interface RationIngredient { feedItemId: string; dryKg: number }
+export interface RationIngredient {
+  feedItemId: string
+  dryKg: number
+}
 
 export interface FeedItem {
   id: string
@@ -368,6 +371,19 @@ export interface SyncState {
    * against the server's last-writer-wins stamp.
    */
   clockOffsetMs?: number
+  /**
+   * Pulled rows the last run skipped because they failed the row schema (src/db/schema.ts):
+   * the first few, as { table, id, path, reason }. Absent when the last run skipped nothing.
+   */
+  lastSkipped?: SkippedRow[]
+}
+
+/** A pulled row the engine refused to store: which server table and row, and the field that failed. */
+export interface SkippedRow {
+  table: string
+  id: string
+  path: string
+  reason: string
 }
 
 export type HealthScheduleType = 'vaccine' | 'deworm' | 'treatment'

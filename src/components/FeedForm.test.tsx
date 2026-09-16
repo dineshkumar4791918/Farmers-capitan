@@ -1,0 +1,129 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { FeedForm } from './FeedForm'
+import { saveFeedLog } from '../db/logs'
+import type { FeedLog } from '../db/types'
+import { money } from '../lib/format'
+import { setRole } from '../sync/role'
+import { FARM, MAIZE, snapshot, TODAY } from '../test/fixtures'
+
+// The form's only database call. Everything else it uses (duplicate check, costing) is pure.
+vi.mock('../db/logs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../db/logs')>()),
+  saveFeedLog: vi.fn(async () => 'new-id'),
+}))
+const save = vi.mocked(saveFeedLog)
+
+const GOAT = { type: 'animal' as const, id: 'goat-1', name: 'G-1' }
+const morningLog: FeedLog = {
+  id: 'log-1',
+  farmId: FARM.id,
+  date: TODAY,
+  session: 'morning',
+  feedItemId: MAIZE.id,
+  qty: 4,
+  costAtLog: 8000,
+  targetType: 'animal',
+  targetId: GOAT.id,
+}
+
+function renderForm(over: Partial<Parameters<typeof FeedForm>[0]> = {}) {
+  const onDone = vi.fn(),
+    onCancel = vi.fn()
+  render(
+    <MemoryRouter>
+      <FeedForm s={snapshot()} target={GOAT} onDone={onDone} onCancel={onCancel} {...over} />
+    </MemoryRouter>,
+  )
+  return { onDone, onCancel }
+}
+
+afterEach(() => {
+  save.mockClear()
+  setRole('owner')
+})
+
+describe('FeedForm', () => {
+  it("labels the quantity with the selected item's unit", async () => {
+    renderForm()
+    expect(screen.getByLabelText('Quantity (kg)')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Feed'), 'Hay')
+    expect(screen.getByLabelText('Quantity (bundle)')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Quantity (kg)')).not.toBeInTheDocument()
+  })
+
+  it('shows the owner the cost of the quantity typed, priced from the purchases', async () => {
+    renderForm()
+    await userEvent.type(screen.getByLabelText('Quantity (kg)'), '5')
+    // 5 kg × ₹20/kg from the 100 kg for ₹2,000 purchase.
+    expect(screen.getByText(`Cost: ${money(10000)} (${money(2000)} / kg)`)).toBeInTheDocument()
+  })
+
+  it('shows a worker no cost line', async () => {
+    setRole('worker')
+    renderForm()
+    await userEvent.type(screen.getByLabelText('Quantity (kg)'), '5')
+    expect(screen.queryByText(/^Cost:/)).not.toBeInTheDocument()
+  })
+
+  it('disables Save until a quantity is typed, and while the write runs', async () => {
+    let finish!: (id: string) => void
+    save.mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          finish = resolve
+        }),
+    )
+    const { onDone } = renderForm()
+    const saveBtn = screen.getByRole('button', { name: 'Save' })
+    expect(saveBtn).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('Quantity (kg)'), '3')
+    expect(saveBtn).toBeEnabled()
+    await userEvent.click(saveBtn)
+    expect(saveBtn).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(onDone).not.toHaveBeenCalled()
+    finish('new-id')
+    await screen.findByRole('button', { name: 'Save' }).then((b) => expect(b).toBeEnabled())
+    expect(onDone).toHaveBeenCalledWith(false)
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(save.mock.calls[0][1]).toMatchObject({
+      farmId: FARM.id,
+      date: TODAY,
+      feedItemId: MAIZE.id,
+      qty: 3,
+      costAtLog: 6000,
+      targetType: 'animal',
+      targetId: GOAT.id,
+    })
+  })
+
+  describe('duplicate prompt', () => {
+    async function saveMorning() {
+      renderForm({ s: snapshot({ feedLogs: [morningLog] }) })
+      await userEvent.selectOptions(screen.getByLabelText('Session'), 'morning')
+      await userEvent.type(screen.getByLabelText('Quantity (kg)'), '6')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('Already logged for this session: Maize 4 kg.')
+      expect(save).not.toHaveBeenCalled()
+    }
+
+    it('Replace writes over the existing entry', async () => {
+      await saveMorning()
+      await userEvent.click(screen.getByRole('button', { name: 'Replace' }))
+      expect(save).toHaveBeenCalledTimes(1)
+      expect(save.mock.calls[0][1]).toMatchObject({ qty: 6, session: 'morning' })
+      expect(save.mock.calls[0][2]).toEqual({ replaceId: morningLog.id })
+    })
+
+    it('Add anyway writes a second entry', async () => {
+      await saveMorning()
+      await userEvent.click(screen.getByRole('button', { name: 'Add anyway' }))
+      expect(save).toHaveBeenCalledTimes(1)
+      expect(save.mock.calls[0][1]).toMatchObject({ qty: 6, session: 'morning' })
+      expect(save.mock.calls[0][2]).toEqual({ replaceId: undefined })
+    })
+  })
+})

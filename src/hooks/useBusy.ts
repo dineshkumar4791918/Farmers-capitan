@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 export type BusyRun = <T>(fn: () => Promise<T>) => Promise<T | undefined>
 
@@ -12,8 +12,14 @@ export function busyGate(onChange?: (busy: boolean) => void): { isBusy: () => bo
     isBusy: () => busy,
     run: async (fn) => {
       if (busy) return undefined
-      busy = true; onChange?.(true)
-      try { return await fn() } finally { busy = false; onChange?.(false) }
+      busy = true
+      onChange?.(true)
+      try {
+        return await fn()
+      } finally {
+        busy = false
+        onChange?.(false)
+      }
     },
   }
 }
@@ -24,8 +30,7 @@ export function busyGate(onChange?: (busy: boolean) => void): { isBusy: () => bo
  */
 export function useBusy(): [boolean, BusyRun] {
   const [busy, setBusy] = useState(false)
-  const gate = useRef<ReturnType<typeof busyGate> | null>(null)
-  if (!gate.current) gate.current = busyGate(setBusy)
-  const run = useCallback<BusyRun>((fn) => gate.current!.run(fn), [])
+  const [gate] = useState(() => busyGate(setBusy)) // one gate per component instance, built once
+  const run = useCallback<BusyRun>((fn) => gate.run(fn), [gate])
   return [busy, run]
 }

@@ -16,11 +16,17 @@ export function useCloudSession(): CloudState {
     void import('../cloud/supabase').then(async (m) => {
       const s = await m.currentSession()
       if (!alive) return
-      setSession(s); setReady(true)
-      const { data } = m.supabase().auth.onAuthStateChange((_e, s2) => { if (alive) setSession(s2) })
+      setSession(s)
+      setReady(true)
+      const { data } = m.supabase().auth.onAuthStateChange((_e, s2) => {
+        if (alive) setSession(s2)
+      })
       unsub = () => data.subscription.unsubscribe()
     })
-    return () => { alive = false; unsub?.() }
+    return () => {
+      alive = false
+      unsub?.()
+    }
   }, [configured])
   if (!configured) return { configured: false }
   return { configured: true, session, ready }

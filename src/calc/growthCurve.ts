@@ -17,10 +17,10 @@ export const COBB500_CURVE: GrowthCurve = {
   id: COBB500_ID,
   name: 'Cobb 500',
   points: [
-    { day: 7, weightKg: 0.19, fcr: 0.90, mortalityPct: 1.0 },
-    { day: 14, weightKg: 0.49, fcr: 1.10, mortalityPct: 1.5 },
+    { day: 7, weightKg: 0.19, fcr: 0.9, mortalityPct: 1.0 },
+    { day: 14, weightKg: 0.49, fcr: 1.1, mortalityPct: 1.5 },
     { day: 21, weightKg: 0.95, fcr: 1.25, mortalityPct: 2.0 },
-    { day: 28, weightKg: 1.52, fcr: 1.40, mortalityPct: 2.5 },
+    { day: 28, weightKg: 1.52, fcr: 1.4, mortalityPct: 2.5 },
     { day: 35, weightKg: 2.16, fcr: 1.52, mortalityPct: 3.0 },
     { day: 42, weightKg: 2.85, fcr: 1.65, mortalityPct: 3.5 },
   ],
@@ -34,22 +34,29 @@ export const GENERIC_BROILER_CURVE: GrowthCurve = {
     { day: 7, weightKg: 0.17, fcr: 0.95, mortalityPct: 1.2 },
     { day: 14, weightKg: 0.45, fcr: 1.15, mortalityPct: 1.8 },
     { day: 21, weightKg: 0.87, fcr: 1.32, mortalityPct: 2.4 },
-    { day: 28, weightKg: 1.40, fcr: 1.48, mortalityPct: 3.0 },
-    { day: 35, weightKg: 1.98, fcr: 1.60, mortalityPct: 3.6 },
+    { day: 28, weightKg: 1.4, fcr: 1.48, mortalityPct: 3.0 },
+    { day: 35, weightKg: 1.98, fcr: 1.6, mortalityPct: 3.6 },
     { day: 42, weightKg: 2.62, fcr: 1.74, mortalityPct: 4.2 },
   ],
 }
 
 export const BUILTIN_CURVES: GrowthCurve[] = [COBB500_CURVE, GENERIC_BROILER_CURVE]
 
-export function isBuiltInCurve(id: string): boolean { return BUILTIN_CURVES.some((c) => c.id === id) }
+export function isBuiltInCurve(id: string): boolean {
+  return BUILTIN_CURVES.some((c) => c.id === id)
+}
 
 /** Points sorted by day with empty or duplicate days dropped, so lookups can assume order. */
 export function normalizePoints(points: GrowthCurvePoint[]): GrowthCurvePoint[] {
   const byDay = new Map<number, GrowthCurvePoint>()
   for (const p of points) {
     if (!(p.day > 0) || !(p.weightKg > 0)) continue
-    byDay.set(p.day, { day: p.day, weightKg: p.weightKg, fcr: Math.max(0, p.fcr || 0), mortalityPct: Math.max(0, p.mortalityPct || 0) })
+    byDay.set(p.day, {
+      day: p.day,
+      weightKg: p.weightKg,
+      fcr: Math.max(0, p.fcr || 0),
+      mortalityPct: Math.max(0, p.mortalityPct || 0),
+    })
   }
   return [...byDay.values()].sort((a, b) => a.day - b.day)
 }
@@ -68,7 +75,10 @@ export function curveIdFor(batch: Pick<Batch, 'species' | 'growthCurveId'>): str
   return batch.species === 'chicken' ? COBB500_ID : NO_CURVE_ID
 }
 
-export function curveForBatch(farm: Pick<Farm, 'growthCurves'>, batch: Pick<Batch, 'species' | 'growthCurveId'>): GrowthCurve | undefined {
+export function curveForBatch(
+  farm: Pick<Farm, 'growthCurves'>,
+  batch: Pick<Batch, 'species' | 'growthCurveId'>,
+): GrowthCurve | undefined {
   const id = curveIdFor(batch)
   if (id === NO_CURVE_ID) return undefined
   const c = curvesFor(farm).find((x) => x.id === id)
@@ -80,7 +90,9 @@ export function batchAge(batch: Pick<Batch, 'entryDate' | 'ageAtArrivalDays'>, d
   return daysBetween(batch.entryDate, date) + (batch.ageAtArrivalDays ?? 0)
 }
 
-function lerp(a: number, b: number, f: number): number { return a + (b - a) * f }
+function lerp(a: number, b: number, f: number): number {
+  return a + (b - a) * f
+}
 
 /**
  * Expected values at an age. Linear between rows; before the first row the weight runs from the
@@ -95,10 +107,16 @@ export function expectedAt(curve: GrowthCurve, day: number): GrowthCurvePoint {
   const last = pts[pts.length - 1]
   if (d <= first.day) {
     const f = first.day === 0 ? 1 : d / first.day
-    return { day: d, weightKg: lerp(CHICK_WEIGHT_KG, first.weightKg, f), fcr: first.fcr, mortalityPct: lerp(0, first.mortalityPct, f) }
+    return {
+      day: d,
+      weightKg: lerp(CHICK_WEIGHT_KG, first.weightKg, f),
+      fcr: first.fcr,
+      mortalityPct: lerp(0, first.mortalityPct, f),
+    }
   }
   if (d >= last.day) {
-    const prev = pts.length > 1 ? pts[pts.length - 2] : { day: 0, weightKg: CHICK_WEIGHT_KG, fcr: last.fcr, mortalityPct: 0 }
+    const prev =
+      pts.length > 1 ? pts[pts.length - 2] : { day: 0, weightKg: CHICK_WEIGHT_KG, fcr: last.fcr, mortalityPct: 0 }
     const span = last.day - prev.day || 1
     const f = (d - last.day) / span
     return {
@@ -110,9 +128,15 @@ export function expectedAt(curve: GrowthCurve, day: number): GrowthCurvePoint {
   }
   let i = 1
   while (pts[i].day < d) i += 1
-  const a = pts[i - 1], b = pts[i]
+  const a = pts[i - 1],
+    b = pts[i]
   const f = (d - a.day) / (b.day - a.day)
-  return { day: d, weightKg: lerp(a.weightKg, b.weightKg, f), fcr: lerp(a.fcr, b.fcr, f), mortalityPct: lerp(a.mortalityPct, b.mortalityPct, f) }
+  return {
+    day: d,
+    weightKg: lerp(a.weightKg, b.weightKg, f),
+    fcr: lerp(a.fcr, b.fcr, f),
+    mortalityPct: lerp(a.mortalityPct, b.mortalityPct, f),
+  }
 }
 
 export type Verdict = 'ok' | 'warn' | 'bad'
@@ -150,7 +174,7 @@ export interface OnTrack {
 /** Percent by which `actual` is worse than `expected`; `higherIsWorse` flips the sign for mortality and FCR. */
 export function behindPct(actual: number, expected: number, higherIsWorse: boolean): number {
   if (expected <= 0) return actual > 0 && higherIsWorse ? 100 : 0
-  const gap = (expected - actual) / expected * 100
+  const gap = ((expected - actual) / expected) * 100
   return higherIsWorse ? -gap : gap
 }
 
@@ -165,7 +189,14 @@ function finish(c: Check, actual: number | undefined, higherIsWorse: boolean): C
  * uses today's cumulative loss; FCR reuses the summary's cumulative FCR (two samples) or, with one sample,
  * feed kg over gain from chick weight, both compared at the last sample's age.
  */
-export function checkBatch(s: Snapshot, batch: Batch, sum?: Pick<TargetSummary, 'fcr' | 'feedQtyKg' | 'mortalityPct' | 'currentCount' | 'soldCount' | 'deaths' | 'initialCount' | 'addedCount'>): OnTrack | undefined {
+export function checkBatch(
+  s: Snapshot,
+  batch: Batch,
+  sum?: Pick<
+    TargetSummary,
+    'fcr' | 'feedQtyKg' | 'mortalityPct' | 'currentCount' | 'soldCount' | 'deaths' | 'initialCount' | 'addedCount'
+  >,
+): OnTrack | undefined {
   const curve = curveForBatch(s.farm, batch)
   if (!curve) return undefined
   const asOf = lastDayOnFarm({ type: 'batch', row: batch }, s.today)
@@ -179,7 +210,9 @@ export function checkBatch(s: Snapshot, batch: Batch, sum?: Pick<TargetSummary, 
   const atSample = expectedAt(curve, sampleDay)
   const weight = finish({ kind: 'weight', day: sampleDay, expected: atSample.weightKg }, last?.weightKg, false)
 
-  let deaths = 0, added = 0, sold = 0
+  let deaths = 0,
+    added = 0,
+    sold = 0
   for (const e of s.batchEvents) {
     if (e.batchId !== batch.id) continue
     if (e.type === 'died') deaths += e.count
@@ -188,7 +221,11 @@ export function checkBatch(s: Snapshot, batch: Batch, sum?: Pick<TargetSummary, 
   }
   const heads = batch.initialCount + added
   const mortalityActual = sum?.mortalityPct ?? (heads > 0 ? (deaths / heads) * 100 : 0)
-  const mortality = finish({ kind: 'mortality', day, expected: expectedAt(curve, day).mortalityPct }, mortalityActual, true)
+  const mortality = finish(
+    { kind: 'mortality', day, expected: expectedAt(curve, day).mortalityPct },
+    mortalityActual,
+    true,
+  )
 
   let fcrActual = sum?.fcr
   if (fcrActual === undefined && last && sum && sum.feedQtyKg > 0) {
@@ -204,6 +241,7 @@ export function checkBatch(s: Snapshot, batch: Batch, sum?: Pick<TargetSummary, 
 /** Reference weights for a chart, one point per day from `from` to `to`. */
 export function referenceWeights(curve: GrowthCurve, from: number, to: number): { day: number; weightKg: number }[] {
   const out: { day: number; weightKg: number }[] = []
-  for (let d = Math.max(0, Math.floor(from)); d <= to; d += 1) out.push({ day: d, weightKg: expectedAt(curve, d).weightKg })
+  for (let d = Math.max(0, Math.floor(from)); d <= to; d += 1)
+    out.push({ day: d, weightKg: expectedAt(curve, d).weightKg })
   return out
 }

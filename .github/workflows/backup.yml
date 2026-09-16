@@ -7,7 +7,7 @@ name: Nightly database backup
 
 on:
   schedule:
-    - cron: "0 21 * * *" # 21:00 UTC = 02:30 IST
+    - cron: '0 21 * * *' # 21:00 UTC = 02:30 IST
   workflow_dispatch:
 
 concurrency:

@@ -35,15 +35,32 @@ export function readInstallEnv(): InstallEnv {
   if (typeof navigator === 'undefined') return { userAgent: '', displayModeStandalone: false }
   const nav = navigator as Navigator & { standalone?: boolean }
   let displayModeStandalone = false
-  try { displayModeStandalone = typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches } catch { /* ignore */ }
-  return { userAgent: nav.userAgent, standalone: nav.standalone, displayModeStandalone, maxTouchPoints: nav.maxTouchPoints }
+  try {
+    displayModeStandalone = typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches
+  } catch {
+    /* ignore */
+  }
+  return {
+    userAgent: nav.userAgent,
+    standalone: nav.standalone,
+    displayModeStandalone,
+    maxTouchPoints: nav.maxTouchPoints,
+  }
 }
 
 export function installHintDismissed(): boolean {
-  try { return localStorage.getItem(INSTALL_HINT_KEY) === '1' } catch { return false }
+  try {
+    return localStorage.getItem(INSTALL_HINT_KEY) === '1'
+  } catch {
+    return false
+  }
 }
 export function dismissInstallHint(): void {
-  try { localStorage.setItem(INSTALL_HINT_KEY, '1') } catch { /* ignore */ }
+  try {
+    localStorage.setItem(INSTALL_HINT_KEY, '1')
+  } catch {
+    /* ignore */
+  }
 }
 
 // Android Chrome: the browser fires beforeinstallprompt once the app qualifies; keep it for the Install button.
@@ -63,11 +80,21 @@ export function captureInstallPrompt(target: Pick<Window, 'addEventListener'>): 
     deferred = e as BeforeInstallPromptEvent
     notify()
   })
-  target.addEventListener('appinstalled', () => { deferred = null; notify() })
+  target.addEventListener('appinstalled', () => {
+    deferred = null
+    notify()
+  })
 }
 
-export function getInstallPrompt(): BeforeInstallPromptEvent | null { return deferred }
-export function subscribeInstallPrompt(l: () => void): () => void { listeners.add(l); return () => { listeners.delete(l) } }
+export function getInstallPrompt(): BeforeInstallPromptEvent | null {
+  return deferred
+}
+export function subscribeInstallPrompt(l: () => void): () => void {
+  listeners.add(l)
+  return () => {
+    listeners.delete(l)
+  }
+}
 export function useInstallPrompt(): BeforeInstallPromptEvent | null {
   return useSyncExternalStore(subscribeInstallPrompt, getInstallPrompt, () => null)
 }
@@ -82,8 +109,13 @@ export async function promptInstall(): Promise<boolean> {
     await e.prompt()
     const { outcome } = await e.userChoice
     return outcome === 'accepted'
-  } catch { return false }
+  } catch {
+    return false
+  }
 }
 
 /** Tests only. */
-export function resetInstallPrompt(): void { deferred = null; listeners.clear() }
+export function resetInstallPrompt(): void {
+  deferred = null
+  listeners.clear()
+}

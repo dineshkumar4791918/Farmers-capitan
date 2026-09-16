@@ -2,58 +2,139 @@
      and "Confirm signup" (first sign-in of a new address; the app's code entry verifies either).
      Subject for both: {{ .Token }} is your Farmers Captain sign-in code
      Table layout and inline styles only: this renders in Gmail, Outlook and Apple Mail on phones. -->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f6f4ee;margin:0;padding:0;">
+<table
+  role="presentation"
+  width="100%"
+  cellpadding="0"
+  cellspacing="0"
+  border="0"
+  style="background-color: #f6f4ee; margin: 0; padding: 0"
+>
   <tr>
-    <td align="center" style="padding:32px 16px;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:440px;background-color:#ffffff;border-radius:16px;border:1px solid #e3e0d6;">
+    <td align="center" style="padding: 32px 16px">
+      <table
+        role="presentation"
+        width="100%"
+        cellpadding="0"
+        cellspacing="0"
+        border="0"
+        style="max-width: 440px; background-color: #ffffff; border-radius: 16px; border: 1px solid #e3e0d6"
+      >
         <tr>
-          <td align="center" style="padding:32px 24px 8px 24px;">
-            <img src="https://farmers-capitan.vercel.app/icon-192.png" width="56" height="56" alt="Farmers Captain" style="display:block;border-radius:14px;width:56px;height:56px;">
-            <div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#2f6b3a;letter-spacing:0.5px;padding-top:12px;">FARMERS CAPTAIN</div>
+          <td align="center" style="padding: 32px 24px 8px 24px">
+            <img
+              src="https://farmers-capitan.vercel.app/icon-192.png"
+              width="56"
+              height="56"
+              alt="Farmers Captain"
+              style="display: block; border-radius: 14px; width: 56px; height: 56px"
+            />
+            <div
+              style="
+                font-family: Arial, Helvetica, sans-serif;
+                font-size: 14px;
+                font-weight: bold;
+                color: #2f6b3a;
+                letter-spacing: 0.5px;
+                padding-top: 12px;
+              "
+            >
+              FARMERS CAPTAIN
+            </div>
           </td>
         </tr>
         <tr>
-          <td align="center" style="padding:8px 24px 0 24px;font-family:Arial,Helvetica,sans-serif;">
-            <div style="font-size:22px;font-weight:bold;color:#1d221b;line-height:1.3;">Your sign-in code</div>
-            <div style="font-size:15px;color:#6b7266;line-height:1.5;padding-top:6px;">Enter this code in the app to sign in.</div>
+          <td align="center" style="padding: 8px 24px 0 24px; font-family: Arial, Helvetica, sans-serif">
+            <div style="font-size: 22px; font-weight: bold; color: #1d221b; line-height: 1.3">Your sign-in code</div>
+            <div style="font-size: 15px; color: #6b7266; line-height: 1.5; padding-top: 6px">
+              Enter this code in the app to sign in.
+            </div>
           </td>
         </tr>
         <tr>
-          <td align="center" style="padding:24px 24px 8px 24px;">
+          <td align="center" style="padding: 24px 24px 8px 24px">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0">
               <tr>
-                <td align="center" style="background-color:#e4efe5;border-radius:12px;padding:18px 32px;font-family:'Courier New',Courier,monospace;font-size:36px;font-weight:bold;letter-spacing:8px;color:#2f6b3a;">{{ .Token }}</td>
+                <td
+                  align="center"
+                  style="
+                    background-color: #e4efe5;
+                    border-radius: 12px;
+                    padding: 18px 32px;
+                    font-family: 'Courier New', Courier, monospace;
+                    font-size: 36px;
+                    font-weight: bold;
+                    letter-spacing: 8px;
+                    color: #2f6b3a;
+                  "
+                >
+                  {{ .Token }}
+                </td>
               </tr>
             </table>
           </td>
         </tr>
         <tr>
-          <td align="center" style="padding:0 24px 8px 24px;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#6b7266;line-height:1.5;">
+          <td
+            align="center"
+            style="
+              padding: 0 24px 8px 24px;
+              font-family: Arial, Helvetica, sans-serif;
+              font-size: 13px;
+              color: #6b7266;
+              line-height: 1.5;
+            "
+          >
             This code works for one hour and can be used once.
           </td>
         </tr>
         <tr>
-          <td style="padding:16px 24px 0 24px;">
-            <div style="border-top:1px solid #e3e0d6;"></div>
+          <td style="padding: 16px 24px 0 24px">
+            <div style="border-top: 1px solid #e3e0d6"></div>
           </td>
         </tr>
         <tr>
-          <td align="center" style="padding:20px 24px 4px 24px;font-family:Arial,Helvetica,sans-serif;">
-            <div style="font-size:18px;font-weight:bold;color:#1d221b;line-height:1.4;">உங்கள் உள்நுழைவு குறியீடு</div>
-            <div style="font-size:14px;color:#6b7266;line-height:1.6;padding-top:4px;">மேலே உள்ள 6 இலக்க குறியீட்டை செயலியில் உள்ளிடவும். இது ஒரு மணி நேரம் மட்டுமே செல்லும்.</div>
+          <td align="center" style="padding: 20px 24px 4px 24px; font-family: Arial, Helvetica, sans-serif">
+            <div style="font-size: 18px; font-weight: bold; color: #1d221b; line-height: 1.4">
+              உங்கள் உள்நுழைவு குறியீடு
+            </div>
+            <div style="font-size: 14px; color: #6b7266; line-height: 1.6; padding-top: 4px">
+              மேலே உள்ள 6 இலக்க குறியீட்டை செயலியில் உள்ளிடவும். இது ஒரு மணி நேரம் மட்டுமே செல்லும்.
+            </div>
           </td>
         </tr>
         <tr>
-          <td align="center" style="padding:24px 24px 28px 24px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#9aa39a;line-height:1.6;">
-            If you did not ask for this code, you can ignore this email. Nobody can sign in without it.<br>
+          <td
+            align="center"
+            style="
+              padding: 24px 24px 28px 24px;
+              font-family: Arial, Helvetica, sans-serif;
+              font-size: 12px;
+              color: #9aa39a;
+              line-height: 1.6;
+            "
+          >
+            If you did not ask for this code, you can ignore this email. Nobody can sign in without it.<br />
             இந்தக் குறியீட்டை நீங்கள் கேட்கவில்லை என்றால், இந்த மின்னஞ்சலைப் புறக்கணிக்கலாம்.
           </td>
         </tr>
       </table>
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:440px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 440px">
         <tr>
-          <td align="center" style="padding:16px 8px 0 8px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#9aa39a;line-height:1.6;">
-            Farmers Captain · <a href="https://farmers-capitan.vercel.app" style="color:#2f6b3a;text-decoration:none;">farmers-capitan.vercel.app</a>
+          <td
+            align="center"
+            style="
+              padding: 16px 8px 0 8px;
+              font-family: Arial, Helvetica, sans-serif;
+              font-size: 12px;
+              color: #9aa39a;
+              line-height: 1.6;
+            "
+          >
+            Farmers Captain ·
+            <a href="https://farmers-capitan.vercel.app" style="color: #2f6b3a; text-decoration: none"
+              >farmers-capitan.vercel.app</a
+            >
           </td>
         </tr>
       </table>

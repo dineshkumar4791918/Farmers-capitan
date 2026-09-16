@@ -36,7 +36,9 @@ export function dueHealthItems(s: Snapshot, horizonDays = 7): DueItem[] {
   const targets = allTargets(s)
   const names = new Map<string, string>()
   // Active targets only: on the day of a sale or a batch close, countOn still says the head count is on the farm.
-  for (const t of targets) if (t.row.status === 'active' && countOn(s, t, s.today) > 0) names.set(`${t.type}:${t.row.id}`, t.type === 'animal' ? t.row.tagNo : t.row.name)
+  for (const t of targets)
+    if (t.row.status === 'active' && countOn(s, t, s.today) > 0)
+      names.set(`${t.type}:${t.row.id}`, t.type === 'animal' ? t.row.tagNo : t.row.name)
   for (const p of s.pens) names.set(`pen:${p.id}`, p.name)
 
   const out: DueItem[] = []
@@ -46,7 +48,15 @@ export function dueHealthItems(s: Snapshot, horizonDays = 7): DueItem[] {
     if (!name) continue
     const daysLeft = daysBetween(s.today, h.nextDueDate)
     if (daysLeft > horizonDays) continue
-    out.push({ log: h, targetName: name, dueDate: h.nextDueDate, daysLeft, status: daysLeft < 0 ? 'overdue' : daysLeft === 0 ? 'today' : 'soon', source: 'log', repeatDays: repeatDaysOf(h) })
+    out.push({
+      log: h,
+      targetName: name,
+      dueDate: h.nextDueDate,
+      daysLeft,
+      status: daysLeft < 0 ? 'overdue' : daysLeft === 0 ? 'today' : 'soon',
+      source: 'log',
+      repeatDays: repeatDaysOf(h),
+    })
   }
   return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate))
 }

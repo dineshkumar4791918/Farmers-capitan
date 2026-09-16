@@ -10,7 +10,11 @@ import { browserHost, SyncScheduler } from './scheduler'
 /** The engine's status for the UI (idle / syncing / ok / offline / error / privilege, pendingCount). */
 export function useSyncStatus(): SyncStatus {
   const engine = getEngine()
-  return useSyncExternalStore((fn) => engine.subscribe(fn), () => engine.status, () => engine.status)
+  return useSyncExternalStore(
+    (fn) => engine.subscribe(fn),
+    () => engine.status,
+    () => engine.status,
+  )
 }
 
 /** The farm this phone is linked to, when the signed-in account is the one it was linked with. */

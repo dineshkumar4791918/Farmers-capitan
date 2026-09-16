@@ -26,9 +26,9 @@ one-document-per-farm cloud backup from phase 3.
 
 ## Roles
 
-| Role | May read | May write |
-|---|---|---|
-| owner | everything | everything |
+| Role   | May read                                                                                                                                                                                                                                                                                                        | May write                                                                                                                                                        |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| owner  | everything                                                                                                                                                                                                                                                                                                      | everything                                                                                                                                                       |
 | worker | farm (name, currency, language, species weights, growth curves), pens, animals **without** purchase/exit money and source, batches without purchase price, batch events without price, feed items, feed logs (qty only), weight logs, output logs without price, health logs without cost, breedings, pen moves | feed logs, weight logs, output logs (no price), health logs (no cost), batch events (no price), pen moves. Insert and update of rows they created; never delete. |
 
 Money columns, by table (stripped for workers on pull, rejected on push):
@@ -56,11 +56,11 @@ the feed. Implement that fallback in `src/calc/feed.ts` and use it in
 ## Schema (supabase/schema.sql, replaces the phase-3 file)
 
 - `farms(id text pk, name, currency, language, species_weights jsonb,
-  growth_curves jsonb, market_rates jsonb, health_schedules jsonb, created_at, updated_at, deleted_at)`
+growth_curves jsonb, market_rates jsonb, health_schedules jsonb, created_at, updated_at, deleted_at)`
 - `farm_members(farm_id, user_id uuid, role text check in ('owner','worker'),
-  created_at, primary key (farm_id, user_id))`
+created_at, primary key (farm_id, user_id))`
 - `farm_invites(id uuid pk, farm_id, email text, role, created_by, created_at,
-  accepted_at)`
+accepted_at)`
 - One table per local table: pens, animals, batches, batch_events, feed_items,
   feed_purchases, feed_logs, weight_logs, output_logs, health_logs, expenses,
   breedings, pen_moves. Columns = the TypeScript fields in snake_case, plus
@@ -247,5 +247,24 @@ and why:
 - **Health schedules** (backlog item 8) travel on the farm row as `farms.health_schedules`
   jsonb (`Farm.healthSchedules`, not money, so workers receive them; null = built-in
   defaults); `supabase/migrations/0003_health_schedules.sql` adds the column to an
-  existing project and `create_farm` inserts it like `growth_curves`.
-
+  existing project and `create_farm` inserts it like `growth_curves` (migration `0006`).
+- **Validation at the boundaries** (backlog item 11). `src/db/schema.ts` holds one valibot
+  schema per table, asserted at the type level to match `src/db/types.ts` with the money
+  fields optional (a worker's phone never has them), plus the backup file. Two places check
+  against them before anything reaches Dexie. A pulled row is checked after `toLocal` in the
+  engine's `apply`: a row that fails (a column of the wrong type, a malformed date, an empty
+  id, an enum value the app does not know) is skipped and never stored, the run goes on, the
+  outcome carries `skipped: n` and `syncState.lastSkipped` keeps the first five as
+  `{ table, id, path, reason }`; the row is tried again at the next pull that carries it. A
+  backup file is checked whole before the restore transaction: a bad value refuses the file
+  with `BackupError` (`path` like `tables.animals[3].entryDate`) and nothing is written;
+  unknown keys, in the envelope or in a row, are stripped, so a file from an older or newer
+  app version restores what this version knows. Unknown columns in a pull are already
+  dropped by `toLocal` (it maps known columns only).
+- **Migrations are the single source of truth** for the cloud schema:
+  `supabase/migrations/0001_initial.sql` (the first schema, functions and grants, verbatim)
+  and the numbered files after it, applied in order. `schema.sql`, `functions.sql` and
+  `grants.sql` are a readable snapshot; `sql.test.ts` builds one PGlite database from the
+  migrations alone (and runs every server test on it) and one from the snapshot, and fails on
+  any difference in columns, constraints, indexes, triggers, policies, function bodies or
+  grants. See docs/CLOUD.md for the rule when changing the schema.

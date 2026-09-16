@@ -23,7 +23,10 @@ export type SellVerdict = 'paying' | 'breakeven' | 'costing' | 'noData'
 /** Why there is no verdict: no market rate for the species, or fewer than two usable weighings. */
 export type NoDataReason = 'noRate' | 'needWeighings'
 
-export interface WeightPoint { date: string; kg: number }
+export interface WeightPoint {
+  date: string
+  kg: number
+}
 
 export interface SellSignal {
   animalId: string
@@ -87,7 +90,11 @@ export function verdictFor(gainValue: number, feedCost: number): Exclude<SellVer
  * before the window start; failing that, the earliest one inside the window. The end point is the
  * latest weighing up to today. Returns undefined when they are fewer than MIN_WEIGH_GAP_DAYS apart.
  */
-export function pickWindowWeights(weights: WeightPoint[], windowStart: string, today: string): { from: WeightPoint; to: WeightPoint } | undefined {
+export function pickWindowWeights(
+  weights: WeightPoint[],
+  windowStart: string,
+  today: string,
+): { from: WeightPoint; to: WeightPoint } | undefined {
   const sorted = weights.filter((w) => w.date <= today).sort((a, b) => a.date.localeCompare(b.date))
   if (sorted.length < 2) return undefined
   const to = sorted[sorted.length - 1]
@@ -118,12 +125,24 @@ export function computeSellSignals(s: Snapshot): Map<string, SellSignal> {
   for (const w of s.weightLogs) {
     if (w.targetType !== 'animal') continue
     let list = weightsByAnimal.get(w.targetId)
-    if (!list) { list = []; weightsByAnimal.set(w.targetId, list) }
+    if (!list) {
+      list = []
+      weightsByAnimal.set(w.targetId, list)
+    }
     list.push({ date: w.date, kg: w.weightKg })
   }
 
   for (const a of candidates) {
-    out.set(a.id, signalFor(s, a, windowStart, weightsByAnimal.get(a.id) ?? [], feed.byTarget.get(targetKey('animal', a.id))?.feedCost ?? 0))
+    out.set(
+      a.id,
+      signalFor(
+        s,
+        a,
+        windowStart,
+        weightsByAnimal.get(a.id) ?? [],
+        feed.byTarget.get(targetKey('animal', a.id))?.feedCost ?? 0,
+      ),
+    )
   }
   return out
 }
@@ -132,7 +151,17 @@ function signalFor(s: Snapshot, a: Animal, windowStart: string, weights: WeightP
   const rate = marketRateFor(s.farm, a.species)
   const rateAgeDays = rate ? rateAge(rate, s.today) : undefined
   const rateStale = isRateStale(rate, s.today)
-  const sig: SellSignal = { animalId: a.id, species: a.species, windowStart, today: s.today, feedCost, rate, rateAgeDays, rateStale, verdict: 'noData' }
+  const sig: SellSignal = {
+    animalId: a.id,
+    species: a.species,
+    windowStart,
+    today: s.today,
+    feedCost,
+    rate,
+    rateAgeDays,
+    rateStale,
+    verdict: 'noData',
+  }
 
   const sorted = weights.filter((w) => w.date <= s.today).sort((x, y) => x.date.localeCompare(y.date))
   const last = sorted[sorted.length - 1]
@@ -148,8 +177,14 @@ function signalFor(s: Snapshot, a: Animal, windowStart: string, weights: WeightP
     if (sig.gainKg > 0) sig.feedCostPerKg = feedCost / sig.gainKg
   }
 
-  if (!rate) { sig.noDataReason = 'noRate'; return sig }
-  if (!pair || sig.gainKg === undefined) { sig.noDataReason = 'needWeighings'; return sig }
+  if (!rate) {
+    sig.noDataReason = 'noRate'
+    return sig
+  }
+  if (!pair || sig.gainKg === undefined) {
+    sig.noDataReason = 'needWeighings'
+    return sig
+  }
   sig.gainValue = sig.gainKg * rate.perKgLive
   sig.verdict = verdictFor(sig.gainValue, feedCost)
   return sig

@@ -2,14 +2,28 @@
 //
 // The maps are typed against the TypeScript row types, so adding a field to a type without
 // deciding its column name is a compile error, and mapping.test.ts checks every column name
-// against schema.sql and the money lists in contract.ts, so a rename cannot drift.
+// against schema.sql (the readable snapshot of supabase/migrations/, which sql.test.ts proves
+// identical to the migrations) and the money lists in contract.ts, so a rename cannot drift.
 // Photos are not synced. farm_id, created_by, updated_at and deleted_at are the server's
 // columns (contract.ts ServerMeta) and are handled by toRemote / toLocal, not listed here.
 
 import type { TableName } from '../db/db'
 import type {
-  Animal, Batch, BatchCountEvent, Breeding, Expense, Farm, FeedItem, FeedLog, FeedPurchase,
-  HealthLog, OutputLog, Pen, PenMove, Role, WeightLog,
+  Animal,
+  Batch,
+  BatchCountEvent,
+  Breeding,
+  Expense,
+  Farm,
+  FeedItem,
+  FeedLog,
+  FeedPurchase,
+  HealthLog,
+  OutputLog,
+  Pen,
+  PenMove,
+  Role,
+  WeightLog,
 } from '../db/types'
 import { MONEY_COLUMNS, WORKER_WRITABLE_TABLES, type PulledRow, type PushRow, type SyncTable } from './contract'
 
@@ -19,53 +33,152 @@ type Synced<T> = Exclude<keyof T, 'farmId' | 'photo' | 'updatedAt' | 'deletedAt'
 type Columns<T> = Readonly<Record<Synced<T>, string>>
 
 const FARMS: Columns<Farm> = {
-  id: 'id', name: 'name', currency: 'currency', language: 'language', speciesWeights: 'species_weights',
-  createdAt: 'created_at', growthCurves: 'growth_curves', marketRates: 'market_rates', healthSchedules: 'health_schedules',
+  id: 'id',
+  name: 'name',
+  currency: 'currency',
+  language: 'language',
+  speciesWeights: 'species_weights',
+  createdAt: 'created_at',
+  growthCurves: 'growth_curves',
+  marketRates: 'market_rates',
+  healthSchedules: 'health_schedules',
 }
 const PENS: Columns<Pen> = { id: 'id', name: 'name', notes: 'notes' }
 const ANIMALS: Columns<Animal> = {
-  id: 'id', tagNo: 'tag_no', species: 'species', breed: 'breed', sex: 'sex', dob: 'dob', entryDate: 'entry_date',
-  entryType: 'entry_type', purchasePrice: 'purchase_price', source: 'source', motherId: 'mother_id', penId: 'pen_id',
-  notes: 'notes', status: 'status', exitDate: 'exit_date', exitType: 'exit_type', exitWeightKg: 'exit_weight_kg',
-  exitWeightBasis: 'exit_weight_basis', exitRatePerKg: 'exit_rate_per_kg', exitPrice: 'exit_price', exitNotes: 'exit_notes',
+  id: 'id',
+  tagNo: 'tag_no',
+  species: 'species',
+  breed: 'breed',
+  sex: 'sex',
+  dob: 'dob',
+  entryDate: 'entry_date',
+  entryType: 'entry_type',
+  purchasePrice: 'purchase_price',
+  source: 'source',
+  motherId: 'mother_id',
+  penId: 'pen_id',
+  notes: 'notes',
+  status: 'status',
+  exitDate: 'exit_date',
+  exitType: 'exit_type',
+  exitWeightKg: 'exit_weight_kg',
+  exitWeightBasis: 'exit_weight_basis',
+  exitRatePerKg: 'exit_rate_per_kg',
+  exitPrice: 'exit_price',
+  exitNotes: 'exit_notes',
 }
 const BATCHES: Columns<Batch> = {
-  id: 'id', name: 'name', species: 'species', entryDate: 'entry_date', initialCount: 'initial_count',
-  purchasePrice: 'purchase_price', penId: 'pen_id', status: 'status', closedDate: 'closed_date', notes: 'notes',
-  ageAtArrivalDays: 'age_at_arrival_days', growthCurveId: 'growth_curve_id',
+  id: 'id',
+  name: 'name',
+  species: 'species',
+  entryDate: 'entry_date',
+  initialCount: 'initial_count',
+  purchasePrice: 'purchase_price',
+  penId: 'pen_id',
+  status: 'status',
+  closedDate: 'closed_date',
+  notes: 'notes',
+  ageAtArrivalDays: 'age_at_arrival_days',
+  growthCurveId: 'growth_curve_id',
 }
 const BATCH_EVENTS: Columns<BatchCountEvent> = {
-  id: 'id', batchId: 'batch_id', date: 'date', type: 'type', count: 'count', totalWeightKg: 'total_weight_kg', price: 'price', notes: 'notes',
+  id: 'id',
+  batchId: 'batch_id',
+  date: 'date',
+  type: 'type',
+  count: 'count',
+  totalWeightKg: 'total_weight_kg',
+  price: 'price',
+  notes: 'notes',
 }
 const FEED_ITEMS: Columns<FeedItem> = {
-  id: 'id', name: 'name', unit: 'unit', kind: 'kind', recipe: 'recipe', yieldWetKg: 'yield_wet_kg', unitWetKg: 'unit_wet_kg',
+  id: 'id',
+  name: 'name',
+  unit: 'unit',
+  kind: 'kind',
+  recipe: 'recipe',
+  yieldWetKg: 'yield_wet_kg',
+  unitWetKg: 'unit_wet_kg',
 }
-const FEED_PURCHASES: Columns<FeedPurchase> = { id: 'id', feedItemId: 'feed_item_id', date: 'date', qty: 'qty', totalCost: 'total_cost' }
+const FEED_PURCHASES: Columns<FeedPurchase> = {
+  id: 'id',
+  feedItemId: 'feed_item_id',
+  date: 'date',
+  qty: 'qty',
+  totalCost: 'total_cost',
+}
 const FEED_LOGS: Columns<FeedLog> = {
-  id: 'id', date: 'date', session: 'session', feedItemId: 'feed_item_id', qty: 'qty', costAtLog: 'cost_at_log',
-  targetType: 'target_type', targetId: 'target_id',
+  id: 'id',
+  date: 'date',
+  session: 'session',
+  feedItemId: 'feed_item_id',
+  qty: 'qty',
+  costAtLog: 'cost_at_log',
+  targetType: 'target_type',
+  targetId: 'target_id',
 }
 const WEIGHT_LOGS: Columns<WeightLog> = {
-  id: 'id', date: 'date', targetType: 'target_type', targetId: 'target_id', weightKg: 'weight_kg', method: 'method', sampleSize: 'sample_size',
+  id: 'id',
+  date: 'date',
+  targetType: 'target_type',
+  targetId: 'target_id',
+  weightKg: 'weight_kg',
+  method: 'method',
+  sampleSize: 'sample_size',
 }
 const OUTPUT_LOGS: Columns<OutputLog> = {
-  id: 'id', date: 'date', session: 'session', targetType: 'target_type', targetId: 'target_id', type: 'type', qty: 'qty',
-  unit: 'unit', pricePerUnit: 'price_per_unit', disposition: 'disposition',
+  id: 'id',
+  date: 'date',
+  session: 'session',
+  targetType: 'target_type',
+  targetId: 'target_id',
+  type: 'type',
+  qty: 'qty',
+  unit: 'unit',
+  pricePerUnit: 'price_per_unit',
+  disposition: 'disposition',
 }
 const HEALTH_LOGS: Columns<HealthLog> = {
-  id: 'id', date: 'date', targetType: 'target_type', targetId: 'target_id', type: 'type', name: 'name', cost: 'cost',
-  nextDueDate: 'next_due_date', notes: 'notes',
+  id: 'id',
+  date: 'date',
+  targetType: 'target_type',
+  targetId: 'target_id',
+  type: 'type',
+  name: 'name',
+  cost: 'cost',
+  nextDueDate: 'next_due_date',
+  notes: 'notes',
 }
 const EXPENSES: Columns<Expense> = {
-  id: 'id', targetType: 'target_type', targetId: 'target_id', category: 'category', amount: 'amount',
-  periodStart: 'period_start', periodEnd: 'period_end', notes: 'notes',
+  id: 'id',
+  targetType: 'target_type',
+  targetId: 'target_id',
+  category: 'category',
+  amount: 'amount',
+  periodStart: 'period_start',
+  periodEnd: 'period_end',
+  notes: 'notes',
 }
 const BREEDINGS: Columns<Breeding> = {
-  id: 'id', motherId: 'mother_id', sireId: 'sire_id', sireNote: 'sire_note', matingDate: 'mating_date', expectedDate: 'expected_date',
-  status: 'status', birthDate: 'birth_date', bornAlive: 'born_alive', stillborn: 'stillborn', notes: 'notes',
+  id: 'id',
+  motherId: 'mother_id',
+  sireId: 'sire_id',
+  sireNote: 'sire_note',
+  matingDate: 'mating_date',
+  expectedDate: 'expected_date',
+  status: 'status',
+  birthDate: 'birth_date',
+  bornAlive: 'born_alive',
+  stillborn: 'stillborn',
+  notes: 'notes',
 }
 const PEN_MOVES: Columns<PenMove> = {
-  id: 'id', targetType: 'target_type', targetId: 'target_id', date: 'date', fromPenId: 'from_pen_id', penId: 'pen_id',
+  id: 'id',
+  targetType: 'target_type',
+  targetId: 'target_id',
+  date: 'date',
+  fromPenId: 'from_pen_id',
+  penId: 'pen_id',
 }
 
 export interface TableMapping {
@@ -96,7 +209,9 @@ export const TABLES: Readonly<Record<SyncTable, TableMapping>> = {
 export function localMoneyFields(table: SyncTable): string[] {
   const cols = TABLES[table].columns
   const money = new Set(MONEY_COLUMNS[table] ?? [])
-  return Object.entries(cols).filter(([, sql]) => money.has(sql)).map(([ts]) => ts)
+  return Object.entries(cols)
+    .filter(([, sql]) => money.has(sql))
+    .map(([ts]) => ts)
 }
 
 export function isWorkerWritable(table: SyncTable): boolean {
@@ -104,7 +219,10 @@ export function isWorkerWritable(table: SyncTable): boolean {
 }
 
 /** A local row as stored in Dexie: the typed fields plus the sync metadata. */
-export type LocalRow = { id: string; updatedAt?: string; deletedAt?: string; createdBy?: string } & Record<string, unknown>
+export type LocalRow = { id: string; updatedAt?: string; deletedAt?: string; createdBy?: string } & Record<
+  string,
+  unknown
+>
 
 /**
  * A local row as a push_changes row: every column in snake_case (undefined -> null, so a

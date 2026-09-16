@@ -12,8 +12,25 @@ import { toLocal, toRemote } from '../sync/mapping'
 let n = 0
 const fresh = () => new FarmDB(`hooks-test-${Date.now()}-${++n}`)
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-const farm: Farm = { id: 'f', name: 'F', currency: 'INR', language: 'en', speciesWeights: {}, createdAt: '2026-01-01T00:00:00.000Z' }
-const goat: Animal = { id: 'a', farmId: 'f', tagNo: 'G-1', species: 'goat', sex: 'female', entryDate: '2026-09-01', entryType: 'purchased', purchasePrice: 100, status: 'active' }
+const farm: Farm = {
+  id: 'f',
+  name: 'F',
+  currency: 'INR',
+  language: 'en',
+  speciesWeights: {},
+  createdAt: '2026-01-01T00:00:00.000Z',
+}
+const goat: Animal = {
+  id: 'a',
+  farmId: 'f',
+  tagNo: 'G-1',
+  species: 'goat',
+  sex: 'female',
+  entryDate: '2026-09-01',
+  entryType: 'purchased',
+  purchasePrice: 100,
+  status: 'active',
+}
 const stamp = async (db: FarmDB, id: string) => (await db.pens.get(id))!.updatedAt!
 
 describe('Dexie write hooks', () => {
@@ -21,23 +38,42 @@ describe('Dexie write hooks', () => {
     const db = fresh()
     await db.farms.add(farm)
     expect((await db.farms.get('f'))!.updatedAt).toBeTruthy()
-    await db.pens.bulkAdd([{ id: 'p1', farmId: 'f', name: 'A' }, { id: 'p2', farmId: 'f', name: 'B' }])
+    await db.pens.bulkAdd([
+      { id: 'p1', farmId: 'f', name: 'A' },
+      { id: 'p2', farmId: 'f', name: 'B' },
+    ])
     await db.pens.put({ id: 'p3', farmId: 'f', name: 'C' })
     await db.pens.bulkPut([{ id: 'p4', farmId: 'f', name: 'D' }])
     for (const id of ['p1', 'p2', 'p3', 'p4']) expect(await stamp(db, id), id).toBeTruthy()
 
     const rewrites: [string, (db: FarmDB) => Promise<unknown>][] = [
-      ['p1', (db) => db.pens.bulkPut([{ id: 'p1', farmId: 'f', name: 'A2' }, { id: 'p5', farmId: 'f', name: 'E' }])],
+      [
+        'p1',
+        (db) =>
+          db.pens.bulkPut([
+            { id: 'p1', farmId: 'f', name: 'A2' },
+            { id: 'p5', farmId: 'f', name: 'E' },
+          ]),
+      ],
       ['p2', (db) => db.pens.update('p2', { name: 'B2' })],
       ['p3', (db) => db.pens.where('id').equals('p3').modify({ name: 'C2' })],
-      ['p4', (db) => db.pens.where('id').equals('p4').modify((p: Pen) => { p.name = 'D2' })],
+      [
+        'p4',
+        (db) =>
+          db.pens
+            .where('id')
+            .equals('p4')
+            .modify((p: Pen) => {
+              p.name = 'D2'
+            }),
+      ],
       ['p5', (db) => db.pens.put({ id: 'p5', farmId: 'f', name: 'E2', updatedAt: '2000-01-01T00:00:00.000Z' })],
     ]
     for (const [id, write] of rewrites) {
       const before = await stamp(db, id)
       await sleep(3)
       await write(db)
-      expect(await stamp(db, id) > before, id).toBe(true)
+      expect((await stamp(db, id)) > before, id).toBe(true)
     }
     expect(await db.pens.get('p5')).toMatchObject({ name: 'E2' })
     expect(db.dirty).toBe(true)
@@ -67,11 +103,24 @@ describe('Dexie write hooks', () => {
 
     // Pulled back: null and absent both mean defaults (field absent); [] stays [].
     const meta = { created_by: null, updated_at: '2026-09-16T00:00:00+00:00', deleted_at: null }
-    expect(toLocal('farms', { id: 'f', name: 'F', health_schedules: null, ...meta }, 'f', 'now').healthSchedules).toBeUndefined()
+    expect(
+      toLocal('farms', { id: 'f', name: 'F', health_schedules: null, ...meta }, 'f', 'now').healthSchedules,
+    ).toBeUndefined()
     expect(toLocal('farms', { id: 'f', name: 'F', ...meta }, 'f', 'now').healthSchedules).toBeUndefined()
-    expect(toLocal('farms', { id: 'f', name: 'F', health_schedules: [], ...meta }, 'f', 'now').healthSchedules).toEqual([])
+    expect(toLocal('farms', { id: 'f', name: 'F', health_schedules: [], ...meta }, 'f', 'now').healthSchedules).toEqual(
+      [],
+    )
     // Same for a ration's columns.
-    const feed = { id: 'r', name: 'Sprouted', unit: 'bucket', kind: 'ration', recipe: [], yield_wet_kg: null, unit_wet_kg: 3, ...meta }
+    const feed = {
+      id: 'r',
+      name: 'Sprouted',
+      unit: 'bucket',
+      kind: 'ration',
+      recipe: [],
+      yield_wet_kg: null,
+      unit_wet_kg: 3,
+      ...meta,
+    }
     expect(toLocal('feed_items', feed, 'f', 'now')).toMatchObject({ kind: 'ration', recipe: [], unitWetKg: 3 })
     expect('yieldWetKg' in toLocal('feed_items', feed, 'f', 'now')).toBe(false)
   })
@@ -85,9 +134,15 @@ describe('Dexie write hooks', () => {
     await db.animals.bulkPut([{ ...goat }])
     expect((await db.animals.get('a'))!.purchasePrice).toBeUndefined()
     await db.animals.update('a', { purchasePrice: 200, notes: 'n' })
-    expect((await db.animals.get('a'))).toMatchObject({ notes: 'n' })
+    expect(await db.animals.get('a')).toMatchObject({ notes: 'n' })
     expect((await db.animals.get('a'))!.purchasePrice).toBeUndefined()
-    await db.animals.where('id').equals('a').modify((a: Animal) => { a.purchasePrice = 300; a.source = 'market' })
+    await db.animals
+      .where('id')
+      .equals('a')
+      .modify((a: Animal) => {
+        a.purchasePrice = 300
+        a.source = 'market'
+      })
     const row = (await db.animals.get('a'))!
     expect(row.purchasePrice).toBeUndefined()
     expect(row.source).toBeUndefined()

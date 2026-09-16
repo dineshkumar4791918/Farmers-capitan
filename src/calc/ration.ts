@@ -55,7 +55,9 @@ export function dryEquivalentKg(item: FeedItem, qtyUnits: number): number {
 export function ingredientShares(item: FeedItem, dryKg: number): RationIngredient[] {
   const total = batchDryKg(item)
   if (total <= 0 || dryKg <= 0) return []
-  return (item.recipe ?? []).filter((ing) => ing.dryKg > 0).map((ing) => ({ feedItemId: ing.feedItemId, dryKg: dryKg * (ing.dryKg / total) }))
+  return (item.recipe ?? [])
+    .filter((ing) => ing.dryKg > 0)
+    .map((ing) => ({ feedItemId: ing.feedItemId, dryKg: dryKg * (ing.dryKg / total) }))
 }
 
 export interface RationCost {

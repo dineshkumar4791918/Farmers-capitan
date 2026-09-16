@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { applyUpdate, bindUpdater, getAppUpdate, markNeedRefresh, markOfflineReady, resetAppUpdate, subscribeAppUpdate } from './appUpdate'
+import {
+  applyUpdate,
+  bindUpdater,
+  getAppUpdate,
+  markNeedRefresh,
+  markOfflineReady,
+  resetAppUpdate,
+  subscribeAppUpdate,
+} from './appUpdate'
 
 describe('appUpdate store', () => {
   beforeEach(() => resetAppUpdate())
@@ -40,7 +48,12 @@ describe('appUpdate store', () => {
 
   it('applyUpdate calls the bound updater with reload=true, once, and marks applying', async () => {
     let release: () => void = () => {}
-    const updater = vi.fn(() => new Promise<void>((res) => { release = res }))
+    const updater = vi.fn(
+      () =>
+        new Promise<void>((res) => {
+          release = res
+        }),
+    )
     bindUpdater(updater)
     markNeedRefresh()
     const p1 = applyUpdate()
@@ -59,7 +72,11 @@ describe('appUpdate store', () => {
   })
 
   it('a failed updater lets the user tap again', async () => {
-    bindUpdater(vi.fn(async () => { throw new Error('sw gone') }))
+    bindUpdater(
+      vi.fn(async () => {
+        throw new Error('sw gone')
+      }),
+    )
     markNeedRefresh()
     await applyUpdate()
     expect(getAppUpdate().applying).toBe(false)
