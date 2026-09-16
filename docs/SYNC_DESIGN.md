@@ -180,7 +180,12 @@ and why:
 - **Feed cost of a worker's log** is priced on the owner's phone by
   `calc/feed.ts` (`feedCoster`): purchases of that item dated on or before the
   log, else the overall average, else 0; the summary, reports and timeline all
-  use it, so feed cost does not depend on who logged the feed.
+  use it, so feed cost does not depend on who logged the feed. A ration log
+  (backlog item 9) is priced the same way through its ingredients: its
+  dry-equivalent kg split in recipe proportion, each share at that ingredient's
+  cost per kg on the log date. The ration's own columns (`kind`, `recipe`,
+  `yield_wet_kg`, `unit_wet_kg`, migration `0002_rations.sql`) are not money, so
+  a worker's phone can show the dry kg per bucket; only the cost stays owner-side.
 - **"Upload this farm"** is offered whenever the phone's farm is not one of
   the account's farms (a superset of "the account has no farms"), so an owner
   with a second farm can still upload. A signed-in account with no farms also

@@ -38,6 +38,11 @@ The design is in `docs/SYNC_DESIGN.md`.
    3. `supabase/grants.sql` – what signed-in and signed-out clients may call.
 
    All three can be re-run after an upgrade of the app.
+
+   A project created before backlog item 9 (rations) must also run
+   `supabase/migrations/0002_rations.sql` once (idempotent: it adds the four
+   ration columns to `feed_items`); a phone with a ration gets "unknown
+   columns" rejections on push until it is applied.
 3. **Authentication → Providers → Email**: enabled. Turn off "Confirm email"
    if you want first sign-in to be a single step.
 4. **Authentication → Email Templates → Magic Link**: make sure the body

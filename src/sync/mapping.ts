@@ -37,7 +37,9 @@ const BATCHES: Columns<Batch> = {
 const BATCH_EVENTS: Columns<BatchCountEvent> = {
   id: 'id', batchId: 'batch_id', date: 'date', type: 'type', count: 'count', totalWeightKg: 'total_weight_kg', price: 'price', notes: 'notes',
 }
-const FEED_ITEMS: Columns<FeedItem> = { id: 'id', name: 'name', unit: 'unit' }
+const FEED_ITEMS: Columns<FeedItem> = {
+  id: 'id', name: 'name', unit: 'unit', kind: 'kind', recipe: 'recipe', yieldWetKg: 'yield_wet_kg', unitWetKg: 'unit_wet_kg',
+}
 const FEED_PURCHASES: Columns<FeedPurchase> = { id: 'id', feedItemId: 'feed_item_id', date: 'date', qty: 'qty', totalCost: 'total_cost' }
 const FEED_LOGS: Columns<FeedLog> = {
   id: 'id', date: 'date', session: 'session', feedItemId: 'feed_item_id', qty: 'qty', costAtLog: 'cost_at_log',

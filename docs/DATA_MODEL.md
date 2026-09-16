@@ -153,9 +153,15 @@ Computed on demand, not stored.
 |---|---|---|
 | id | string | |
 | name | string | e.g. "Groundnut cake" |
-| unit | `'kg' \| 'bundle' \| 'litre'` | |
+| unit | `'kg' \| 'bundle' \| 'litre' \| 'bucket' \| 'mug'` | bucket and mug are trough units of a ration |
 | stockQty | number | updated by purchases and logs |
 | costPerUnit | int | latest weighted average from purchases |
+| kind | `'ration'`? | a prepared feed (soaked or sprouted grain, item 25); absent for a plain item |
+| recipe | `{ feedItemId, dryKg }[]`? | ration only: dry kg of each ingredient (a kg feed item) in one prepared batch |
+| yieldWetKg | number? | ration only: wet kg one batch yields |
+| unitWetKg | number? | ration only: wet kg of one bucket or mug (1 when the unit is kg) |
+
+A ration's feed logs stay in trough units; `calc/ration.ts` derives the dry-equivalent kg, the ingredient stock deductions and the cost from the ingredients' purchases. None of the four fields is money, so workers receive them. They are not indexed (no Dexie version bump); the cloud columns are added by `supabase/migrations/0002_rations.sql`.
 
 ### FeedPurchase
 | field | type | notes |

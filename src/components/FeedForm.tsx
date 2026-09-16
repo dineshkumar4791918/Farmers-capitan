@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { Snapshot } from '../calc/snapshot'
 import { costPerUnitOf } from '../calc/feed'
+import { dryEquivalentKg, isRation, rationCost, rationLogCost } from '../calc/ration'
 import { db } from '../db/db'
 import { findDuplicateFeed, saveFeedLog } from '../db/logs'
 import type { FeedLog, Session, TargetType } from '../db/types'
@@ -37,9 +38,12 @@ export function FeedForm({ s, target, next, existing, onDone, onCancel, onDelete
   const [dup, setDup] = useState<{ row: FeedLog; goNext: boolean } | null>(null)
   const [busy, run] = useBusy()
   const item = s.feedItems.find((f) => f.id === itemId)
-  const unitCost = item ? costPerUnitOf(s, item.id) : 0
+  const ration = !!item && isRation(item)
   const q = parseFloat(qty)
-  const cost = q > 0 ? Math.round(q * unitCost) : 0
+  // A ration is priced on its dry-equivalent kg from the ingredients' cost per kg (calc/ration.ts).
+  const unitCost = !item ? 0 : ration ? rationCost(s, item).perUnit : costPerUnitOf(s, item.id)
+  const cost = !(q > 0) || !item ? 0 : ration ? rationLogCost(s, item, q) : Math.round(q * unitCost)
+  const dryKg = ration && item && q > 0 ? dryEquivalentKg(item, q) : 0
   const unit = item ? t(`units.${item.unit}`) : ''
 
   const write = (goNext: boolean, replaceId?: string) => run(async () => {
@@ -74,7 +78,7 @@ export function FeedForm({ s, target, next, existing, onDone, onCancel, onDelete
         <Field label={t('log.session')}><Select value={session} onChange={(e) => { setSession(e.target.value as Session); setDup(null) }} options={(['morning', 'noon', 'evening'] as Session[]).map((x) => ({ value: x, label: t(`session.${x}`) }))} /></Field>
         <Field label={t('common.date')}><Input type="date" value={date} max={s.today} onChange={(e) => { setDate(e.target.value); setDup(null) }} /></Field>
       </div>
-      <OwnerOnly><div className="muted small" style={{ marginBottom: 12 }}>{t('log.cost')}: {money(cost)} ({money(unitCost)} / {unit}{last && !existing ? ` · ${t('log.recent')}: ${num(last.qty)}` : ''})</div></OwnerOnly>
+      <OwnerOnly><div className="muted small" style={{ marginBottom: 12 }}>{t('log.cost')}: {money(cost)} ({money(unitCost)} / {unit}{ration ? ` · ${t('ration.dryEq', { kg: num(dryKg, 2) })}` : ''}{last && !existing ? ` · ${t('log.recent')}: ${num(last.qty)}` : ''})</div></OwnerOnly>
       {dup && (
         <DuplicatePrompt text={t('logs.duplicateFeed', { what: `${s.feedItems.find((f) => f.id === dup.row.feedItemId)?.name ?? '?'} ${num(dup.row.qty)} ${unit}` })}
           busy={busy} onReplace={() => write(dup.goNext, dup.row.id)} onAdd={() => write(dup.goNext)} />
