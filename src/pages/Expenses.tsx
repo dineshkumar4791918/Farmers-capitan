@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PageProps } from '../App'
 import { Empty, Field, Input, NumberInput, PageHead, Select, Sheet } from '../components/ui'
-import { db, newId } from '../db/db'
+import { db, newId, softDelete } from '../db/db'
 import type { Expense, ExpenseCategory } from '../db/types'
 import { addDays } from '../calc/dates'
 import { dateShort, money, toPaise } from '../lib/format'
@@ -37,7 +37,7 @@ export default function Expenses({ s }: PageProps) {
     await db.expenses.add({ id: newId(), farmId: s.farm.id, targetType: tt as Expense['targetType'], targetId: tid, category: cat, amount: toPaise(amount), periodStart: from, periodEnd: to, notes: notes.trim() || undefined })
     setAmount(''); setNotes(''); setOpen(false)
   }
-  const remove = async (id: string) => { if (confirm(t('common.confirm'))) await db.expenses.delete(id) }
+  const remove = async (id: string) => { if (confirm(t('common.confirm'))) await softDelete('expenses', id) }
   const rows = [...s.expenses].sort((a, b) => b.periodStart.localeCompare(a.periodStart))
 
   return (

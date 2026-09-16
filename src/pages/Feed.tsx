@@ -7,10 +7,13 @@ import type { FeedItem, FeedUnit } from '../db/types'
 import { feedStocks } from '../calc/feed'
 import { dateShort, money, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
+import { OwnerOnly } from '../components/OwnerOnly'
+import { useIsOwner } from '../sync/role'
 
 export default function Feed({ s }: PageProps) {
   const { t } = useTranslation()
   const toast = useToast()
+  const isOwner = useIsOwner()
   const stocks = useMemo(() => feedStocks(s), [s])
   const [addItem, setAddItem] = useState(false)
   const [buyFor, setBuyFor] = useState<FeedItem | null>(null)
@@ -34,7 +37,7 @@ export default function Feed({ s }: PageProps) {
 
   return (
     <div className="page stack">
-      <PageHead title={t('feed.title')} right={<button className="btn" onClick={() => setAddItem(true)}>{t('feed.addItem')}</button>} />
+      <PageHead title={t('feed.title')} right={<OwnerOnly><button className="btn" onClick={() => setAddItem(true)}>{t('feed.addItem')}</button></OwnerOnly>} />
       {stocks.length === 0 && <Empty text={t('feed.noItems')} />}
       {stocks.map((st) => {
         const low = st.daysLeft !== null && st.daysLeft < 3
@@ -44,13 +47,19 @@ export default function Feed({ s }: PageProps) {
             <div className="row between">
               <div className="grow">
                 <div style={{ fontWeight: 700 }}>{st.item.name} {low && <Pill tone="bad">{t('feed.low')}</Pill>}</div>
-                <div className="muted small">
-                  {t('feed.stock')}: {num(st.stockQty)} {t(`units.${st.item.unit}`)} · {st.costPerUnit ? `${money(st.costPerUnit)} / ${t(`units.${st.item.unit}`)}` : t('feed.never')}
-                  {' · '}{st.daysLeft !== null ? `${num(st.daysLeft, 0)} ${t('feed.daysLeft')}` : t('feed.noUsage')}
-                </div>
+                {isOwner ? (
+                  <div className="muted small">
+                    {t('feed.stock')}: {num(st.stockQty)} {t(`units.${st.item.unit}`)} · {st.costPerUnit ? `${money(st.costPerUnit)} / ${t(`units.${st.item.unit}`)}` : t('feed.never')}
+                    {' · '}{st.daysLeft !== null ? `${num(st.daysLeft, 0)} ${t('feed.daysLeft')}` : t('feed.noUsage')}
+                  </div>
+                ) : (
+                  // Workers see quantities only: no purchases, no cost per unit.
+                  <div className="muted small">{t('sync.used')}: {num(st.usedQty)} {t(`units.${st.item.unit}`)} · {num(st.dailyUsage, 1)} {t(`units.${st.item.unit}`)} / {t('common.day')}</div>
+                )}
               </div>
-              <button className="btn primary" style={{ minHeight: 40 }} onClick={() => setBuyFor(st.item)}>{t('common.add')}</button>
+              <OwnerOnly><button className="btn primary" style={{ minHeight: 40 }} onClick={() => setBuyFor(st.item)}>{t('common.add')}</button></OwnerOnly>
             </div>
+            <OwnerOnly>
             {purchases.length > 0 && (
               <button className="btn ghost small" style={{ minHeight: 32, padding: '4px 0' }} onClick={() => setOpen(open === st.item.id ? null : st.item.id)}>{t('feed.purchases')} ({purchases.length}) {open === st.item.id ? '▴' : '▾'}</button>
             )}
@@ -59,6 +68,7 @@ export default function Feed({ s }: PageProps) {
                 {purchases.map((p) => <li key={p.id}><span className="d">{dateShort(p.date)}</span><span>{num(p.qty)} {t(`units.${st.item.unit}`)}</span><span className="right">{money(p.totalCost)}</span></li>)}
               </ul>
             )}
+            </OwnerOnly>
           </div>
         )
       })}

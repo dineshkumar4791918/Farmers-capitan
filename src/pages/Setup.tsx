@@ -4,6 +4,8 @@ import { db, newId } from '../db/db'
 import { DEFAULT_SPECIES_WEIGHTS, type Language } from '../db/types'
 import { Field, Input, Select } from '../components/ui'
 import { setLanguage } from '../i18n'
+import { Link } from 'react-router-dom'
+import { isCloudConfigured } from '../cloud/config'
 
 export default function Setup() {
   const { t } = useTranslation()
@@ -39,6 +41,7 @@ export default function Setup() {
             options={['INR', 'LKR', 'USD', 'EUR', 'GBP', 'AED'].map((c) => ({ value: c, label: c }))} />
         </Field>
         <button className="btn primary block big" disabled={!name.trim() || busy} onClick={start}>{t('setup.start')}</button>
+        {isCloudConfigured() && <Link to="/more/cloud" className="btn block">{t('sync.signInExisting')}</Link>}
       </div>
     </div>
   )

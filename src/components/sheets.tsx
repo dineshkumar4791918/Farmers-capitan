@@ -8,6 +8,7 @@ import { dateShort } from '../lib/format'
 import { Field, Input, NumberInput, Select, Sheet } from './ui'
 import { toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
+import { OwnerOnly } from './OwnerOnly'
 
 interface TargetRef { type: 'animal' | 'batch'; id: string }
 
@@ -84,7 +85,7 @@ export function OutputSheet({ s, target, open, onClose, onSaved }: { s: Snapshot
         <Field label={t('log.disposition')}>
           <Select value={disp} onChange={(e) => setDisp(e.target.value as Disposition)} options={[{ value: 'sold', label: t('log.sold') }, { value: 'home', label: t('log.home') }, { value: 'fed_back', label: t('log.fedBack') }]} />
         </Field>
-        <Field label={`${t('log.pricePerUnit')} (${s.farm.currency})`}><NumberInput value={price} onChange={(e) => setPrice(e.target.value)} disabled={disp !== 'sold'} /></Field>
+        <OwnerOnly fallback={<div />}><Field label={`${t('log.pricePerUnit')} (${s.farm.currency})`}><NumberInput value={price} onChange={(e) => setPrice(e.target.value)} disabled={disp !== 'sold'} /></Field></OwnerOnly>
       </div>
       <div className="btn-row"><button className="btn" onClick={onClose}>{t('common.cancel')}</button><button className="btn primary" onClick={save} disabled={!(parseFloat(qty) > 0)}>{t('common.save')}</button></div>
     </Sheet>
@@ -146,7 +147,7 @@ export function HealthSheet({ s, target, open, onClose, prefill }: { s: Snapshot
       </div>
       <Field label={t('health.name')}><Input value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder="PPR, Albendazole…" /></Field>
       <div className="field-row">
-        <Field label={`${t('health.cost')} (${s.farm.currency})`}><NumberInput value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
+        <OwnerOnly fallback={<div />}><Field label={`${t('health.cost')} (${s.farm.currency})`}><NumberInput value={cost} onChange={(e) => setCost(e.target.value)} /></Field></OwnerOnly>
         <Field label={t('health.repeatIn')} hint={nextDue ? `${t('health.nextDue')}: ${dateShort(nextDue)}` : undefined}>
           <Select value={String(repeat)} onChange={(e) => setRepeat(parseInt(e.target.value, 10))} options={REPEAT_OPTIONS.map((d) => ({ value: String(d), label: d === 0 ? t('health.none') : `${d} ${t('health.days')}` }))} />
         </Field>

@@ -40,8 +40,36 @@ erDiagram
 | marketRates | `Record<species, { perKgLive: int, enteredOn: date }>`? | buyer's rate per kg live weight (paise) keyed by species (`goat`, `sheep`), with the date it was entered; not indexed, no schema bump. Stale after 30 days. Drives the sell signal (REQUIREMENTS.md item 22). |
 
 Phase 1 has exactly one farm per phone. Every other table below still carries
-a `farmId` (omitted from the field lists for brevity) so that phase 3 sync and
+a `farmId` (omitted from the field lists for brevity) so that sync and
 multi-farm need no migration.
+
+### Sync fields (every table above and below, Dexie schema version 3)
+| field | type | notes |
+|---|---|---|
+| updatedAt | datetime? | stamped by the Dexie write hooks on every local insert and update (phone clock). A row is "still to be pushed" when it is after `SyncState.lastPushedAt`; rows applied from a pull get the run's start time, so they are never pending |
+| deletedAt | datetime? | soft delete. Every `.delete()` in the app became `deletedAt = now`; the snapshot loader hides such rows and the marker syncs to the other phones |
+| createdBy | string? | auth user id that first pushed the row (from the server). A worker may only edit rows with their own id |
+
+On the server the same tables exist in snake_case (`supabase/schema.sql`) with
+`farm_id`, `created_by`, `updated_at` (server clock) and `deleted_at`. The
+field mapping lives in `src/sync/mapping.ts` and is tested against the SQL.
+Money fields (`Animal.purchasePrice`, `source`, `exitRatePerKg`, `exitPrice`,
+`Batch.purchasePrice`, `BatchCountEvent.price`, `FeedLog.costAtLog`,
+`OutputLog.pricePerUnit`, `HealthLog.cost`, `Farm.marketRates`, and the whole
+`FeedPurchase` and `Expense` tables) are never present on a worker's phone: the
+server strips them and the write hooks drop them. `FeedLog.costAtLog` is
+therefore optional; a log without it is priced by `calc/feed.ts` from the
+purchases on or before the log date.
+
+### SyncState
+| field | type | notes |
+|---|---|---|
+| farmId | string | primary key; the one farm this phone follows |
+| lastPulledAt | datetime \| null | `server_time` of the last successful pull; the next pull starts 60 s before it (`PULL_OVERLAP_MS`), re-applying rows harmlessly |
+| lastPushedAt | datetime \| null | phone clock at the start of the last successful push |
+| role | `'owner' \| 'worker'` | cached from `my_farms()`; `useRole()` reads it, `'owner'` when there is no row |
+| userId | string? | auth user the farm is linked to; sync runs only while that user is signed in |
+| dirty | boolean? | local changes not yet pushed |
 
 ### Pen
 | field | type | notes |
@@ -146,7 +174,7 @@ Computed on demand, not stored.
 | session | `'morning' \| 'noon' \| 'evening'` | |
 | feedItemId | string | |
 | qty | number | |
-| costAtLog | int | qty × FeedItem.costPerUnit at time of logging |
+| costAtLog | int? | qty × cost per unit at time of logging; missing when logged on a worker's phone (priced from purchases on the owner's phone) |
 | targetType | `'animal' \| 'batch' \| 'pen'` | |
 | targetId | string | |
 
@@ -243,6 +271,8 @@ as its current count. A later phase can add a species weight factor (for
 example one cow ≈ 6 goats) as a farm setting.
 
 ## Indexes
+
+- SyncState: `farmId` (primary key)
 
 - Animal: `tagNo`, `status`, `penId`
 - Batch: `status`, `penId`
