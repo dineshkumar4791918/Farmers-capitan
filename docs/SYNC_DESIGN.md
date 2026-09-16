@@ -56,7 +56,7 @@ the feed. Implement that fallback in `src/calc/feed.ts` and use it in
 ## Schema (supabase/schema.sql, replaces the phase-3 file)
 
 - `farms(id text pk, name, currency, language, species_weights jsonb,
-  growth_curves jsonb, market_rates jsonb, created_at, updated_at, deleted_at)`
+  growth_curves jsonb, market_rates jsonb, health_schedules jsonb, created_at, updated_at, deleted_at)`
 - `farm_members(farm_id, user_id uuid, role text check in ('owner','worker'),
   created_at, primary key (farm_id, user_id))`
 - `farm_invites(id uuid pk, farm_id, email text, role, created_by, created_at,
@@ -213,4 +213,8 @@ and why:
   that mirrors `functions.sql` (`fakeServer.ts`); `e2e.test.ts` runs the very
   same scenario (`testScenario.ts`) against the real SQL in PGlite through the
   same `SyncApi` interface.
+- **Health schedules** (backlog item 8) travel on the farm row as `farms.health_schedules`
+  jsonb (`Farm.healthSchedules`, not money, so workers receive them; null = built-in
+  defaults); `supabase/migrations/0003_health_schedules.sql` adds the column to an
+  existing project and `create_farm` inserts it like `growth_curves`.
 

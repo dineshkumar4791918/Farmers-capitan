@@ -8,6 +8,7 @@ import { Timeline } from '../components/Timeline'
 import { OnTrackTiles } from '../components/OnTrack'
 import { CostPerKiloCard } from '../components/SaleCalculator'
 import { BatchEventSheet } from '../components/BatchEventSheet'
+import { HealthPlanCard } from '../components/HealthPlan'
 import { db } from '../db/db'
 import { num } from '../lib/format'
 import { useToast } from '../hooks/useToast'
@@ -85,6 +86,8 @@ export default function BatchDetail({ s, f }: PageProps) {
         </div>
       )}
       <OwnerOnly><button className={'btn block ' + (b.status === 'active' ? 'danger' : '')} onClick={toggleClose}>{b.status === 'active' ? t('detail.closeBatch') : t('detail.reopen')}</button></OwnerOnly>
+
+      <HealthPlanCard s={s} target={{ type: 'batch', id }} />
 
       <div className="card"><h2>{t('detail.timeline')}</h2><Timeline s={s} type="batch" id={id} /></div>
 

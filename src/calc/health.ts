@@ -11,6 +11,15 @@ export interface DueItem {
   /** Negative when overdue. */
   daysLeft: number
   status: 'overdue' | 'today' | 'soon'
+  /** 'log' = a next-due date typed on a health log; 'schedule' = computed from the species schedule (calc/healthSchedule.ts). */
+  source: 'log' | 'schedule'
+  /** Interval to prefill "Repeat in" when the item is logged as done; 0 = none. */
+  repeatDays: number
+}
+
+/** Days between a log's date and its next-due date; 0 when it has none. */
+export function repeatDaysOf(log: Pick<HealthLog, 'date' | 'nextDueDate'>): number {
+  return log.nextDueDate ? Math.max(0, daysBetween(log.date, log.nextDueDate)) : 0
 }
 
 /**
@@ -36,7 +45,7 @@ export function dueHealthItems(s: Snapshot, horizonDays = 7): DueItem[] {
     if (!name) continue
     const daysLeft = daysBetween(s.today, h.nextDueDate)
     if (daysLeft > horizonDays) continue
-    out.push({ log: h, targetName: name, dueDate: h.nextDueDate, daysLeft, status: daysLeft < 0 ? 'overdue' : daysLeft === 0 ? 'today' : 'soon' })
+    out.push({ log: h, targetName: name, dueDate: h.nextDueDate, daysLeft, status: daysLeft < 0 ? 'overdue' : daysLeft === 0 ? 'today' : 'soon', source: 'log', repeatDays: repeatDaysOf(h) })
   }
   return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate))
 }

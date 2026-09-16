@@ -7,6 +7,7 @@ import { DEFAULT_SPECIES_WEIGHTS, type Language } from '../db/types'
 import { setLanguage } from '../i18n'
 import { useToast } from '../hooks/useToast'
 import { GrowthCurvesCard } from '../components/GrowthCurves'
+import { HealthSchedulesCard } from '../components/HealthSchedules'
 import { isRateStale, marketRateFor, rateAge, SELL_SPECIES } from '../calc/sellSignal'
 import { dateShort, fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
@@ -71,6 +72,7 @@ export default function Settings({ s }: PageProps) {
       </OwnerOnly>
       <button className="btn primary block" onClick={save}>{t('common.save')}</button>
       <OwnerOnly><GrowthCurvesCard s={s} /></OwnerOnly>
+      <OwnerOnly><HealthSchedulesCard s={s} /></OwnerOnly>
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom'
 import { Timeline } from '../components/Timeline'
 import { LineChart } from '../components/charts'
 import { SellSignalCard, useSellSignals } from '../components/SellSignal'
+import { HealthPlanCard } from '../components/HealthPlan'
 import { db } from '../db/db'
 import type { Animal, ExitType } from '../db/types'
 import { dateShort, num, toPaise } from '../lib/format'
@@ -94,6 +95,8 @@ export default function AnimalDetail({ s, f }: PageProps) {
           <button className="btn danger block" onClick={() => setSheet('exit')}>{t('detail.exit')}</button></OwnerOnly>
         </div>
       )}
+
+      <HealthPlanCard s={s} target={{ type: 'animal', id }} />
 
       {kids.length > 0 && (
         <div className="card pad0">

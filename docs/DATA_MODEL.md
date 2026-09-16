@@ -38,6 +38,7 @@ erDiagram
 | createdAt | datetime | |
 | growthCurves | `GrowthCurve[]`? | curves typed or edited by the farmer; an entry with a built-in id (`cobb500`, `generic-broiler`) replaces that built-in |
 | marketRates | `Record<species, { perKgLive: int, enteredOn: date }>`? | buyer's rate per kg live weight (paise) keyed by species (`goat`, `sheep`), with the date it was entered; not indexed, no schema bump. Stale after 30 days. Drives the sell signal (REQUIREMENTS.md item 22). |
+| healthSchedules | `HealthScheduleRow[]`? | per-species health schedule rows `{ id, species, type: vaccine\|deworm\|treatment, name, firstDueDays, basis: birth\|entry\|age, repeatDays? }`; undefined = the built-in defaults in `calc/healthSchedule.ts`, `[]` = none. Not indexed, no schema bump; synced as `farms.health_schedules` jsonb (REQUIREMENTS.md item 25). |
 
 Phase 1 has exactly one farm per phone. Every other table below still carries
 a `farmId` (omitted from the field lists for brevity) so that sync and

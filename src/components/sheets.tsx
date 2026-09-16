@@ -219,7 +219,7 @@ export function HealthSheet({ s, target, open, onClose, prefill, existing, onDel
       <div className="field-row">
         <OwnerOnly fallback={<div />}><Field label={`${t('health.cost')} (${s.farm.currency})`}><NumberInput value={cost} onChange={(e) => setCost(e.target.value)} /></Field></OwnerOnly>
         <Field label={t('health.repeatIn')} hint={nextDue ? `${t('health.nextDue')}: ${dateShort(nextDue)}` : undefined}>
-          <Select value={String(repeat)} onChange={(e) => setRepeat(parseInt(e.target.value, 10))} options={REPEAT_OPTIONS.map((d) => ({ value: String(d), label: d === 0 ? t('health.none') : `${d} ${t('health.days')}` }))} />
+          <Select value={String(repeat)} onChange={(e) => setRepeat(parseInt(e.target.value, 10))} options={(REPEAT_OPTIONS.includes(repeat) ? REPEAT_OPTIONS : [...REPEAT_OPTIONS, repeat].sort((a, b) => a - b)).map((d) => ({ value: String(d), label: d === 0 ? t('health.none') : `${d} ${t('health.days')}` }))} />
         </Field>
       </div>
       <Field label={t('common.notes')}><Input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
