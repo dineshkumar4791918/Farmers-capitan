@@ -4,6 +4,8 @@ export interface BackupFile {
   app: 'farmers-captain'
   version: 1
   exportedAt: string
+  /** App version that wrote the file (item 10). Restore ignores it. */
+  appVersion?: string
   tables: Record<string, unknown[]>
 }
 
@@ -20,7 +22,7 @@ export async function exportBackup(): Promise<BackupFile> {
       return rest
     })
   }
-  return { app: 'farmers-captain', version: 1, exportedAt: new Date().toISOString(), tables }
+  return { app: 'farmers-captain', version: 1, exportedAt: new Date().toISOString(), appVersion: __APP_VERSION__, tables }
 }
 
 /**

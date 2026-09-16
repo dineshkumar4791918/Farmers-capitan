@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSnapshot, useSummary } from './hooks/useSnapshot'
 import { setMoneyFormat } from './lib/format'
@@ -25,6 +25,8 @@ const Cloud = lazy(() => import('./pages/Cloud'))
 import { useCloudSession } from './hooks/useCloud'
 import { useSyncScheduler } from './sync/useSync'
 import { OwnerOnly } from './components/OwnerOnly'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { redactNamesFrom, setRedactNames } from './lib/errorLog'
 import type { Snapshot } from './calc/snapshot'
 import type { FarmSummary } from './calc/summary'
 
@@ -44,6 +46,11 @@ export default function App() {
     }
   }, [s])
 
+  // Names that must not reach a problem report. Computed here, not in an effect: the boundary
+  // records a crash in the commit phase, before effects run.
+  const redactNames = useMemo(() => (s ? redactNamesFrom(s) : { names: [] }), [s])
+  useEffect(() => { setRedactNames(redactNames) }, [redactNames])
+
   useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
 
   if (s === undefined) return null
@@ -53,27 +60,29 @@ export default function App() {
   const hideTabs = /^\/(animals|batches)\/(new|[^/]+\/edit)$/.test(loc.pathname)
   return (
     <>
-      <Routes>
-        <Route path="/" element={<Home {...p} />} />
-        <Route path="/animals" element={<Animals {...p} />} />
-        <Route path="/animals/new" element={<AnimalForm {...p} />} />
-        <Route path="/animals/:id/edit" element={<AnimalForm {...p} />} />
-        <Route path="/animals/:id" element={<AnimalDetail {...p} />} />
-        <Route path="/batches/new" element={<BatchForm {...p} />} />
-        <Route path="/batches/:id/edit" element={<BatchForm {...p} />} />
-        <Route path="/batches/:id" element={<BatchDetail {...p} />} />
-        <Route path="/log" element={<Log {...p} />} />
-        <Route path="/feed" element={<Feed {...p} />} />
-        <Route path="/more" element={<More {...p} />} />
-        <Route path="/more/pens" element={<Pens {...p} />} />
-        <Route path="/more/expenses" element={<OwnerOnly fallback={<Navigate to="/" replace />}><Expenses {...p} /></OwnerOnly>} />
-        <Route path="/more/settings" element={<Settings {...p} />} />
-        <Route path="/more/backup" element={<Backup {...p} />} />
-        <Route path="/more/reports" element={<OwnerOnly fallback={<Navigate to="/" replace />}><Reports {...p} /></OwnerOnly>} />
+      <ErrorBoundary key={loc.pathname} screen={loc.pathname} names={redactNames}>
+        <Routes>
+          <Route path="/" element={<Home {...p} />} />
+          <Route path="/animals" element={<Animals {...p} />} />
+          <Route path="/animals/new" element={<AnimalForm {...p} />} />
+          <Route path="/animals/:id/edit" element={<AnimalForm {...p} />} />
+          <Route path="/animals/:id" element={<AnimalDetail {...p} />} />
+          <Route path="/batches/new" element={<BatchForm {...p} />} />
+          <Route path="/batches/:id/edit" element={<BatchForm {...p} />} />
+          <Route path="/batches/:id" element={<BatchDetail {...p} />} />
+          <Route path="/log" element={<Log {...p} />} />
+          <Route path="/feed" element={<Feed {...p} />} />
+          <Route path="/more" element={<More {...p} />} />
+          <Route path="/more/pens" element={<Pens {...p} />} />
+          <Route path="/more/expenses" element={<OwnerOnly fallback={<Navigate to="/" replace />}><Expenses {...p} /></OwnerOnly>} />
+          <Route path="/more/settings" element={<Settings {...p} />} />
+          <Route path="/more/backup" element={<Backup {...p} />} />
+          <Route path="/more/reports" element={<OwnerOnly fallback={<Navigate to="/" replace />}><Reports {...p} /></OwnerOnly>} />
         <Route path="/more/cloud" element={<Suspense fallback={null}><Cloud s={s} cloud={cloud} /></Suspense>} />
         <Route path="/more/privacy" element={<Privacy {...p} cloud={cloud} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </ErrorBoundary>
       {!hideTabs && <TabBar />}
       <WalkthroughHost />
     </>
