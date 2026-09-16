@@ -60,7 +60,7 @@ const key = (table: string, id: string | null) => `${table}:${id ?? ''}`
 
 /** Rejection reasons after which the local change is dropped in favour of the server's row. */
 function isRevertReason(reason: string): boolean {
-  return reason === 'stale' || reason === 'not created by caller' || reason === 'workers cannot delete' || reason === 'missing client_updated_at'
+  return reason === 'stale' || reason === 'deleted' || reason === 'not created by caller' || reason === 'workers cannot delete' || reason === 'missing client_updated_at'
 }
 
 export class SyncEngine {

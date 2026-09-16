@@ -106,7 +106,8 @@ export interface PushRejection {
   table: SyncTable
   id: string | null
   /**
-   * 'stale' (an equal or newer version is stored), 'missing client_updated_at',
+   * 'stale' (an equal or newer version is stored), 'deleted' (the stored row is soft-deleted
+   * and this row is not: a delete is final), 'missing client_updated_at',
    * 'not created by caller' (worker editing someone else's row), 'workers cannot delete',
    * 'unknown columns: ...', 'farm id mismatch', 'missing id', or the Postgres error text
    * for a row that failed a constraint. A rejection never aborts the other rows.

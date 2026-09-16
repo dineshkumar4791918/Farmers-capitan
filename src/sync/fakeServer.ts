@@ -220,6 +220,7 @@ export class FakeServer {
         const existing = store.get(id)
         if (existing) {
           if (role === 'worker' && existing.created_by !== user.id) { reject(t, id, 'not created by caller'); continue }
+          if (existing.deleted_at && !row.deleted_at) { reject(t, id, 'deleted'); continue } // a soft delete is final
           if (!row.client_updated_at) { reject(t, id, 'missing client_updated_at'); continue }
           if (ms(row.client_updated_at) <= ms(existing.updated_at)) { reject(t, id, 'stale'); continue }
         }

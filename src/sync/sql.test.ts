@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import schemaSql from '../../supabase/schema.sql?raw'
 import functionsSql from '../../supabase/functions.sql?raw'
 import rationsMigrationSql from '../../supabase/migrations/0002_rations.sql?raw'
+import deleteWinsMigrationSql from '../../supabase/migrations/0004_delete_wins.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -493,6 +494,39 @@ describe('last writer wins', () => {
     await signIn(OWNER)
     const r = await push(FARM, { pens: [{ id: 'pen-noclock', name: 'Loft' } as never] })
     expect(r).toEqual({ applied: 1, rejected: [] })
+  })
+})
+
+describe('a soft delete is final (tombstone)', () => {
+  it('an edit that lands after the delete, without deleted_at, is rejected as deleted on every phone', async () => {
+    // The owner's phone deletes the worker's feed log.
+    await signIn(OWNER)
+    const del = await push(FARM, { feed_logs: [{ id: WORKER_FEED_LOG, client_updated_at: iso(4 * HOUR), deleted_at: iso(4 * HOUR) }] })
+    expect(del).toEqual({ applied: 1, rejected: [] })
+    // The worker, offline all along, still holds the live row, edits it and pushes with a newer stamp.
+    await signIn(WORKER)
+    const byWorker = await push(FARM, { feed_logs: [{ id: WORKER_FEED_LOG, client_updated_at: iso(5 * HOUR), qty: 7, deleted_at: null }] })
+    expect(byWorker).toEqual({ applied: 0, rejected: [{ table: 'feed_logs', id: WORKER_FEED_LOG, reason: 'deleted' }] })
+    // The owner's second phone, same story, with the deleted_at key absent altogether.
+    await signIn(OWNER)
+    const byOwner = await push(FARM, { feed_logs: [{ id: WORKER_FEED_LOG, client_updated_at: iso(5 * HOUR), qty: 8 }] })
+    expect(byOwner).toEqual({ applied: 0, rejected: [{ table: 'feed_logs', id: WORKER_FEED_LOG, reason: 'deleted' }] })
+    const row = (await pull(FARM)).tables.feed_logs!.find((f) => f.id === WORKER_FEED_LOG)!
+    expect(row.deleted_at).not.toBeNull()
+    expect(row.qty).toBe(3)
+    // A row that keeps its tombstone still follows last-writer-wins.
+    const keep = await push(FARM, { feed_logs: [{ id: WORKER_FEED_LOG, client_updated_at: iso(6 * HOUR), qty: 4, deleted_at: iso(4 * HOUR) }] })
+    expect(keep).toEqual({ applied: 1, rejected: [] })
+    const after = (await pull(FARM)).tables.feed_logs!.find((f) => f.id === WORKER_FEED_LOG)!
+    expect(after).toMatchObject({ qty: 4 })
+    expect(after.deleted_at).not.toBeNull()
+  })
+
+  it('migration 0004 is idempotent and keeps the rule', async () => {
+    await db.exec(deleteWinsMigrationSql)
+    await signIn(OWNER)
+    const again = await push(FARM, { feed_logs: [{ id: WORKER_FEED_LOG, client_updated_at: iso(7 * HOUR), qty: 9 }] })
+    expect(again.rejected).toEqual([{ table: 'feed_logs', id: WORKER_FEED_LOG, reason: 'deleted' }])
   })
 })
 
