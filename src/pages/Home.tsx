@@ -1,54 +1,61 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { Money, RowBody, Tile } from '../components/ui'
+import { RowBody, Tile } from '../components/ui'
 import { backupOverdue } from '../db/backup'
 import { OwnerOnly } from '../components/OwnerOnly'
 import { SyncStatusLine } from '../components/SyncStatusLine'
-import type { TargetSummary } from '../calc/summary'
-import { dateShort, money } from '../lib/format'
-import type { DueItem } from '../calc/health'
-import { healthLogPath } from '../components/HealthFields'
-import { allHealthDue } from '../calc/healthSchedule'
+import { dateShort } from '../lib/format'
 import { expectedBirths } from '../calc/breeding'
-import { OnTrackHome } from '../components/OnTrack'
-import { SellSignalHome } from '../components/SellSignal'
+import { SellRatePrompt } from '../components/SellSignal'
 import { DemoBanner } from '../components/Demo'
 import { InstallCard } from '../components/InstallCard'
 import { INSTALL_HINT_KEY, installHint, readInstallEnv, useInstallPrompt } from '../lib/install'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { CollapsingBanner } from '../components/CollapsingBanner'
+import { DeathsCard, HealthDueCard } from '../components/DueToday'
+import { FeedLowCard } from '../components/FeedLowCard'
+import { WorthALook } from '../components/WorthALook'
+import { HomeMoney, MoneyToggle, homeMoney, useMoneyHidden } from '../components/MoneyToggle'
 
+/**
+ * The morning screen (item 13). It answers, in this order, the four things a goat and broiler
+ * farmer does between waking and finishing the first round:
+ *
+ * 1. Feed — today's two sessions and the two log buttons, first and biggest.
+ * 2. Anything wrong or due today — deaths since yesterday, then the two most urgent health items.
+ * 3. Enough feed to get through — any item with under five days of cover.
+ * 4. Anything to decide — one "Worth a look" card of what crossed a line.
+ *
+ * Then the numbers, then the banners, which collapse to one line once hidden (item 12). On a
+ * 360x640 phone the first three answers begin above the fold with the demo farm loaded.
+ */
 export default function Home({ s, f }: PageProps) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const hasAny = s.animals.length + s.batches.length > 0
   const sessions = ['morning', 'evening'] as const
-  const link = (x: TargetSummary) => (x.type === 'animal' ? `/animals/${x.id}` : `/batches/${x.id}`)
-  const due = useMemo(() => allHealthDue(s), [s])
   const births = useMemo(() => expectedBirths(s), [s])
-  // A farm that has not treated anything for a year can have twenty items due; five is the
-  // compact list the plan asks for, and the rest are one tap away.
-  const [allDue, setAllDue] = useState(false)
-  const shownDue = allDue ? due : due.slice(0, 5)
   const installPrompt = useInstallPrompt()
   const installable = useMemo(() => installHint(readInstallEnv()) === 'ios', []) || !!installPrompt
   const backupDue = hasAny && backupOverdue()
-  const dueText = (d: DueItem) =>
-    d.status === 'overdue'
-      ? `${-d.daysLeft} ${t('health.daysLate')}`
-      : d.status === 'today'
-        ? t('health.today')
-        : `${t('health.inDays')} ${d.daysLeft} ${t('common.days')}`
+  // Money on Home hides and unhides, remembered per phone, default hidden. A worker never sees
+  // money at all (<OwnerOnly>, and the server sends no prices), so the control is not rendered
+  // for one: this is a display preference, not the rule.
+  const [hidden, toggleMoney] = useMoneyHidden()
 
   return (
     <div className="page stack">
       <div className="page-head">
         <h1>{s.farm.name}</h1>
+        <OwnerOnly>
+          <div className="head-actions">
+            <MoneyToggle hidden={hidden} onToggle={toggleMoney} />
+          </div>
+        </OwnerOnly>
       </div>
 
-      {/* 1. Today's work. The sessions, the two quick logs and what is due come first, so the
-          first thing a farmer can act on is above the fold on a 360x640 screen. */}
+      {/* 1. Feed. The sessions and the two quick logs come first and keep the biggest targets. */}
       {hasAny && (
         <div className="card today-card">
           <div className="muted small" style={{ marginBottom: 6 }}>
@@ -89,50 +96,9 @@ export default function Home({ s, f }: PageProps) {
         </div>
       )}
 
-      {due.length > 0 && (
-        <div className="card pad0">
-          <div className="muted small" style={{ padding: '10px 14px 0' }}>
-            {t('health.due')} ({due.length})
-          </div>
-          <ul className="list">
-            {shownDue.map((d) => (
-              <li key={d.log.id}>
-                <div className="grow">
-                  <div className="title">
-                    {d.targetName} · {d.log.name}
-                  </div>
-                  {/* Three facts, two lines (item 12): how late it is decides whether the
-                      farmer acts today, so it leads; the kind and the date follow. */}
-                  <div className="meta two-line">
-                    <span className={'lead' + (d.status === 'soon' ? '' : ' neg')}>{dueText(d)}</span>
-                    <span className="rest">
-                      {t(`health.${d.log.type}`)} · {dateShort(d.dueDate)}
-                    </span>
-                  </div>
-                </div>
-                {/* Done opens the health page prefilled: the kind, the medicine and the repeat
-                    the schedule row suggests travel as router state (item 12). */}
-                <button
-                  className="btn"
-                  style={{ minHeight: 36 }}
-                  onClick={() =>
-                    nav(healthLogPath({ type: d.log.targetType, id: d.log.targetId }), {
-                      state: { prefill: { type: d.log.type, name: d.log.name, repeatDays: d.repeatDays } },
-                    })
-                  }
-                >
-                  {t('health.markDone')}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {due.length > shownDue.length && (
-            <button type="button" className="btn ghost block" onClick={() => setAllDue(true)}>
-              {t('home.showAll', { count: due.length })}
-            </button>
-          )}
-        </div>
-      )}
+      {/* 2. Anything wrong or due today. */}
+      <DeathsCard s={s} />
+      <HealthDueCard s={s} />
 
       {births.length > 0 && (
         <div className="card pad0">
@@ -159,63 +125,34 @@ export default function Home({ s, f }: PageProps) {
         </div>
       )}
 
-      {/* 2. The numbers, then the decisions they feed. */}
-      <div className="tiles">
+      {/* 3. Enough feed to get through. */}
+      <FeedLowCard s={s} />
+
+      {/* 4. Anything to decide. */}
+      <WorthALook s={s} f={f} hidden={hidden} />
+
+      {/* Then the numbers. The money tile keeps its shape when the figures are hidden, so
+          toggling does not move anything below it. */}
+      <div className="tiles home-tiles">
         <Tile label={t('home.headcount')} value={f.activeAnimals} sub={t('home.animals')} />
         <Tile label={t('animals.batches')} value={f.activeBatches} sub={`${f.activeBirds} ${t('home.birds')}`} />
         <OwnerOnly>
           <Tile
             label={t('home.profit')}
-            value={<Money v={f.totalProfit} />}
+            value={<HomeMoney v={f.totalProfit} hidden={hidden} />}
             sub={
               <>
-                {t('home.revenue')} {money(f.totalRevenue)} · {t('home.cost')} {money(f.totalCost)}
+                {t('home.revenue')} {homeMoney(f.totalRevenue, hidden)} · {t('home.cost')}{' '}
+                {homeMoney(f.totalCost, hidden)}
               </>
             }
           />
         </OwnerOnly>
       </div>
 
-      <OnTrackHome s={s} f={f} />
-      <OwnerOnly>{hasAny && <SellSignalHome s={s} />}</OwnerOnly>
-
-      <OwnerOnly>
-        {(f.best || f.worst) && (
-          <div className="card pad0">
-            <ul className="list">
-              {f.best && (
-                <li className="clickable">
-                  <RowBody onClick={() => nav(link(f.best!))}>
-                    <div className="grow">
-                      <div className="meta">{t('home.best')}</div>
-                      <div className="title">{f.best.name}</div>
-                    </div>
-                    <div className="amt">
-                      <Money v={f.best.profitAfter} sign />
-                    </div>
-                  </RowBody>
-                </li>
-              )}
-              {f.worst && (
-                <li className="clickable">
-                  <RowBody onClick={() => nav(link(f.worst!))}>
-                    <div className="grow">
-                      <div className="meta">{t('home.worst')}</div>
-                      <div className="title">{f.worst.name}</div>
-                    </div>
-                    <div className="amt">
-                      <Money v={f.worst.profitAfter} sign />
-                    </div>
-                  </RowBody>
-                </li>
-              )}
-            </ul>
-          </div>
-        )}
-      </OwnerOnly>
-
-      {/* 3. Banners last. Each keeps its action after it is hidden, as one line. */}
+      {/* Banners last. Each keeps its action after it is hidden, as one line. */}
       <SyncStatusLine />
+      <OwnerOnly>{hasAny && <SellRatePrompt s={s} />}</OwnerOnly>
       <CollapsingBanner id="demo" label={t('home.hiddenDemo')} when={!!s.farm.demo}>
         <DemoBanner s={s} />
       </CollapsingBanner>

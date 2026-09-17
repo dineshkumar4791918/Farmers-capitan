@@ -1592,5 +1592,37 @@ h3 {
   margin-left: calc(var(--sp-3) * -1);
   padding-left: var(--sp-2);
   color: var(--muted);
+}
+/* Item 13: the morning screen */
+
+/* The money toggle sits in Home's header, where the page title's own row already reserves a
+   44px action slot, so turning money on and off never moves the page. */
+.money-toggle[aria-pressed='true'] {
+  color: var(--muted);
+}
+.money-off {
+  color: var(--muted);
+  letter-spacing: 0.05em;
+}
+
+/* Hiding money must not change the height of anything. The profit tile's sub-line is two lines
+   with the figures in it and one without, so the row is held at the taller of the two and the
+   sub is capped at two lines; whatever the toggle says, the tiles are the same size. */
+.tiles.home-tiles .tile {
+  min-height: 108px;
+}
+.tiles.home-tiles .tile .sub {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-height: calc(2 * 1.4 * var(--fs-xs));
+}
+
+/* A death is the one thing on this screen that cannot wait, so its line is read in red rather
+   than in the muted grey the other meta lines use. */
+.list li.due-death .meta {
+  color: var(--red);
   font-weight: 600;
 }

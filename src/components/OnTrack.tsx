@@ -123,63 +123,72 @@ export function OnTrackTiles({ s, batch, sum }: { s: Snapshot; batch: Batch; sum
   )
 }
 
-/** Home card: one line per active batch with a curve, e.g. "Lot 3 · day 24 · weight 8 % behind". */
-export function OnTrackHome({ s, f }: { s: Snapshot; f: FarmSummary }) {
-  const { t } = useTranslation()
-  const nav = useNavigate()
-  const rows = useMemo(
+/** A batch with no weight yet is worth a look only once it has been on the farm this long. */
+export const WEIGH_BY_DAY = 7
+
+export interface WatchBatch {
+  b: Batch
+  r: OnTrack
+  /** The worst of the three verdicts, undefined when nothing can be judged yet. */
+  w: Verdict | undefined
+}
+
+/**
+ * The batches worth a look this morning (item 13): the ones behind the curve, plus one that has
+ * been here a week without a weight, since weighing it is the action. A batch that is on track
+ * is not a decision, so it no longer takes a row on Home.
+ */
+export function useWatchBatches(s: Snapshot, f: FarmSummary): WatchBatch[] {
+  return useMemo(
     () =>
       s.batches
         .filter((b) => b.status === 'active')
         .map((b) => ({ b, r: checkBatch(s, b, f.targets.get(`batch:${b.id}`)) }))
-        .filter((x): x is { b: Batch; r: OnTrack } => x.r !== undefined),
+        .filter((x): x is { b: Batch; r: OnTrack } => x.r !== undefined)
+        // A batch with no weight is "no weight yet" even when its deaths are on target: the pill
+        // must not read "On track" when the one number the farmer needs has not been taken.
+        .map((x) => {
+          const w = worst(x.r)
+          return { ...x, w: w === 'ok' && x.r.weight.verdict === undefined ? undefined : w }
+        })
+        .filter((x) => x.w === 'warn' || x.w === 'bad' || (x.w === undefined && x.r.day >= WEIGH_BY_DAY)),
     [s, f],
   )
-  if (rows.length === 0) return null
-  const line = (r: OnTrack) => {
-    const parts = [`${t('onTrack.day')} ${r.day}`]
-    parts.push(
-      r.weight.verdict
-        ? `${t('onTrack.weight').toLowerCase()} ${verdictText(t, r.weight).toLowerCase()}`
-        : t('onTrack.noWeight').toLowerCase(),
-    )
-    for (const c of [r.mortality, r.fcr]) {
-      if (c.verdict && c.verdict !== 'ok')
-        parts.push(
-          `${t(c.kind === 'mortality' ? 'onTrack.mortality' : 'onTrack.fcr').toLowerCase()} ${verdictText(t, c).toLowerCase()}`,
-        )
-    }
-    return parts.join(' · ')
+}
+
+/** One row of "Worth a look": "Lot 3 · day 24 · weight 8 % behind", tapping through to the batch. */
+export function OnTrackRow({ b, r, w }: WatchBatch) {
+  const { t } = useTranslation()
+  const nav = useNavigate()
+  const parts = [`${t('onTrack.day')} ${r.day}`]
+  parts.push(
+    r.weight.verdict
+      ? `${t('onTrack.weight').toLowerCase()} ${verdictText(t, r.weight).toLowerCase()}`
+      : t('onTrack.noWeight').toLowerCase(),
+  )
+  for (const c of [r.mortality, r.fcr]) {
+    if (c.verdict && c.verdict !== 'ok')
+      parts.push(
+        `${t(c.kind === 'mortality' ? 'onTrack.mortality' : 'onTrack.fcr').toLowerCase()} ${verdictText(t, c).toLowerCase()}`,
+      )
   }
   return (
-    <div className="card pad0">
-      <div className="muted small" style={{ padding: '10px 14px 0' }}>
-        {t('onTrack.title')}
-      </div>
-      <ul className="list">
-        {rows.map(({ b, r }) => {
-          const w = worst(r)
-          return (
-            <li key={b.id} className="clickable">
-              <RowBody onClick={() => nav(`/batches/${b.id}`)}>
-                <div className="grow">
-                  <div className="title">{b.name}</div>
-                  <div className="meta">{line(r)}</div>
-                </div>
-                <span className={'pill ' + (w ?? 'dim')}>
-                  {w === 'ok'
-                    ? t('onTrack.onTrack')
-                    : w === 'warn'
-                      ? t('onTrack.behindShort')
-                      : w === 'bad'
-                        ? t('onTrack.farBehind')
-                        : t('onTrack.noWeight')}
-                </span>
-              </RowBody>
-            </li>
-          )
-        })}
-      </ul>
-    </div>
+    <li className="clickable">
+      <RowBody onClick={() => nav(`/batches/${b.id}`)}>
+        <div className="grow">
+          <div className="title">{b.name}</div>
+          <div className="meta">{parts.join(' · ')}</div>
+        </div>
+        <span className={'pill ' + (w ?? 'dim')}>
+          {w === 'ok'
+            ? t('onTrack.onTrack')
+            : w === 'warn'
+              ? t('onTrack.behindShort')
+              : w === 'bad'
+                ? t('onTrack.farBehind')
+                : t('onTrack.noWeight')}
+        </span>
+      </RowBody>
+    </li>
   )
 }

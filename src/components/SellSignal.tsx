@@ -209,39 +209,54 @@ export function SellSignalCard({ s, animal, signal }: { s: Snapshot; animal: Ani
   )
 }
 
-/** Home: goats costing more than they gain, or a prompt to set / refresh the goat rate. */
-export function SellSignalHome({ s }: { s: Snapshot }) {
-  const { t } = useTranslation()
+/** Goats (or sheep) whose feed is costing more than the gain is worth, per species. */
+export interface CostingLine {
+  species: SellSpecies
+  count: number
+}
+
+/** The costing counts for Home's "Worth a look" card (item 13): only species that have any. */
+export function useCostingLines(s: Snapshot): CostingLine[] {
   const signals = useSellSignals(s)
+  return useMemo(() => {
+    const counts = costingCounts(signals.values())
+    return (['goat', 'sheep'] as const)
+      .filter((sp) => (counts[sp] ?? 0) > 0)
+      .map((sp) => ({ species: sp, count: counts[sp] ?? 0 }))
+  }, [signals])
+}
+
+/** One "Worth a look" row: "1 goat costing more than it gains", into the list sorted by verdict. */
+export function CostingRow({ line }: { line: CostingLine }) {
+  const { t } = useTranslation()
+  return (
+    <li>
+      <Link to="/animals?sort=verdict" className="grow row between">
+        <span className="title neg">
+          {t(line.species === 'goat' ? 'sell.costingGoats' : 'sell.costingSheep', { count: line.count })}
+        </span>
+        <span className="muted">›</span>
+      </Link>
+    </li>
+  )
+}
+
+/**
+ * Home: the prompt to set or refresh the goat rate, without which no goat has a verdict.
+ *
+ * It is a banner, so it collapses with Home's other banners (item 12) and leaves one line with a
+ * way back. The costing count itself is not a banner: it is a decision, and it sits in "Worth a
+ * look" (item 13) whatever the farmer hid.
+ */
+export function SellRatePrompt({ s }: { s: Snapshot }) {
+  const { t } = useTranslation()
   const [rateOpen, setRateOpen] = useState(false)
-  const counts = useMemo(() => costingCounts(signals.values()), [signals])
   const hasGoats = s.animals.some((a) => a.status === 'active' && a.species === 'goat')
   const goatRate = marketRateFor(s.farm, 'goat')
-  const lines = (['goat', 'sheep'] as const).filter((sp) => (counts[sp] ?? 0) > 0)
   const showNoRate = hasGoats && !goatRate
   const showStale = hasGoats && isRateStale(goatRate, s.today)
-  if (lines.length === 0 && !showNoRate && !showStale) return null
   return (
     <>
-      {lines.length > 0 && (
-        <div className="card pad0">
-          <ul className="list">
-            {lines.map((sp) => (
-              <li key={sp}>
-                <Link to="/animals?sort=verdict" className="grow row between">
-                  <span className="title neg">
-                    {t(sp === 'goat' ? 'sell.costingGoats' : 'sell.costingSheep', { count: counts[sp] })}
-                  </span>
-                  <span className="muted">›</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {/* The rate prompt is a banner, so it collapses with Home's other banners (item 12) and
-          leaves one line with a way back. The decision row above is not a banner: it belongs in
-          the middle of the page and stays whatever the farmer hid. */}
       <CollapsingBanner id="rate" label={t('home.hiddenRate')} when={showNoRate || showStale}>
         {(hide) => (
           <div className="banner warn">
