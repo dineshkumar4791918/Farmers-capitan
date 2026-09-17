@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Snapshot } from '../calc/snapshot'
-import { COBB500_CURVE, curvesFor, isBuiltInCurve, normalizePoints } from '../calc/growthCurve'
+import { COBB500_CURVE, curveName, curvesFor, isBuiltInCurve, normalizePoints } from '../calc/growthCurve'
 import { db, newId } from '../db/db'
 import { deleteGrowthCurve, saveGrowthCurve } from '../db/farm'
 import type { GrowthCurve } from '../db/types'
@@ -49,7 +49,8 @@ export function GrowthCurvesCard({ s }: { s: Snapshot }) {
         {curves.map((c) => (
           <li key={c.id}>
             <div className="grow">
-              <div className="title">{c.name}</div>
+              {/* Built-in names of ours read Tamil here; a renamed or own curve shows what was typed. */}
+              <div className="title">{curveName(c)}</div>
               {/* Three facts; Tamil needs two lines for them at 360 px (item 12, .meta.wrap2). */}
               <div className="meta wrap2">
                 {kind(c)} · {normalizePoints(c.points).length} {t('onTrack.rows')}
@@ -96,7 +97,10 @@ function CurveSheet({
   const { t } = useTranslation()
   const toast = useToast()
   const role = useRole()
-  const [name, setName] = useState(curve.name)
+  // The box shows the name the card showed; leaving it alone keeps the stored name, so editing a
+  // built-in curve's points in Tamil does not quietly rewrite its name on the farm row.
+  const shownName = curveName(curve)
+  const [name, setName] = useState(shownName)
   const [rows, setRows] = useState<Row[]>(toRows(curve))
   const [err, setErr] = useState<string>()
   const builtIn = isBuiltInCurve(curve.id)
@@ -111,7 +115,9 @@ function CurveSheet({
       fcr: parseFloat(r.fcr),
       mortalityPct: parseFloat(r.mortalityPct),
     }))
-    const row: GrowthCurve = { id: curve.id, name: name.trim() || curve.name || t('onTrack.custom'), points }
+    const typed = name.trim()
+    const kept = typed === shownName.trim() ? curve.name : typed
+    const row: GrowthCurve = { id: curve.id, name: kept || curve.name || t('onTrack.custom'), points }
     const r = await saveGrowthCurve(db, role, s.farm, row) // drops empty rows; refused when none is left
     if (!r.ok) {
       setErr(t('onTrack.needRow'))
@@ -128,7 +134,7 @@ function CurveSheet({
   }
 
   return (
-    <Sheet open onClose={onClose} title={isNew ? t('onTrack.newCurve') : curve.name}>
+    <Sheet open onClose={onClose} title={isNew ? t('onTrack.newCurve') : shownName}>
       <Field label={t('onTrack.curveName')}>
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={COBB500_CURVE.name} />
       </Field>

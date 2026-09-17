@@ -307,7 +307,10 @@ export const ta: Translation = {
     failed: 'கோப்பைப் படிக்க முடியவில்லை.',
     hint: 'கோப்பை Google Drive-ல் சேமிக்கவும் அல்லது WhatsApp-ல் உங்களுக்கே அனுப்பவும்.',
   },
-  units: { kg: 'கிலோ', bundle: 'கட்டு', litre: 'லிட்டர்', count: 'எண்', bucket: 'வாளி', mug: 'குவளை' },
+  // The weight unit is the Latin symbol in Tamil too: it is what is printed on every feed sack and
+  // weighing scale here, and 'கிலோ' costs three more glyphs on rows that are already full at 360 px
+  // (the animal row clipped the pen name with it). One spelling everywhere beats a prettier one twice.
+  units: { kg: 'kg', bundle: 'கட்டு', litre: 'லிட்டர்', count: 'எண்', bucket: 'வாளி', mug: 'குவளை' },
   health: {
     title: 'மருத்துவம்',
     log: 'மருத்துவ பதிவு',
@@ -387,6 +390,9 @@ export const ta: Translation = {
     exported: 'கோப்பு தயார்.',
     noData: 'இந்த காலத்தில் தரவு இல்லை.',
     cashHint: 'பண அடிப்படை: வாங்கியது, தீவனம், மருத்துவம், செலவு கொடுத்த நாளில்; விற்பனை விற்ற நாளில்.',
+    // Twelve short month names for the cash-flow axis. No trailing stops: every glyph costs width
+    // on a 320-unit axis, and the chart drops whole labels rather than clip them (components/charts.tsx).
+    monthsShort: 'ஜன பிப் மார் ஏப் மே ஜூன் ஜூலை ஆக செப் அக் நவ டிச',
   },
   cloud: {
     title: 'கிளவுட் காப்பு',
@@ -463,6 +469,8 @@ export const ta: Translation = {
     behindShort: 'பின்னால்',
     farBehind: 'மிகவும் பின்னால்',
     needRow: 'நாளும் எடையும் உள்ள ஒரு வரிசையாவது உள்ளிடவும்.',
+    // Cobb 500 is a breed and stays as it is; this curve is ours, so it reads Tamil.
+    nameGenericBroiler: 'பொது பிராய்லர்',
   },
   sell: {
     title: 'விற்பனை சமிக்ஞை',
@@ -722,6 +730,17 @@ export const ta: Translation = {
     needName: 'பெயரையும் முதல் தேதி நாளையும் உள்ளிடவும்.',
     fromSchedule: 'அட்டவணை',
     reminder: 'நினைவூட்டல்',
+    // The built-in schedule names. A reader who needs Tamil cannot read Latin letters at all, so
+    // nothing here keeps them: where Tamil livestock practice has an everyday name it is used
+    // (கோமாரி for FMD, லசோட்டா, கம்போரோ), and where it has none the name the vet says is written
+    // in Tamil script (பி.பி.ஆர்.). The stored English name on the farm row is untouched.
+    namePpr: 'பி.பி.ஆர்.',
+    nameEt: 'என்டரோடாக்சீமியா',
+    nameDeworm: 'குடற்புழு நீக்கம்',
+    nameFmd: 'கோமாரி',
+    nameNdLasota: 'லசோட்டா',
+    nameIbd: 'கம்போரோ',
+    nameNdBooster: 'லசோட்டா பூஸ்டர்',
   },
   ration: {
     add: 'கலவை சேர்',

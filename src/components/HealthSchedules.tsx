@@ -2,7 +2,7 @@ import type { Translate } from '../i18n'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { Snapshot } from '../calc/snapshot'
-import { schedulesBySpecies, schedulesFor } from '../calc/healthSchedule'
+import { healthScheduleName, schedulesBySpecies, schedulesFor } from '../calc/healthSchedule'
 import { db } from '../db/db'
 import { resetHealthSchedules } from '../db/farm'
 import { ANIMAL_SPECIES, BATCH_SPECIES, type HealthScheduleRow, type Species } from '../db/types'
@@ -66,7 +66,8 @@ export function HealthSchedulesCard({ s }: { s: Snapshot }) {
               {list.map((r) => (
                 <div key={r.id} className="row between sched-row">
                   <div className="grow">
-                    <div className="title">{r.name}</div>
+                    {/* A built-in name reads Tamil here; a row the farmer typed shows what they typed. */}
+                    <div className="title">{healthScheduleName(r.name)}</div>
                     <div className="meta">{describeRow(r, t)}</div>
                   </div>
                   <button

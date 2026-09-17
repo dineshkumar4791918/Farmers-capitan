@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { DEFAULT_HEALTH_SCHEDULES, schedulesFor } from '../calc/healthSchedule'
+import { DEFAULT_HEALTH_SCHEDULES, healthScheduleName, schedulesFor } from '../calc/healthSchedule'
 import { db, newId } from '../db/db'
 import { deleteHealthScheduleRow, saveHealthScheduleRow } from '../db/farm'
 import {
@@ -42,7 +42,10 @@ export default function ScheduleForm({ s }: PageProps) {
   const [rowId] = useState(() => row?.id ?? newId())
   const [species, setSpecies] = useState<Species>(row?.species ?? 'goat')
   const [type, setType] = useState<HealthScheduleType>(row?.type ?? 'vaccine')
-  const [name, setName] = useState(row?.name ?? '')
+  // The box shows the name the Settings card showed, translated for a built-in row. Leaving it
+  // alone keeps the stored name, so correcting a day in Tamil does not rewrite the name on the farm.
+  const shownName = row ? healthScheduleName(row.name) : ''
+  const [name, setName] = useState(shownName)
   const [first, setFirst] = useState(row ? String(row.firstDueDays) : '30')
   const [basis, setBasis] = useState<HealthScheduleBasis>(row?.basis ?? 'birth')
   const [repeat, setRepeat] = useState(row?.repeatDays ? String(row.repeatDays) : '')
@@ -56,7 +59,7 @@ export default function ScheduleForm({ s }: PageProps) {
         id: rowId,
         species,
         type,
-        name,
+        name: name.trim() === shownName.trim() && row ? row.name : name,
         firstDueDays: parseFloat(first),
         basis,
         repeatDays: parseFloat(repeat),
@@ -103,7 +106,7 @@ export default function ScheduleForm({ s }: PageProps) {
             setName(e.target.value)
           }}
           autoFocus
-          placeholder={DEFAULT_HEALTH_SCHEDULES[0].name}
+          placeholder={healthScheduleName(DEFAULT_HEALTH_SCHEDULES[0].name)}
         />
       </Field>
       <div className="field-row">

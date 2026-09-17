@@ -1,14 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   CHICK_WEIGHT_KG,
   COBB500_CURVE,
   COBB500_ID,
+  GENERIC_BROILER_CURVE,
   GENERIC_BROILER_ID,
   NO_CURVE_ID,
   batchAge,
   behindPct,
   checkBatch,
   curveForBatch,
+  curveName,
   curvesFor,
   expectedAt,
   normalizePoints,
@@ -18,6 +20,7 @@ import {
 import { computeFarm } from './summary'
 import type { Snapshot } from './snapshot'
 import { DEFAULT_SPECIES_WEIGHTS, type Batch, type FeedLog, type WeightLog } from '../db/types'
+import i18n from '../i18n'
 
 const farmId = 'f1'
 function chicks(extra: Partial<Batch> = {}): Batch {
@@ -267,5 +270,34 @@ describe('done scenario: a batch weighed at three ages against the table', () =>
   it('freezes the age at the closing date for a closed batch', () => {
     const r = run([w7], { batches: [chicks({ status: 'closed', closedDate: '2026-09-10' })] })
     expect(r.day).toBe(18)
+  })
+})
+
+// Item 13: Cobb 500 is a breed and is written the same in both languages; "Generic broiler" is our
+// own name, so it reads Tamil on the batch page, in the chart legend and on the Settings card.
+// Nothing is migrated: the curve stored on the farm keeps the name it was saved with.
+describe('built-in curve names', () => {
+  const GENERIC_TA = 'பொது பிராய்லர்'
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it('translates our own built-in name, and leaves the breed and a typed name alone', async () => {
+    expect(curveName(GENERIC_BROILER_CURVE)).toBe('Generic broiler')
+    await i18n.changeLanguage('ta')
+    expect(curveName(GENERIC_BROILER_CURVE)).toBe(GENERIC_TA)
+    expect(curveName(COBB500_CURVE)).toBe('Cobb 500')
+    expect(curveName({ id: 'c-1', name: 'Vencobb' })).toBe('Vencobb')
+    // Renamed in Settings: what the farmer typed wins over the built-in translation.
+    expect(curveName({ id: GENERIC_BROILER_ID, name: 'Country bird' })).toBe('Country bird')
+  })
+
+  it('hands the batch page a translated name without touching what curvesFor returns', async () => {
+    const farm = {}
+    await i18n.changeLanguage('ta')
+    expect(curveForBatch(farm, chicks({ growthCurveId: GENERIC_BROILER_ID }))?.name).toBe(GENERIC_TA)
+    expect(curveForBatch(farm, chicks())?.name).toBe('Cobb 500')
+    // curvesFor is what the editor and db/farm.ts write back, so it stays as stored.
+    expect(curvesFor(farm).map((c) => c.name)).toEqual(['Cobb 500', 'Generic broiler'])
   })
 })
