@@ -11,3 +11,6 @@ test-results
 
 # Generated
 package-lock.json
+
+# Plain text, no parser
+LICENSE

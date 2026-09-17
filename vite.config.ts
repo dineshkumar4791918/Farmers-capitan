@@ -1,12 +1,53 @@
-import { defineConfig } from 'vitest/config'
+import { loadEnv } from 'vite'
+import { defineConfig, type Plugin } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 import pkg from './package.json' with { type: 'json' }
 
-export default defineConfig({
+/**
+ * The same policy vercel.json sends as a header, as a <meta> in the built index.html.
+ * The header covers the web app; nothing sends headers inside the Capacitor Android WebView
+ * (capacitor.config.ts serves the bundle from https://localhost), so without this the packaged
+ * app would run with no policy at all. Build only: in `vite dev` it would block the HMR socket.
+ *
+ * frame-ancestors and Strict-Transport-Security are header-only directives and stay in
+ * vercel.json. Everything the app talks to is same-origin except Supabase, which is read from
+ * the environment so the two never drift for a different project.
+ */
+function cspMeta(supabaseUrl: string): Plugin {
+  return {
+    name: 'fc-csp-meta',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        const url = supabaseUrl.trim().replace(/\/$/, '')
+        const cloud = url ? ` ${url} ${url.replace(/^https:/, 'wss:')}` : ''
+        const policy = [
+          "default-src 'self'",
+          "script-src 'self'",
+          "style-src 'self' 'unsafe-inline'",
+          "img-src 'self' data: blob:",
+          `connect-src 'self'${cloud}`,
+          "worker-src 'self'",
+          "manifest-src 'self'",
+          "base-uri 'self'",
+          "form-action 'self' mailto:",
+        ].join('; ')
+        return html.replace(
+          '<meta charset="UTF-8" />',
+          `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`,
+        )
+      },
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => ({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
+    cspMeta(loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL ?? ''),
     react(),
     VitePWA({
       // 'prompt': a new worker waits; the page reloads only from the Update tap (src/lib/appUpdate.ts) or on the next cold start.
@@ -64,4 +105,4 @@ export default defineConfig({
       },
     ],
   },
-})
+}))

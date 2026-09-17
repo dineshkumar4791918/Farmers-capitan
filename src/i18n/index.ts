@@ -30,6 +30,14 @@ export function savedLanguage(): 'en' | 'ta' {
   }
 }
 
+/**
+ * Tells the browser and the screen reader which language the page is in. Without it a Tamil
+ * page is announced by an English voice. Guarded because i18n is imported by node tests too.
+ */
+export function markDocumentLanguage(lang: 'en' | 'ta'): void {
+  if (typeof document !== 'undefined') document.documentElement.lang = lang
+}
+
 export function setLanguage(lang: 'en' | 'ta'): void {
   try {
     localStorage.setItem(LANG_KEY, lang)
@@ -37,14 +45,20 @@ export function setLanguage(lang: 'en' | 'ta'): void {
     /* ignore */
   }
   void i18n.changeLanguage(lang)
-  document.documentElement.lang = lang
+  markDocumentLanguage(lang)
 }
+
+const initialLanguage = savedLanguage()
 
 void i18n.use(initReactI18next).init({
   resources: { en: { translation: en }, ta: { translation: ta } },
-  lng: savedLanguage(),
+  lng: initialLanguage,
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
 })
+
+// index.html ships lang="en"; a returning Tamil phone never calls setLanguage (App only calls it
+// when the farm's language differs from the stored one), so the attribute is set here at init.
+markDocumentLanguage(initialLanguage)
 
 export default i18n

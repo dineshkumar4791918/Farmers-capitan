@@ -1,0 +1,14 @@
+Copyright (c) 2026 Dinesh Kumar. All rights reserved.
+
+Farmers Captain is proprietary software. No permission is granted to use,
+copy, modify, merge, publish, distribute, sublicense or sell this software or
+any part of it, except by a written agreement with the copyright holder.
+
+This file states the default that applies to a repository with no licence:
+all rights reserved. It is here so the position is explicit rather than
+implied. To release the app as open source instead, replace this file with the
+text of the chosen licence (for example MIT or AGPL-3.0) and say so in
+README.md.
+
+The third-party packages the app depends on keep their own licences; see the
+`license` field of each package under node_modules, or run `npm ls --all`.
