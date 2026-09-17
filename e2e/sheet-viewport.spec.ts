@@ -97,6 +97,17 @@ interface Geometry {
   save: { top: number; bottom: number } | null
   inShellMain: boolean
   innerHeight: number
+  /** The sheet's own box, and what is inside it: enough to say whether it hugs (fault 5). */
+  hug: {
+    height: number
+    padTop: number
+    padBottom: number
+    /** Top of the first child and bottom of the last: the content the padding wraps. */
+    contentTop: number
+    contentBottom: number
+    scrollHeight: number
+    clientHeight: number
+  }
 }
 
 /** Reads the overlay's real geometry out of the page, in layout-viewport pixels. */
@@ -126,6 +137,22 @@ async function geometry(page: Page): Promise<Geometry> {
       save: box(save),
       inShellMain: !!back.closest('.shell-main'),
       innerHeight: window.innerHeight,
+      hug: (() => {
+        const r = sheet.getBoundingClientRect()
+        const cs = getComputedStyle(sheet)
+        const kids = [...sheet.children]
+        const first = kids[0].getBoundingClientRect()
+        const last = kids[kids.length - 1].getBoundingClientRect()
+        return {
+          height: Math.round(r.height),
+          padTop: Math.round(parseFloat(cs.paddingTop)),
+          padBottom: Math.round(parseFloat(cs.paddingBottom)),
+          contentTop: Math.round(first.top),
+          contentBottom: Math.round(last.bottom),
+          scrollHeight: sheet.scrollHeight,
+          clientHeight: sheet.clientHeight,
+        }
+      })(),
     }
   })
 }
@@ -158,6 +185,33 @@ function assertSheetIsRight(g: Geometry, where: string): void {
   // The overlay is not inside the app's scroller: a fixed element in a scrolling box is the iOS
   // misbehaviour that put the sheet in the page instead of over it.
   expect(g.inShellMain, `${where}: the sheet is inside .shell-main again`).toBe(false)
+
+  // Fault 5: the sheet hugs. Its last row sits on its own bottom padding and nothing else —
+  // stuck there while a tall sheet scrolls, resting there when a short one does not — so there
+  // is never a band of empty sheet between Cancel/Save and the sheet's bottom edge.
+  expect(g.hug.contentBottom, `${where}: empty sheet under the action row`).toBe(g.sheet.bottom - g.hug.padBottom)
+  // And when the content fits, the sheet's height IS its content plus its padding.
+  if (g.hug.scrollHeight <= g.hug.clientHeight) {
+    expect(g.hug.height, `${where}: the sheet is taller than the content it holds`).toBe(
+      g.hug.padTop + (g.hug.contentBottom - g.hug.contentTop) + g.hug.padBottom,
+    )
+  }
+}
+
+/**
+ * Stands in for an iPhone's home indicator. Chromium reports every `env(safe-area-inset-*)` as 0,
+ * so the inset the sheet reads from the device is restated here as a rule of the same specificity,
+ * later in the document. The app's own `--sheet-safe: 0px` is an inline style and still beats it,
+ * which is the behaviour under test: the sheet keeps the indicator clear while it rests on the
+ * bottom of the screen, and drops the reservation once a keyboard is under it, because its bottom
+ * edge is then the keyboard's top edge and the reservation is 34px of empty sheet.
+ */
+const HOME_INDICATOR = 34
+/** `.sheet { padding-bottom: calc(16px + var(--sheet-safe)) }` — the 16 is the sheet's own. */
+const SHEET_PAD = 16
+
+async function simulateHomeIndicator(page: Page): Promise<void> {
+  await page.addStyleTag({ content: `.sheet { --sheet-safe: ${HOME_INDICATOR}px; }` })
 }
 
 async function demoFarm(page: Page): Promise<void> {
@@ -289,4 +343,109 @@ test('every sheet in the app is anchored the same way', async ({ page }) => {
     await page.keyboard.press('Escape')
     await expect(page.locator('.sheet')).toHaveCount(0)
   }
+})
+
+// ---------------------------------------------------------------------------------------------
+// Item 14, fault 5: "the sheet is far taller than its content". The owner's screenshot of Update
+// rate with the keypad up showed the handle, the title, the line of help, the Species select, the
+// Rate field and Cancel/Save in the upper part of the sheet, and under Cancel/Save a band of the
+// same cream as the page — about a quarter of what was visible — running down to the keypad's
+// accessory bar.
+//
+// The page's background is the sheet's background, so that band could have been either the sheet
+// stretched too tall or the sheet hugging correctly with the backdrop ending too high and the
+// undimmed page showing through. The tests above settle it: `assertSheetIsRight` measures the
+// sheet's bottom edge onto the bottom of the visible box in every reading of the viewport, so
+// there is no room under the sheet for the page to show through. The band was the sheet's own
+// box. It came from `.sheet > .btn-row:last-child`, whose sticky offset was one home-indicator
+// inset while the sheet reserved another as padding: 100px of empty sheet on an iPhone, 32px
+// here, where Chromium reports every `env()` inset as 0 and the fault was therefore invisible.
+// These tests restate the inset so it is visible.
+// ---------------------------------------------------------------------------------------------
+
+test('a short sheet hugs its content through every keyboard state', async ({ page }) => {
+  await demoFarm(page)
+  await setFarmValue(page, ['marketRates', 'goat', 'enteredOn'], daysAgo(40))
+  await page.goto('/')
+  await simulateHomeIndicator(page)
+  await page.getByRole('button', { name: /^(Update rate|Set market rate)$/ }).click()
+  await expect(page.locator('.sheet')).toBeVisible()
+
+  // Case 1: no keyboard at all. The sheet rests on the bottom of the screen, so the home
+  // indicator IS under its action row and the inset is reserved — the one place it is not dead.
+  await keyboard(page) // the stub reads the window here, rather than at the init script's frame
+  let g = await geometry(page)
+  assertSheetIsRight(g, 'short sheet, no keyboard')
+  expect(g.hug.padBottom, 'the home indicator is not kept clear when the sheet rests on it').toBe(
+    SHEET_PAD + HOME_INDICATOR,
+  )
+  expect(g.sheet.bottom).toBe(g.innerHeight)
+  const content = g.hug.contentBottom - g.hug.contentTop
+  expect(g.hug.height).toBe(g.hug.padTop + content + SHEET_PAD + HOME_INDICATOR)
+
+  // Case 2: the keyboard opens under a sheet that is already up. The sheet's bottom edge is now
+  // the keyboard's top edge, the indicator reservation goes, and the height drops by exactly it.
+  await keyboard(page, 420, 0)
+  g = await geometry(page)
+  assertSheetIsRight(g, 'short sheet, keyboard opened under it')
+  expect(g.hug.padBottom, 'a keyboard is under the sheet; the indicator inset is empty sheet').toBe(SHEET_PAD)
+  expect(g.hug.height).toBe(g.hug.padTop + content + SHEET_PAD)
+  expect(g.sheet.bottom - g.hug.contentBottom, 'dead space under Cancel/Save').toBe(SHEET_PAD)
+
+  // Case 3: the same keyboard with iOS shifting the visible box down instead of scrolling.
+  await keyboard(page, 420, 180)
+  g = await geometry(page)
+  assertSheetIsRight(g, 'short sheet, keyboard with a shifted visible box')
+  expect(g.hug.height).toBe(g.hug.padTop + content + SHEET_PAD)
+
+  // Case 4: the keyboard closes with the sheet still open. Back to the bottom of the screen, and
+  // the indicator is kept clear again.
+  await keyboard(page)
+  g = await geometry(page)
+  assertSheetIsRight(g, 'short sheet, keyboard closed under it')
+  expect(g.hug.padBottom).toBe(SHEET_PAD + HOME_INDICATOR)
+  expect(g.hug.height).toBe(g.hug.padTop + content + SHEET_PAD + HOME_INDICATOR)
+})
+
+test('a sheet opened with the keyboard already up hugs from its first frame', async ({ page }) => {
+  await demoFarm(page)
+  await page.goto('/more/pens')
+  await simulateHomeIndicator(page)
+  await keyboard(page, 380, 120)
+  await page.getByRole('button', { name: 'Add pen' }).click()
+  await expect(page.locator('.sheet')).toBeVisible()
+  await page.waitForTimeout(50)
+
+  const g = await geometry(page)
+  assertSheetIsRight(g, 'sheet opened under a keyboard')
+  expect(g.hug.padBottom).toBe(SHEET_PAD)
+  expect(g.hug.height).toBe(g.hug.padTop + (g.hug.contentBottom - g.hug.contentTop) + SHEET_PAD)
+})
+
+test('a tall sheet is capped and scrolls, with its action row on the cap', async ({ page }) => {
+  await demoFarm(page)
+  await page.goto('/animals')
+  await page.locator('.list li').first().click()
+  await page.waitForURL(/\/animals\/(?!new)[^/]+$/)
+  await simulateHomeIndicator(page)
+  await page.getByRole('button', { name: 'Exit animal' }).click()
+  await expect(page.locator('.sheet')).toBeVisible()
+
+  await keyboard(page, 330, 200)
+  const g = await geometry(page)
+  assertSheetIsRight(g, 'tall sheet under a keyboard')
+  // Capped at 92% of the VISIBLE box, and really overflowing, so the sticky row is what carries
+  // Cancel and Save — and it carries them onto the sheet's own padding, nothing more.
+  expect(g.hug.scrollHeight).toBeGreaterThan(g.hug.clientHeight)
+  expect(g.hug.height).toBe(Math.round(330 * 0.92))
+  expect(g.sheet.bottom - g.hug.contentBottom).toBe(SHEET_PAD)
+
+  // Scrolled to the end, the row is in the same place: stuck and resting coincide, so nothing
+  // jumps when the last field is reached.
+  const stuck = g.save!.top
+  await page.locator('.sheet').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  await page.waitForTimeout(50)
+  const after = await geometry(page)
+  expect(after.save!.top, 'the action row jumps at the end of the scroll').toBe(stuck)
+  expect(after.sheet.bottom - after.hug.contentBottom).toBe(SHEET_PAD)
 })

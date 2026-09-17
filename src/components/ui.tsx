@@ -3,6 +3,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
   type SelectHTMLAttributes,
   type InputHTMLAttributes,
@@ -347,6 +348,13 @@ export function Money({ v, sign }: { v: number; sign?: boolean }) {
  *     backdrop's bottom edge until it rests on the bottom of that box.
  *  4. The action row could scroll out of reach. `.sheet > .btn-row:last-child` is sticky in
  *     styles.css, so Cancel and Save are on screen the moment the sheet opens however tall it is.
+ *  5. That sticky row then made the sheet too tall — the last fault the owner found, a band of
+ *     empty sheet under Cancel and Save running down to the keypad. It was the sheet's own box,
+ *     not the page showing through: the sheet's bottom edge measures exactly onto the bottom of
+ *     the visible box in every reading, so there is nowhere for the page to show. The row's
+ *     sticky offset and the sheet's bottom padding were each one home-indicator inset, 100px of
+ *     empty sheet on an iPhone. The offset is now 0 (styles.css says why), and the inset itself
+ *     is dropped while a keyboard is up, through `--sheet-safe` set below.
  *
  * The three orders the owner can do this in all end in the same place, because the geometry is
  * recomputed from `visualViewport` on every resize and scroll it reports: sheet first then
@@ -439,7 +447,17 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         ref={sheetRef}
-        style={geo ? { marginBottom: geo.sheetBottom, maxHeight: geo.sheetMaxHeight } : undefined}
+        style={
+          geo
+            ? ({
+                marginBottom: geo.sheetBottom,
+                maxHeight: geo.sheetMaxHeight,
+                // A keyboard under the sheet means its bottom edge is the keyboard's top edge, so
+                // the home-indicator inset its last row reserves is empty sheet. See styles.css.
+                ...(geo.keyboardInset > 0 ? { '--sheet-safe': '0px' } : {}),
+              } as CSSProperties)
+            : undefined
+        }
       >
         <div className="handle" />
         {title && <h2>{title}</h2>}
