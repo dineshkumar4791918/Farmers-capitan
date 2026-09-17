@@ -660,6 +660,19 @@ export const en = {
     signInExisting: 'Join a farm shared with you',
     rejected: '{{count}} change(s) were refused by the server and reverted.',
     used: 'Used',
+    signOutTitle: 'Sign out',
+    signOutWarning:
+      'Signing out also removes this farm from this phone, so the next person to sign in here cannot see it. The farm stays in the cloud and you can open it again any time.',
+    signOutPending: '{{count}} change(s) on this phone have not reached the cloud yet. Sync first, or they are lost.',
+    signOutSyncFirst: 'Sync and sign out',
+    signedOut: 'Signed out. This phone is empty again.',
+    leaveFarm: 'Remove this farm from this phone',
+    leaveConfirm:
+      'This removes the farm from this phone only. It stays in the cloud for everyone else, and you can open it again after signing in.',
+    left: 'Farm removed from this phone.',
+    revokedTitle: 'No access to this farm',
+    revokedBody:
+      'The owner removed this phone from the farm, or the farm was deleted. Nothing more will sync. The records still on this phone can be removed now.',
   },
   logs: {
     today: 'Today',

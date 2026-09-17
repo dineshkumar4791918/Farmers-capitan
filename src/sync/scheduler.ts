@@ -7,7 +7,7 @@
 // The browser pieces (window, document, timers) come in through SchedulerHost so the
 // scheduler runs under fake timers in tests (scheduler.test.ts).
 
-import type { SyncEngine } from './engine'
+import type { SyncEngine, SyncStateName } from './engine'
 
 export const EVERY_MS = 5 * 60_000
 export const QUIET_MS = 20_000
@@ -42,6 +42,8 @@ export function browserHost(db: { onWrite(fn: () => void): () => void }): Schedu
 export class SyncScheduler {
   /** Failed runs since the last success; picks the backoff delay. */
   failures = 0
+  /** Set when the server refused this phone's membership; the triggers are stopped for good. */
+  revoked = false
   /** Delay of the retry currently scheduled, for the UI and tests. */
   retryInMs: number | undefined
   private retryTimer: ReturnType<typeof setTimeout> | undefined
@@ -92,9 +94,17 @@ export class SyncScheduler {
       await this.engine.sync(this.farmId)
       this.failures = 0
       this.lastOkAt = Date.now()
-    } catch {
+    } catch (e) {
       this.failures++
       await this.engine.refreshPendingCount().catch(() => {})
+      // Access withdrawn: the owner removed this member, or the farm is gone. Retrying cannot
+      // fix that, and a phone that retries every 5 minutes forever is how a removed worker ends
+      // up keeping the herd. Stop the triggers and leave the screen to offer "Leave this farm".
+      if ((e as { kind?: SyncStateName }).kind === 'privilege') {
+        this.revoked = true
+        this.stop()
+        return
+      }
       this.scheduleRetry()
     }
   }

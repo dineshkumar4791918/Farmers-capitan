@@ -419,4 +419,20 @@ export class SyncEngine {
     this.db.role = 'owner'
     this.setStatus({ state: 'idle' })
   }
+
+  /**
+   * Unlinks this phone from the cloud farm and removes the farm's rows from it. The farm and
+   * everyone else's copy of it are untouched: this is the phone leaving, not the farm ending.
+   *
+   * It is what signing out of a linked farm does (otherwise the next account to sign in on a
+   * shared phone opens the farm, money included) and what a worker whose access was withdrawn
+   * does, since their phone would otherwise keep the herd and retry forever.
+   *
+   * Unpushed rows die with it, so the caller warns first: status.pendingCount is that number.
+   */
+  async leaveFarm(): Promise<void> {
+    await wipeLocal(this.db)
+    this.db.role = 'owner'
+    this.setStatus({ state: 'idle' })
+  }
 }

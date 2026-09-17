@@ -109,6 +109,39 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
     }, t('sync.deleted'))
   }
 
+  /**
+   * Signing out of a linked farm takes the farm off this phone with it. Without that, the next
+   * account to sign in on a shared phone opens the previous farm, money included: the phone
+   * keeps the rows and the local role, and neither is tied to who is signed in.
+   *
+   * A farm that is not linked lives nowhere else, so signing out leaves it alone.
+   */
+  const leave = async () => {
+    await getEngine().leaveFarm()
+    nav('/')
+  }
+  const signOutNow = () => {
+    if (!linked) return run(() => signOut())
+    const unpushed = status.pendingCount ?? 0
+    if (unpushed > 0 && !confirm(t('sync.signOutPending', { count: unpushed }))) return
+    if (!confirm(t('sync.signOutWarning'))) return
+    return run(async () => {
+      await leave()
+      await signOut()
+    }, t('sync.signedOut'))
+  }
+  const syncAndSignOut = () =>
+    linked &&
+    run(async () => {
+      await getEngine().sync(linked.farmId)
+      await leave()
+      await signOut()
+    }, t('sync.signedOut'))
+  const leaveNow = () => {
+    if (!linked || !confirm(t('sync.leaveConfirm'))) return
+    void run(leave, t('sync.left'))
+  }
+
   const localInCloud = !!s && farms?.some((fm) => fm.farm_id === s.farm.id)
   const stateText =
     status.state === 'idle' ? (linked?.lastPulledAt ? t('sync.ok') : t('sync.idle')) : t(`sync.${status.state}`)
@@ -180,11 +213,21 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
                 <div className="muted small">{t('cloud.signedInAs')}</div>
                 <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{session.user.email}</div>
               </div>
-              <button className="btn" onClick={() => signOut()}>
+              <button className="btn" disabled={busy} onClick={() => void signOutNow()}>
                 {t('cloud.signOut')}
               </button>
             </div>
           </div>
+
+          {linked && s && status.state === 'privilege' && (
+            <div className="card">
+              <h2 style={{ marginTop: 0 }}>{t('sync.revokedTitle')}</h2>
+              <p className="muted small">{t('sync.revokedBody')}</p>
+              <button className="btn danger block" disabled={busy} onClick={leaveNow}>
+                {t('sync.leaveFarm')}
+              </button>
+            </div>
+          )}
 
           {linked && s && (
             <div className="card">
@@ -214,6 +257,16 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
               >
                 {status.state === 'syncing' ? t('sync.syncing') : t('sync.syncNow')}
               </button>
+              {!!status.pendingCount && status.state !== 'privilege' && (
+                <button
+                  className="btn block"
+                  style={{ marginTop: 8 }}
+                  disabled={busy || status.state === 'syncing'}
+                  onClick={() => void syncAndSignOut()}
+                >
+                  {t('sync.signOutSyncFirst')}
+                </button>
+              )}
             </div>
           )}
 
@@ -267,6 +320,12 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
                 })}
               </ul>
             </div>
+          )}
+
+          {linked && s && status.state !== 'privilege' && (
+            <button className="btn block" disabled={busy} onClick={leaveNow}>
+              {t('sync.leaveFarm')}
+            </button>
           )}
 
           {linked && s && linked.role === 'owner' && (
