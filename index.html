@@ -2,7 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- interactive-widget=resizes-content asks the browser to shrink the LAYOUT viewport when the
+         on-screen keyboard appears, not just the visual one. The app shell is built on
+         `height: 100%`, so where it is honoured the keyboard simply makes the shell shorter and a
+         `position: fixed` overlay lands above the keyboard with no JavaScript measuring anything:
+         src/lib/viewport.ts then sees a visible box that is the whole window and leaves the
+         stylesheet alone. Chrome 108+ and Firefox 132+ honour it. Safari does NOT in any release
+         shipped by 2026-09-17 — WebKit has landed an implementation but it is not in Safari or
+         Safari Technology Preview yet — and the owner's phone is an iPhone, so the VisualViewport
+         path in src/lib/viewport.ts stays as the fallback and is what actually runs there. It
+         goes dormant on its own the day Safari ships this. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta name="theme-color" content="#2f6b3a" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />

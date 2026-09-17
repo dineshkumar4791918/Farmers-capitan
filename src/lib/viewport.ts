@@ -5,6 +5,14 @@
 // and these pure helpers turn its numbers into the geometry the overlay needs. Kept out of
 // ui.tsx so they can be tested.
 //
+// This whole file is a fallback. `index.html` asks for `interactive-widget=resizes-content`, and
+// a browser that honours it shrinks the LAYOUT viewport for the keyboard, which makes the app
+// shell shorter and a `position: fixed` overlay land above the keyboard on its own; `visibleBox`
+// then sees a visible box that is the whole window and returns null, and the stylesheet's
+// `inset: 0` is all that runs. Chrome 108+ and Firefox 132+ honour it. Safari does not in any
+// release shipped by 2026-09-17 — WebKit has an implementation, Safari has not shipped it — which
+// is why this code still exists: the owner's phone is an iPhone.
+//
 // What item 14 changed, after the owner opened a sheet on a real iPhone and saw its title at the
 // top of the screen with the undimmed Home page below it:
 //
@@ -53,7 +61,7 @@ export function keyboardInset(vv: VisualViewportLike | null | undefined, innerHe
   return Math.max(0, innerHeight - box.top - box.height)
 }
 
-/** The three numbers `Sheet` writes as inline styles. All in CSS pixels, all from y = 0. */
+/** The numbers `Sheet` writes as inline styles. All in CSS pixels, all from y = 0. */
 export interface SheetGeometry {
   /** Height of `.sheet-back`, which is pinned at `top: 0`. */
   backdropHeight: number
@@ -61,6 +69,13 @@ export interface SheetGeometry {
   sheetBottom: number
   /** Cap for `.sheet`: a share of what can be SEEN, never of the window. */
   sheetMaxHeight: number
+  /**
+   * The hidden strip at the bottom of the window, the same number `keyboardInset` returns. Above
+   * zero the sheet's bottom edge is a keyboard's top edge rather than the bottom of the screen,
+   * so the home-indicator inset under its last row is empty sheet and nothing else — see
+   * `--sheet-safe` in styles.css.
+   */
+  keyboardInset: number
 }
 
 /** The share of the visible box a sheet may fill, matching `.sheet { max-height: 92% }`. */
@@ -86,5 +101,6 @@ export function sheetGeometry(
     backdropHeight,
     sheetBottom: backdropHeight - visibleBottom,
     sheetMaxHeight: Math.max(0, Math.round(box.height * share)),
+    keyboardInset: Math.max(0, innerHeight - visibleBottom),
   }
 }
