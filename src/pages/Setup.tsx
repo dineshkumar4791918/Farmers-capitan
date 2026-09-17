@@ -4,7 +4,7 @@ import { db } from '../db/db'
 import { createFarm } from '../db/farm'
 import type { Language } from '../db/types'
 import { Field, Input, Select } from '../components/ui'
-import { setLanguage } from '../i18n'
+import { savedLanguage, setLanguage } from '../i18n'
 import { DemoStart } from '../components/Demo'
 import { markWalkthroughPending } from '../components/Walkthrough'
 import { Link } from 'react-router-dom'
@@ -14,7 +14,9 @@ export default function Setup() {
   const { t } = useTranslation()
   const [name, setName] = useState('')
   const [currency, setCurrency] = useState('INR')
-  const [language, setLang] = useState<Language>('en')
+  // Pre-set from the first-run chooser (or a language chosen earlier), so this field and the
+  // language the screen is written in never disagree.
+  const [language, setLang] = useState<Language>(savedLanguage)
   const [busy, setBusy] = useState(false)
 
   const start = async () => {

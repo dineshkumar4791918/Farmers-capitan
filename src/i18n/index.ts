@@ -19,7 +19,8 @@ export function asTranslationKey(key: string): TranslationKey {
   return key as TranslationKey
 }
 
-const LANG_KEY = 'fc:lang'
+/** The language the app is showing, remembered on this phone. */
+export const LANG_KEY = 'fc:lang'
 
 export function savedLanguage(): 'en' | 'ta' {
   try {

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSnapshot, useSummary } from './hooks/useSnapshot'
@@ -16,6 +16,7 @@ import Log from './pages/Log'
 import Feed from './pages/Feed'
 import More from './pages/More'
 import { WalkthroughHost } from './components/Walkthrough'
+import { LanguageChoice, languageChoicePending, rememberLanguageChoice } from './components/LanguageChoice'
 import { UpdateBanner } from './components/UpdateBanner'
 import { useCloudSession } from './hooks/useCloud'
 import { useSyncScheduler } from './sync/useSync'
@@ -59,6 +60,9 @@ export default function App() {
   const { offlineReady } = useAppUpdate()
   const toast = useToast()
   const { t } = useTranslation()
+  // First run only: whether this phone has ever chosen a language. Read from localStorage during
+  // the first render, not in an effect, so a returning phone never flashes the chooser.
+  const [askLanguage, setAskLanguage] = useState(languageChoicePending)
 
   useEffect(() => {
     if (offlineReady) toast(t('ready.offlineReady'))
@@ -87,6 +91,19 @@ export default function App() {
   if (s === undefined) return null
   // A phone without a farm can still sign in to join a farm shared with it (worker onboarding).
   if (s === null) {
+    // Brand-new phone, no farm and no language ever chosen: ask before anything else is drawn,
+    // so the setup screen and the walkthrough that follow are already in the reader's language.
+    // A worker arriving on the cloud screen from an invite is not asked; nor is a phone that
+    // already holds a farm, because this branch only runs when there is none.
+    if (askLanguage && loc.pathname !== '/more/cloud')
+      return (
+        <LanguageChoice
+          onChoose={(lang) => {
+            rememberLanguageChoice(lang)
+            setAskLanguage(false)
+          }}
+        />
+      )
     return (
       <div className="shell">
         <UpdateBanner />
