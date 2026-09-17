@@ -112,7 +112,11 @@ test('the delete confirmation asks for the word of the language on screen', asyn
   await card.locator('input').fill(' நீக்கு ')
   await expect(goTa).toBeEnabled()
   await goTa.click()
-  // Back to setup, in Tamil, and the first-run dialog does not return: the language survives the wipe.
-  await expect(page.getByRole('heading', { name: 'உங்கள் பண்ணையை அமைக்கவும்' })).toBeVisible()
+  // Back to the welcome (item 13 put it in front of the setup form), in Tamil, and the first-run
+  // dialog does not return: the language survives the wipe. Walking on to the second step proves
+  // the Tamil reaches the form too, which is what this assertion used to check directly.
+  await expect(page.locator('.welcome')).toBeVisible()
   await expect(page.locator('.lang-choice')).toHaveCount(0)
+  await page.getByRole('button', { name: 'என் பண்ணையைத் தொடங்கு' }).click()
+  await expect(page.getByRole('heading', { name: 'உங்கள் பண்ணையை அமைக்கவும்' })).toBeVisible()
 })

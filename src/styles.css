@@ -1540,3 +1540,57 @@ h3 {
   color: var(--green);
   background: var(--card);
 }
+
+/* Item 13: the welcome */
+
+/* The first screen asks for nothing: the icon, the name, one line and two buttons. It is
+   centred in the viewport rather than stacked from the top, so the two buttons sit under the
+   thumb on a 360x640 phone and the whole screen fits without scrolling in Tamil, which runs
+   about half again as long as the English. */
+.page.welcome {
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4);
+}
+.welcome-card {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  text-align: center;
+}
+.welcome-card h1 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+/* The one line is body text, not a title: it is allowed to wrap, and it is the only sentence
+   on the screen, so it gets the width of the card and a comfortable measure. */
+.welcome-line {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  text-wrap: balance;
+}
+/* The two buttons carry the same weight of touch target; only the colour says which is the
+   main road. `.demo-start` used to be a block under the form with its own top margin, which
+   the card's gap now provides. */
+.welcome-card .demo-start {
+  margin-top: 0;
+}
+
+/* Step two (src/pages/Setup.tsx): the way back to the welcome sits above the title, where a
+   back control is on every other screen in the app, and is pulled left to the page edge so it
+   reads as navigation rather than as one of the form's own buttons. */
+.page.setup {
+  padding-top: var(--sp-2);
+}
+.setup-back {
+  margin-left: calc(var(--sp-3) * -1);
+  padding-left: var(--sp-2);
+  color: var(--muted);
+  font-weight: 600;
+}

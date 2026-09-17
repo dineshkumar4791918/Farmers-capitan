@@ -58,6 +58,10 @@ export const en = {
     currency: 'Currency',
     language: 'Language',
     start: 'Start',
+    // The welcome screen (item 13). One line, in a farmer's words: what you put in, what you
+    // get back. Not what the app is built from.
+    tagline: 'Write down the feed and the sales. The app tells you what each goat and each batch of birds earns.',
+    startMine: 'Start my farm',
   },
   home: {
     headcount: 'On the farm',

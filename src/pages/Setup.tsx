@@ -5,12 +5,21 @@ import { createFarm } from '../db/farm'
 import type { Language } from '../db/types'
 import { Field, Input, Select } from '../components/ui'
 import { savedLanguage, setLanguage } from '../i18n'
-import { DemoStart } from '../components/Demo'
 import { markWalkthroughPending } from '../components/Walkthrough'
 import { Link } from 'react-router-dom'
 import { isCloudConfigured } from '../cloud/config'
 
-export default function Setup() {
+/**
+ * Step two of the welcome (backlog item 13): the only two things the app cannot guess, the farm
+ * name and the currency, reached by "start my farm" on the welcome screen.
+ *
+ * The language field stays here even though the first-run dialog already asked. A farmer who
+ * tapped the wrong script on that dialog needs a way back that is on the path they are already
+ * walking, not buried in Settings behind a screen they cannot read.
+ *
+ * `onBack` returns to the welcome. Nothing is written until Start, so leaving costs nothing.
+ */
+export default function Setup({ onBack }: { onBack: () => void }) {
   const { t } = useTranslation()
   const [name, setName] = useState('')
   const [currency, setCurrency] = useState('INR')
@@ -27,9 +36,13 @@ export default function Setup() {
   }
 
   return (
-    <div className="page" style={{ paddingTop: 40 }}>
+    <div className="page setup">
+      {/* The chevron is decoration; the aria-label keeps the accessible name exactly "Back" so a
+          reader, and the browser test, hear the word and not the punctuation. */}
+      <button type="button" className="btn ghost setup-back" aria-label={t('common.back')} onClick={onBack}>
+        <span aria-hidden="true">‹</span> {t('common.back')}
+      </button>
       <div className="stack">
-        <img src="/icon.svg" alt="" width={64} height={64} />
         <h1>{t('setup.title')}</h1>
         <p className="muted">{t('setup.intro')}</p>
         <Field label={t('setup.farmName')}>
@@ -59,7 +72,6 @@ export default function Setup() {
         <button className="btn primary block big" disabled={!name.trim() || busy} onClick={start}>
           {t('setup.start')}
         </button>
-        <DemoStart disabled={busy} />
         {isCloudConfigured() && (
           <Link to="/more/cloud" className="btn block">
             {t('sync.signInExisting')}
