@@ -138,6 +138,15 @@ jobs:
           if pg_dump --data-only --table=auth.users --column-inserts --no-owner --no-privileges \
                --format=custom --file="backup/farmers-captain-$stamp-auth-users.dump" "$DB_URL"; then
             echo "auth.users rows dumped"
+            # And the same ids as a two-column list. Restoring the full dump needs a real
+            # auth.users to land in, which only a Supabase project has; the ids and emails are
+            # all the restore drill needs to stand one up, and all that re-pointing memberships
+            # by hand needs either. It also keeps the drill away from the rest of that table:
+            # the full dump carries password hashes and one-time-code tokens, and a failed
+            # restore of it echoes the whole row into the job log.
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -q \
+              -c "${BS}copy (select id, email from auth.users order by id) to 'backup/farmers-captain-$stamp-auth-users.csv' with csv"
+            echo "auth.users ids listed: $(wc -l < "backup/farmers-captain-$stamp-auth-users.csv") row(s)"
           else
             rm -f "backup/farmers-captain-$stamp-auth-users.dump"
             echo "::warning::auth.users could not be dumped (permission?). Farm data is backed up, but after a restore memberships must be re-pointed by hand: docs/CLOUD.md"
@@ -166,14 +175,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for f in backup/*.dump; do
+          for f in backup/*.dump backup/*.csv; do
+            [ -e "$f" ] || continue
             gpg --batch --yes --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 \
               --passphrase "$BACKUP_PASSPHRASE" -o "$f.gpg" "$f"
             rm -f "$f"
             echo "encrypted: $f.gpg ($(du -h "$f.gpg" | cut -f1))"
           done
-          if ls backup/*.dump >/dev/null 2>&1; then
-            echo "::error::a plaintext dump survived the encryption step; refusing to upload"; exit 1
+          if ls backup/*.dump backup/*.csv >/dev/null 2>&1; then
+            echo "::error::a plaintext file survived the encryption step; refusing to upload"; exit 1
           fi
 
       - uses: actions/upload-artifact@v4
@@ -268,13 +278,20 @@ jobs:
           STAMP: ${{ needs.dump.outputs.stamp }}
         run: |
           set -euo pipefail
-          # auth.users first when it was dumped: the public rows reference it.
-          auth="backup/farmers-captain-$STAMP-auth-users.dump"
+          # The ids first: every public row's created_by and every membership points at one.
+          #
+          # From the two-column CSV, not the full auth.users dump. That dump is written with
+          # --column-inserts against Supabase's own thirty-odd column auth.users, so it can only
+          # land in a real Supabase project — the stub here is two columns and the insert fails
+          # on the first one it does not have. It is also the wrong thing to hand a throwaway
+          # container: it carries password hashes and sign-in tokens, and a failed restore
+          # prints the offending row into the job log.
+          auth="backup/farmers-captain-$STAMP-auth-users.csv"
           if [ -e "$auth" ]; then
-            pg_restore --data-only --no-owner --no-privileges --exit-on-error -d "$TARGET" "$auth"
-            echo "restored $(basename "$auth")"
+            psql "$TARGET" -v ON_ERROR_STOP=1 -q -c "${BS}copy auth.users (id, email) from '$PWD/$auth' with csv"
+            echo "loaded $(psql "$TARGET" -Atc 'select count(*) from auth.users') account id(s)"
           else
-            echo "::warning::no auth.users dump in this backup; memberships will point at ids that are not there"
+            echo "::warning::no auth.users list in this backup; memberships will point at ids that are not there"
           fi
           # By name, not by glob: `farmers-captain-*.dump` also matches the auth.users dump, and
           # pg_restore takes one file, so the glob makes the step fail with two arguments.

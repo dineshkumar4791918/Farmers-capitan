@@ -191,7 +191,8 @@ tab) cover both; a red run is GitHub's email to the owner that something is wron
   installs `pg_dump` 17 (the project's Postgres major), dumps the `public`
   schema (tables, rows, policies, triggers, functions) and the rows of
   `auth.users` (ids and emails, so memberships survive a restore), checks both
-  with `pg_restore --list`, **encrypts them** with `BACKUP_PASSPHRASE`
+  with `pg_restore --list`, writes the account ids and emails alongside as a
+  two-column `-auth-users.csv`, **encrypts everything** with `BACKUP_PASSPHRASE`
   (AES-256), and keeps them 30 days as the run's artifact
   `farmers-captain-db-<date>`. Not backed up: sessions, auth settings, email
   templates, SMTP and rate limits (all in the dashboard).
@@ -237,6 +238,15 @@ for 90 days is deleted, which is what the nightly dump is for.
    Create the project (region ap-south-1), apply `supabase/migrations/*.sql` in
    order once so the `public` schema and extensions exist, and copy its Session
    pooler string into `NEW_DB_URL`.
+
+   Three files come out: the `public` schema, the full `auth.users` dump, and a
+   two-column `-auth-users.csv` of ids and emails. Use the full dump here — it
+   restores the accounts as they were, which is what keeps every membership
+   pointing at the right person. The CSV is what the nightly restore drill uses
+   (a throwaway Postgres has no real `auth.users` for the full dump to land in)
+   and what you would re-point memberships from by hand if the full dump were
+   ever missing.
+
 2. Users first, so the ids that `farm_members.user_id` and `created_by` point
    at exist: `pg_restore --data-only --no-owner --dbname "$NEW_DB_URL"
 farmers-captain-<date>-auth-users.dump`.
