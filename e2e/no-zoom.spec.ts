@@ -220,6 +220,13 @@ test('no control anywhere in the app is under 16px, so iOS never zooms on focus'
     measured += await scan(page, route, found, seen)
   }
 
+  // The two pages whose path carries an id, so they cannot sit in ROUTES. The batch page is the
+  // only home of `.day-input`, the sale calculator's day box, which no other route shows.
+  await openFirstAnimal(page)
+  measured += await scan(page, '/animals/:id', found, seen)
+  await openFirstBatch(page)
+  measured += await scan(page, '/batches/:id', found, seen)
+
   for (const c of SHEETS) {
     await c.open(page)
     await expect(page.locator('.sheet'), `${c.name} did not open a sheet`).toBeVisible()
