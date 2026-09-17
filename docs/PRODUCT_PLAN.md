@@ -370,7 +370,7 @@ animal.
   Save visible; adding an animal with an entry weight shows daily gain from the
   next weight log; the 22 browser tests and the unit suite stay green.
 
-### 13. The morning screen and the welcome — planned
+### 13. The morning screen and the welcome — in build
 
 Reason: Home was ordered by today's work in item 12, but it still shows four
 competing decision cards, an unbounded health-due list and money the owner may
@@ -405,6 +405,24 @@ which is enforced on the server and is not a preference.
 the link: the name, one line on what the app does, the language choice (built
 separately), then two buttons — start my farm, or try the demo. The farm name
 and currency move to a second step, so the first screen asks for nothing.
+
+**The Tamil gaps left in data, not in the interface.** The first-run language
+choice, the Tamil demo farm, the Tamil confirmation word and FCR landed on
+2026-09-17; the screen tour then found four places where English leaks into an
+otherwise Tamil screen, all because the string is seeded data or a chart label
+rather than an interface string:
+
+- The built-in health schedule names (Deworming, Enterotoxaemia, PPR, FMD) are
+  hard-coded in `src/calc/healthSchedule.ts` and stored on the farm row, so
+  Home's due list reads Latin names beside translated types. Translate at
+  display time for the built-in rows, leaving a farmer's own names as typed.
+- The built-in growth curve names (Cobb 500, Generic broiler) stay English on
+  the batch page, its chart legend and Settings. Cobb 500 is a breed and stays;
+  "Generic broiler" is ours and should read Tamil.
+- The Reports cash-flow chart's month axis is English in a Tamil interface.
+- `kg` stays Latin on animal rows and tiles while the Feed screen says கிலோ.
+  Pick one and use it everywhere.
+- Minor, not Tamil: the offline-ready toast covers the Start button on setup.
 
 - Done when: on a 360x640 phone Home's first three answers are above the fold
   with the demo farm loaded; health due never exceeds two rows plus a count; a
