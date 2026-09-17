@@ -1626,3 +1626,11 @@ h3 {
   color: var(--red);
   font-weight: 600;
 }
+/* Item 13: Tamil data */
+/* The toast normally sits in the strip above the tab bar. On a screen with no tab bar that strip
+   belongs to a button — the setup screen's Start is exactly there — so when the toast would land
+   on a primary action it goes to the top instead (src/hooks/useToast.tsx measures it). */
+.toast.toast-top {
+  top: calc(var(--sp-3) + env(safe-area-inset-top, 0px));
+  bottom: auto;
+}

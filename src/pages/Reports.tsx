@@ -11,12 +11,14 @@ import { shareOrDownload } from '../lib/share'
 import { useToast } from '../hooks/useToast'
 
 type Period = '3' | '6' | '12' | 'all'
-const MONTH_LABEL = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 export default function Reports({ s, f }: PageProps) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const toast = useToast()
+  // The cash-flow axis in the language on screen: Jan…Dec, or ஜன…டிச. The chart drops whole
+  // labels when the widest will not fit its slot (components/charts.tsx), never clipping one.
+  const monthLabel = t('reports.monthsShort').split(' ')
   const [period, setPeriod] = useState<Period>('6')
   const monthsN = period === 'all' ? null : parseInt(period, 10)
   const months = useMemo(() => {
@@ -222,7 +224,7 @@ export default function Reports({ s, f }: PageProps) {
             bLabel={t('reports.cost')}
             rows={flow.map((r) => ({
               label:
-                MONTH_LABEL[parseInt(r.month.slice(5), 10) - 1] + (months.length > 12 ? `'${r.month.slice(2, 4)}` : ''),
+                monthLabel[parseInt(r.month.slice(5), 10) - 1] + (months.length > 12 ? `'${r.month.slice(2, 4)}` : ''),
               a: r.revenue,
               b: r.cost,
               title: r.month,

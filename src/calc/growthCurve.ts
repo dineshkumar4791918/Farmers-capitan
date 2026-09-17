@@ -1,5 +1,6 @@
 import type { Batch, Farm, GrowthCurve, GrowthCurvePoint } from '../db/types'
 import type { Snapshot } from './snapshot'
+import i18n, { type TranslationKey } from '../i18n'
 import type { TargetSummary } from './summary'
 import { daysBetween } from './dates'
 import { lastDayOnFarm } from './headcount'
@@ -46,6 +47,25 @@ export function isBuiltInCurve(id: string): boolean {
   return BUILTIN_CURVES.some((c) => c.id === id)
 }
 
+/**
+ * Built-in curves that carry a name of ours rather than a breed's. Cobb 500 is a breed: it is
+ * written the same in both languages and is not here. The name stored on an edited copy of a
+ * built-in, and every name the farmer typed, is left exactly as it is.
+ */
+const BUILTIN_CURVE_NAME_KEYS: Record<string, TranslationKey> = {
+  [GENERIC_BROILER_ID]: 'onTrack.nameGenericBroiler',
+}
+
+/**
+ * A curve's name as it should be read on the screen: translated only while the curve still carries
+ * the built-in name. Rename it in Settings and the name you typed is what you see, in both languages.
+ */
+export function curveName(curve: Pick<GrowthCurve, 'id' | 'name'>): string {
+  const builtIn = BUILTIN_CURVES.some((b) => b.id === curve.id && b.name === curve.name)
+  const key = builtIn ? BUILTIN_CURVE_NAME_KEYS[curve.id] : undefined
+  return key ? i18n.t(key) : curve.name
+}
+
 /** Points sorted by day with empty or duplicate days dropped, so lookups can assume order. */
 export function normalizePoints(points: GrowthCurvePoint[]): GrowthCurvePoint[] {
   const byDay = new Map<number, GrowthCurvePoint>()
@@ -82,7 +102,11 @@ export function curveForBatch(
   const id = curveIdFor(batch)
   if (id === NO_CURVE_ID) return undefined
   const c = curvesFor(farm).find((x) => x.id === id)
-  return c && normalizePoints(c.points).length > 0 ? c : undefined
+  if (!c || normalizePoints(c.points).length === 0) return undefined
+  // The batch page and its chart legend read this name straight off the curve, so it comes out
+  // translated here. Nothing is stored: curvesFor still hands the saved name to the editor.
+  const shown = curveName(c)
+  return shown === c.name ? c : { ...c, name: shown }
 }
 
 /** Age in days of a batch on a date: days since entry plus the age it arrived at. */

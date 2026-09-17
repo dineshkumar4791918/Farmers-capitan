@@ -1,13 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_HEALTH_SCHEDULES,
   allHealthDue,
   basisDate,
+  canonicalHealthName,
   healthPlanFor,
+  healthScheduleName,
   schedulesBySpecies,
   schedulesFor,
   scheduledHealthItems,
 } from './healthSchedule'
+import i18n from '../i18n'
 import { dueHealthItems, type DueItem } from './health'
 import type { Snapshot } from './snapshot'
 import { DEFAULT_SPECIES_WEIGHTS, type Animal, type Batch, type HealthLog, type HealthScheduleRow } from '../db/types'
@@ -340,5 +343,88 @@ describe('harden review: pen logs and exits', () => {
     expect(scheduledHealthItems(s, 60)).toEqual([])
     expect(dueHealthItems(s, 60)).toEqual([])
     expect(allHealthDue(s, 60)).toEqual([])
+  })
+})
+
+// Item 13: the built-in names are stored in English on the farm row and translated on the way to
+// the screen, so a Tamil phone never shows Latin beside a translated type — and never rewrites a
+// row that is already in the cloud. What holds it together is the matching rule: a schedule row is
+// closed by a log of the same type whose name has the same canonical key, and every rendering of a
+// built-in name, in every language, has the same key as the stored English one.
+describe('built-in names: shown translated, matched in either language', () => {
+  const PPR_TA = 'பி.பி.ஆர்.'
+  const DEWORM_TA = 'குடற்புழு நீக்கம்'
+  /** The goat's PPR log, and the next due date its 365-day repeat lands on. */
+  const LOGGED_ON = '2026-09-10'
+  const NEXT_DUE = '2027-09-10'
+
+  const inTamil = async (body: () => void) => {
+    await i18n.changeLanguage('ta')
+    body()
+  }
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it('folds every rendering of a built-in name onto the stored English one, and nothing else', () => {
+    expect(canonicalHealthName('PPR')).toBe('ppr')
+    expect(canonicalHealthName(' ppr ')).toBe('ppr')
+    expect(canonicalHealthName(PPR_TA)).toBe('ppr')
+    expect(canonicalHealthName(DEWORM_TA)).toBe('deworming')
+    // A name the farmer typed is nobody's built-in: it stands for itself, in any script.
+    expect(canonicalHealthName('Hoof trim')).toBe('hoof trim')
+    expect(canonicalHealthName('குளம்பு வெட்டு')).toBe('குளம்பு வெட்டு')
+  })
+
+  it('shows English in English and Tamil in Tamil, and an own name exactly as typed', async () => {
+    expect(healthScheduleName('PPR')).toBe('PPR')
+    expect(byName(scheduledHealthItems(snap(), 60), 'PPR')).toBeDefined()
+    await inTamil(() => {
+      expect(healthScheduleName('PPR')).toBe(PPR_TA)
+      expect(healthScheduleName('Deworming')).toBe(DEWORM_TA)
+      expect(healthScheduleName('Hoof trim')).toBe('Hoof trim')
+      // What Home's due list and the Health plan draw — and what their prefill carries to the form.
+      expect(byName(scheduledHealthItems(snap(), 60), PPR_TA)).toBeDefined()
+      expect(byName(scheduledHealthItems(snap(), 60), 'PPR')).toBeUndefined()
+    })
+  })
+
+  it('closes the row from a Tamil prefill, and keeps it closed when the phone goes back to English', async () => {
+    // The farmer taps Done on a Tamil phone, so the log is saved under the name Tamil showed.
+    const s = snap({ healthLogs: [log({ name: PPR_TA, date: LOGGED_ON })] })
+    await inTamil(() => {
+      expect(byName(scheduledHealthItems(s, 60), PPR_TA)).toBeUndefined()
+      expect(byName(scheduledHealthItems(s, 400), PPR_TA)!.dueDate).toBe(NEXT_DUE)
+    })
+    await i18n.changeLanguage('en')
+    expect(byName(scheduledHealthItems(s, 60), 'PPR')).toBeUndefined()
+    expect(byName(scheduledHealthItems(s, 400), 'PPR')!.dueDate).toBe(NEXT_DUE)
+  })
+
+  it('closes the row on a Tamil phone from an English log written before this change', async () => {
+    const s = snap({ healthLogs: [log({ name: 'PPR', date: LOGGED_ON })] })
+    expect(byName(scheduledHealthItems(s, 60), 'PPR')).toBeUndefined()
+    await inTamil(() => {
+      expect(byName(scheduledHealthItems(s, 60), PPR_TA)).toBeUndefined()
+      expect(byName(scheduledHealthItems(s, 400), PPR_TA)!.dueDate).toBe(NEXT_DUE)
+    })
+  })
+
+  it('does not list a reminder and a schedule item twice when the two are in different languages', async () => {
+    // A manual reminder saved in Tamil covers the English-named row it came from, and the other way.
+    const s = snap({ healthLogs: [log({ name: PPR_TA, date: '2026-09-01', nextDueDate: '2026-09-20' })] })
+    const pprs = allHealthDue(s, 60).filter((d) => canonicalHealthName(d.log.name) === 'ppr')
+    expect(pprs).toHaveLength(1)
+    expect(pprs[0].source).toBe('log')
+    await inTamil(() => {
+      expect(allHealthDue(s, 60).filter((d) => canonicalHealthName(d.log.name) === 'ppr')).toHaveLength(1)
+    })
+  })
+
+  it('leaves the stored rows and the saved list on the farm in English', async () => {
+    await inTamil(() => {
+      expect(DEFAULT_HEALTH_SCHEDULES.map((r) => r.name)).toContain('PPR')
+      expect(schedulesFor({}).map((r) => r.name)).toContain('Deworming')
+    })
   })
 })

@@ -7,7 +7,7 @@ import { saveBatch } from '../db/batches'
 import { BATCH_SPECIES, type Batch, type BatchSpecies } from '../db/types'
 import { DateField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { fromPaise, toPaise } from '../lib/format'
-import { curveIdFor, curvesFor, NO_CURVE_ID } from '../calc/growthCurve'
+import { curveIdFor, curveName, curvesFor, NO_CURVE_ID } from '../calc/growthCurve'
 import { OwnerOnly } from '../components/OwnerOnly'
 
 export default function BatchForm({ s }: PageProps) {
@@ -100,7 +100,7 @@ export default function BatchForm({ s }: PageProps) {
             onChange={(e) => set('growthCurveId', e.target.value)}
             options={[
               { value: NO_CURVE_ID, label: t('common.none') },
-              ...curvesFor(s.farm).map((c) => ({ value: c.id, label: c.name })),
+              ...curvesFor(s.farm).map((c) => ({ value: c.id, label: curveName(c) })),
             ]}
           />
         </Field>

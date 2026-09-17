@@ -395,6 +395,8 @@ export const en = {
     exported: 'File ready.',
     noData: 'No data for this period.',
     cashHint: 'Cash basis: purchases, feed bought, health and expenses on the day paid; sales on the day sold.',
+    // Twelve short month names, space separated, for the cash-flow chart's axis (src/pages/Reports.tsx).
+    monthsShort: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec',
   },
   cloud: {
     title: 'Cloud backup',
@@ -468,6 +470,8 @@ export const en = {
     behindShort: 'Behind',
     farBehind: 'Far behind',
     needRow: 'Enter at least one row with a day and a weight.',
+    // Name of the built-in curve that is ours, not a breed: Cobb 500 is a breed and stays as it is.
+    nameGenericBroiler: 'Generic broiler',
   },
   sell: {
     title: 'Sell signal',
@@ -726,6 +730,15 @@ export const en = {
     needName: 'Enter a name and the first due day.',
     fromSchedule: 'Schedule',
     reminder: 'Reminder',
+    // Names of the built-in schedule rows (src/calc/healthSchedule.ts). Shown instead of the
+    // stored name, which stays English on the farm row so a synced farm never changes meaning.
+    namePpr: 'PPR',
+    nameEt: 'Enterotoxaemia',
+    nameDeworm: 'Deworming',
+    nameFmd: 'FMD',
+    nameNdLasota: 'ND Lasota',
+    nameIbd: 'IBD',
+    nameNdBooster: 'ND booster',
   },
   ration: {
     add: 'Add ration',

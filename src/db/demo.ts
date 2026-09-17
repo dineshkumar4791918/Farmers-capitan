@@ -71,7 +71,7 @@ const DEMO_TEXT = {
     feedConcentrate: 'ஆட்டு அடர் தீவனம்',
     feedStarter: 'பிராய்லர் தொடக்கத் தீவனம்',
     dewormer: 'அல்பெண்டசோல்',
-    vaccine: 'லசோட்டா (ND)',
+    vaccine: 'லசோட்டா',
     wages: 'மாத ஊதியம்',
   },
 } as const satisfies Record<Language, Record<string, string>>
