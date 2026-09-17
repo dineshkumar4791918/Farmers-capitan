@@ -5,7 +5,7 @@ import { Empty, Field, Input, PageHead, RowBody, Sheet } from '../components/ui'
 import { db } from '../db/db'
 import { deletePen, savePen } from '../db/pens'
 import type { Pen } from '../db/types'
-import { countOn } from '../calc/headcount'
+import { headsNow, targetsInPenNow } from '../calc/headcount'
 import { allTargets } from '../calc/snapshot'
 import { useBusy } from '../hooks/useBusy'
 import { useIsOwner } from '../sync/role'
@@ -15,8 +15,9 @@ export default function Pens({ s }: PageProps) {
   const owner = useIsOwner() // workers see the list only (item 7)
   const [edit, setEdit] = useState<Partial<Pen> | null>(null)
   const targets = allTargets(s)
-  const heads = (penId: string) =>
-    targets.filter((x) => x.row.penId === penId).reduce((a, x) => a + countOn(s, x, s.today), 0)
+  // Heads standing in the pen now, the same rule the Log screen and deletePen's in-use guard
+  // use: an animal exited today has left it, though today's costs still count it.
+  const heads = (penId: string) => targetsInPenNow(s, penId, targets).reduce((a, x) => a + headsNow(s, x), 0)
   const [busy, run] = useBusy()
   const [err, setErr] = useState<string>()
   const save = () =>
