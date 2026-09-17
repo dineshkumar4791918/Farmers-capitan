@@ -62,6 +62,7 @@ describe('sheetGeometry', () => {
       backdropHeight: 740, // never shorter than the window, so nothing shows through undimmed
       sheetBottom: 320, // pushed up off the backdrop's bottom onto the visible box's bottom
       sheetMaxHeight: 386, // 92% of 420, not of 740
+      keyboardInset: 320, // a keyboard is under the sheet, so it reserves no home-indicator inset
     })
   })
 
@@ -72,6 +73,7 @@ describe('sheetGeometry', () => {
       backdropHeight: 740,
       sheetBottom: 70,
       sheetMaxHeight: 386,
+      keyboardInset: 70,
     })
   })
 
@@ -80,6 +82,7 @@ describe('sheetGeometry', () => {
       backdropHeight: 800,
       sheetBottom: 0,
       sheetMaxHeight: 644,
+      keyboardInset: 0, // the visible box reaches past the window bottom: nothing is covering it
     })
   })
 
@@ -96,6 +99,9 @@ describe('sheetGeometry', () => {
         expect(g.sheetBottom + g.sheetMaxHeight).toBeLessThanOrEqual(g.backdropHeight)
         // The sheet's bottom edge is the visible box's bottom edge, always.
         expect(g.backdropHeight - g.sheetBottom).toBe(offsetTop + height)
+        // And the inset it carries is the one `keyboardInset` reports, so the sheet has one
+        // reading of "is something covering the bottom of the window" and not two.
+        expect(g.keyboardInset).toBe(keyboardInset({ height, offsetTop }, 740))
       }
     }
   })
