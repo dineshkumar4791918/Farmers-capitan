@@ -145,7 +145,7 @@ jobs:
             # the full dump carries password hashes and one-time-code tokens, and a failed
             # restore of it echoes the whole row into the job log.
             psql "$DB_URL" -v ON_ERROR_STOP=1 -q \
-              -c "${BS}copy (select id, email from auth.users order by id) to 'backup/farmers-captain-$stamp-auth-users.csv' with csv"
+              -c "\\copy (select id, email from auth.users order by id) to 'backup/farmers-captain-$stamp-auth-users.csv' with csv"
             echo "auth.users ids listed: $(wc -l < "backup/farmers-captain-$stamp-auth-users.csv") row(s)"
           else
             rm -f "backup/farmers-captain-$stamp-auth-users.dump"
@@ -288,7 +288,7 @@ jobs:
           # prints the offending row into the job log.
           auth="backup/farmers-captain-$STAMP-auth-users.csv"
           if [ -e "$auth" ]; then
-            psql "$TARGET" -v ON_ERROR_STOP=1 -q -c "${BS}copy auth.users (id, email) from '$PWD/$auth' with csv"
+            psql "$TARGET" -v ON_ERROR_STOP=1 -q -c "\\copy auth.users (id, email) from '$PWD/$auth' with csv"
             echo "loaded $(psql "$TARGET" -Atc 'select count(*) from auth.users') account id(s)"
           else
             echo "::warning::no auth.users list in this backup; memberships will point at ids that are not there"
