@@ -370,6 +370,48 @@ animal.
   Save visible; adding an animal with an entry weight shows daily gain from the
   next weight log; the 22 browser tests and the unit suite stay green.
 
+### 13. The morning screen and the welcome — planned
+
+Reason: Home was ordered by today's work in item 12, but it still shows four
+competing decision cards, an unbounded health-due list and money the owner may
+not want on screen in front of people. The first screen a stranger sees is a
+form asking for a farm name, not a welcome. Decided 2026-09-17 with the owner:
+money hides and unhides with the choice remembered, and the app is going to a
+few other farmers, so the first screen is written for one of them.
+
+**Home is the morning screen.** It answers, in order, the four things a goat and
+broiler farmer does between waking and finishing the first round:
+
+1. **Feed.** Today's two sessions with their logged state and the log buttons,
+   as now. This stays first and stays the biggest target.
+2. **Anything wrong or due today.** Health due collapses to the two most urgent
+   plus a count that opens the full list, rather than filling the screen with
+   every overdue item. Deaths logged yesterday on an open batch surface here.
+3. **Enough feed to get through.** `feedStocks` already computes days left per
+   item and nothing shows it on Home; an item under about five days appears as
+   a warning line with an Add button. Running out is what ruins a morning and
+   it is currently buried on the Feed tab.
+4. **Anything to decide.** The four cards (on track, the costing goat, best
+   performer, needs attention) become one "Worth a look" card listing only what
+   changed or crossed a line, each row tapping through to where it is decided.
+
+**Money on Home hides and unhides.** One control on Home, remembered in local
+storage per phone, default hidden. When hidden, every figure on Home reads as a
+dash; the tiles keep their shape so the layout does not jump. It only affects
+Home, not the animal page or Reports, and it is separate from the worker rule,
+which is enforced on the server and is not a preference.
+
+**The welcome.** The first screen becomes a welcome written for a farmer handed
+the link: the name, one line on what the app does, the language choice (built
+separately), then two buttons — start my farm, or try the demo. The farm name
+and currency move to a second step, so the first screen asks for nothing.
+
+- Done when: on a 360x640 phone Home's first three answers are above the fold
+  with the demo farm loaded; health due never exceeds two rows plus a count; a
+  feed item under five days left shows on Home; the money toggle survives a
+  reload and hides every figure on Home; the welcome screen asks for nothing;
+  the browser and wrap suites stay green in both languages.
+
 ### Hardening pass (2026-09-16) — merged to main
 
 Three reviews ran against items 1–9 after the backlog emptied. What they fixed:
