@@ -101,6 +101,20 @@ jobs:
           done
           echo "::error::Could not connect with the secret as given nor via the session poolers. Check the password and use the Session pooler string: docs/CLOUD.md"; exit 1
 
+      # Crash reports are kept 30 days (supabase/migrations/0009_error_reports.sql). Postgres has
+      # no scheduler on the free tier, so the nightly job that already holds a connection does it.
+      # Before the dump, so the archive never carries rows that were meant to be gone.
+      - name: Purge crash reports past their retention window
+        shell: bash
+        run: |
+          set -uo pipefail
+          n=$(psql "$DB_URL" -v ON_ERROR_STOP=1 -Atc 'select public.purge_error_reports()' 2>/tmp/purge.err || true)
+          if [ -z "$n" ]; then
+            echo "::warning::Could not purge crash reports: $(tail -n 1 /tmp/purge.err)"
+          else
+            echo "purged $n crash report(s) older than the retention window"
+          fi
+
       - name: Dump public schema and auth.users
         shell: bash
         run: |

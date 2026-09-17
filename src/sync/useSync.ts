@@ -6,6 +6,7 @@ import type { CloudState } from '../hooks/useCloud'
 import { getEngine } from './index'
 import type { SyncStatus } from './engine'
 import { browserHost, SyncScheduler } from './scheduler'
+import { uploadCrashReports } from '../lib/crashReports'
 
 /** The engine's status for the UI (idle / syncing / ok / offline / error / privilege, pendingCount). */
 export function useSyncStatus(): SyncStatus {
@@ -33,13 +34,22 @@ export function useSyncState(): SyncState | null | undefined {
 /**
  * Runs the sync in the background (see scheduler.ts for the triggers and the backoff) while
  * signed in with a linked farm. One line in App.tsx.
+ *
+ * It also carries the crash reports up, when the farmer turned that on (src/lib/crashReports.ts),
+ * after each run that reached the server: whatever a report is worth, it is not worth its own
+ * timer, its own retry or a request on a phone that has just been told it is offline.
  */
 export function useSyncScheduler(cloud: CloudState): void {
   const userId = cloud.configured ? cloud.session?.user.id : undefined
   const linked = useLinkedFarm(userId)
   const farmId = linked?.farmId
+  const lastOkAt = useSyncStatus().at
   useEffect(() => {
     if (!farmId) return
     return new SyncScheduler(getEngine(), farmId, browserHost(db)).start()
   }, [farmId])
+  useEffect(() => {
+    if (!farmId || !lastOkAt) return
+    void uploadCrashReports(getEngine().api, farmId)
+  }, [farmId, lastOkAt])
 }

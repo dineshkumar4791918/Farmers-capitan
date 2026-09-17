@@ -9,6 +9,8 @@ import type { CloudState } from '../hooks/useCloud'
 import { useToast } from '../hooks/useToast'
 import { savedLanguage, setLanguage } from '../i18n'
 import { FEEDBACK_EMAIL } from '../lib/feedback'
+import { crashReportsOn, setCrashReportsOn } from '../lib/crashReports'
+import { useSyncState } from '../sync/useSync'
 
 /** In-page link to one of the delete cards below (a hash href alone would fight the router's scroll reset). */
 function Jump({ to, children }: { to: string; children: string }) {
@@ -32,6 +34,10 @@ export default function Privacy({ cloud }: PageProps & { cloud: CloudState }) {
   const [confirming, setConfirming] = useState(false)
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
+  // Read once at first render, like every other stored preference here, so the switch never
+  // flashes into the wrong position on a phone that already chose.
+  const [autoReport, setAutoReport] = useState(crashReportsOn)
+  const linked = useSyncState()
   // One constant for both the prompt and the check, so the word the farmer is shown can never
   // drift from the word the button accepts. Tamil asks for a Tamil word; English still asks for
   // DELETE. Trimmed and case-folded: a keyboard that capitalises, or a trailing space from a
@@ -39,6 +45,12 @@ export default function Privacy({ cloud }: PageProps & { cloud: CloudState }) {
   const word = t('onboard.deleteWord')
   const confirmed = typed.trim().toLocaleUpperCase() === word.toLocaleUpperCase()
   const signedIn = cloud.configured && !!cloud.session
+
+  const toggleAutoReport = (on: boolean) => {
+    setCrashReportsOn(on)
+    setAutoReport(on)
+    toast(t(on ? 'ready.autoReportThanks' : 'ready.autoReportStopped'))
+  }
 
   const askDelete = () => {
     if (confirm(t('onboard.deleteAllConfirm'))) {
@@ -95,6 +107,26 @@ export default function Privacy({ cloud }: PageProps & { cloud: CloudState }) {
       <div className="card prose">
         <h2>{t('ready.reportTitle')}</h2>
         <p>{t('ready.report', { email: FEEDBACK_EMAIL })}</p>
+      </div>
+
+      <div className="card prose" id="auto-report">
+        <h2>{t('ready.autoReportTitle')}</h2>
+        <p>{t('ready.autoReport')}</p>
+        {linked ? (
+          <button
+            type="button"
+            className={autoReport ? 'btn primary block' : 'btn block'}
+            aria-pressed={autoReport}
+            disabled={busy}
+            onClick={() => toggleAutoReport(!autoReport)}
+          >
+            {autoReport ? t('common.on') : t('common.off')} · {t('ready.autoReportOn')}
+          </button>
+        ) : (
+          <p className="muted small">
+            {t('ready.autoReportNeedsCloud')} <Link to="/more/cloud">{t('sync.title')}</Link>
+          </p>
+        )}
       </div>
 
       <div className="card prose">

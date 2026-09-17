@@ -492,6 +492,81 @@ begin
   return jsonb_build_object('applied', v_applied, 'rejected', v_rejected);
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- Crash reports (migration 0009)
+-- ---------------------------------------------------------------------------
+
+create or replace function public.max_error_reports_per_call() returns integer
+language sql immutable set search_path = public as $$ select 20 $$;
+
+create or replace function public.max_error_reports_per_day() returns integer
+language sql immutable set search_path = public as $$ select 100 $$;
+
+-- Days a report is kept.
+create or replace function public.error_report_days() returns integer
+language sql immutable set search_path = public as $$ select 30 $$;
+
+-- Stores redacted crash entries for a farm the caller belongs to. Input is the array the phone
+-- holds (src/lib/errorLog.ts ErrorEntry, camelCase keys are not used here: snake_case like every
+-- other call). Returns the number stored; entries past the per-call or per-day ceiling are
+-- dropped rather than raising, so a phone with a full buffer is never stuck retrying.
+create or replace function public.report_error(p_farm_id text, p_entries jsonb) returns integer
+language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_today integer;
+  v_room integer;
+  v_entry jsonb;
+  v_n integer := 0;
+begin
+  if public.my_role(p_farm_id) is null then
+    raise insufficient_privilege using message = 'insufficient_privilege: not a member of this farm';
+  end if;
+  if p_entries is null or jsonb_typeof(p_entries) <> 'array' then
+    raise exception 'report_error: p_entries must be a JSON array';
+  end if;
+
+  select count(*) into v_today from public.error_reports
+  where user_id = v_uid and received_at > now() - interval '1 day';
+  v_room := least(public.max_error_reports_per_call(), public.max_error_reports_per_day() - v_today);
+  if v_room <= 0 then
+    return 0;
+  end if;
+
+  for v_entry in select e.value from jsonb_array_elements(p_entries) e loop
+    exit when v_n >= v_room;
+    if jsonb_typeof(v_entry) <> 'object' or nullif(v_entry->>'message', '') is null then
+      continue;
+    end if;
+    insert into public.error_reports (farm_id, user_id, at, message, stack, screen, version, user_agent, language)
+    values (
+      p_farm_id,
+      v_uid,
+      coalesce((v_entry->>'at')::timestamptz, now()),
+      left(v_entry->>'message', 500),
+      left(v_entry->>'stack', 4000),
+      left(v_entry->>'screen', 200),
+      left(v_entry->>'version', 40),
+      left(v_entry->>'userAgent', 300),
+      left(v_entry->>'language', 16));
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end $$;
+
+-- Deletes reports older than error_report_days(). Returns how many went. Called daily by the
+-- keep-alive workflow; safe for anyone signed in to call, since it only removes old rows.
+create or replace function public.purge_error_reports() returns integer
+language plpgsql security definer set search_path = public as $$
+declare
+  v_n integer;
+begin
+  delete from public.error_reports
+  where received_at < now() - (public.error_report_days() || ' days')::interval;
+  get diagnostics v_n = row_count;
+  return v_n;
+end $$;
+
 -- Liveness check for the keep-alive job (docs/CLOUD.md). The only function an
 -- anonymous caller may run: it touches no table and returns a constant.
 create or replace function public.ping() returns text

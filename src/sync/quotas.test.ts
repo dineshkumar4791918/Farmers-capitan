@@ -204,3 +204,103 @@ describe('the shipped ceilings', () => {
     }
   }, 60_000)
 })
+
+describe('crash reports (migration 0009)', () => {
+  const FARM = 'report-farm'
+  const entry = (message: string, over: Record<string, unknown> = {}) => ({
+    at: new Date().toISOString(),
+    message,
+    stack: 'at render (Home.tsx:1:1)',
+    screen: '/home',
+    version: '0.1.0',
+    userAgent: 'Mozilla/5.0',
+    language: 'en',
+    ...over,
+  })
+  const report = async (farmId: string, entries: unknown[]): Promise<number> =>
+    (await db.query<{ r: number }>('select public.report_error($1, $2::jsonb) as r', [farmId, JSON.stringify(entries)]))
+      .rows[0].r
+  const stored = async () =>
+    (await db.query<{ n: number }>('select count(*)::int as n from public.error_reports')).rows[0].n
+
+  beforeAll(async () => {
+    await signIn(THIRD)
+    await createFarm({ id: FARM, name: 'Report farm' })
+  })
+
+  it('stores what a member sends, against the farm and the sender', async () => {
+    await signIn(THIRD)
+    expect(await report(FARM, [entry('Cannot read properties of undefined')])).toBe(1)
+    const r = await db.query<{ farm_id: string; user_id: string; message: string; screen: string }>(
+      `select farm_id, user_id::text, message, screen from public.error_reports order by received_at desc limit 1`,
+    )
+    expect(r.rows[0]).toMatchObject({
+      farm_id: FARM,
+      user_id: THIRD.id,
+      message: 'Cannot read properties of undefined',
+      screen: '/home',
+    })
+  })
+
+  it('refuses someone who is not a member of the farm', async () => {
+    await signIn(OWNER)
+    await expect(report(FARM, [entry('not mine')])).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+  })
+
+  it('truncates every field, so one phone cannot post a megabyte of stack', async () => {
+    await signIn(THIRD)
+    await report(FARM, [entry('m'.repeat(5000), { stack: 's'.repeat(50_000), screen: 'p'.repeat(1000) })])
+    const r = await db.query<{ m: number; s: number; p: number }>(
+      `select length(message) as m, length(stack) as s, length(screen) as p
+       from public.error_reports order by received_at desc limit 1`,
+    )
+    expect(r.rows[0]).toEqual({ m: 500, s: 4000, p: 200 })
+  })
+
+  it('takes at most max_error_reports_per_call() in one go and skips entries with no message', async () => {
+    await signIn(THIRD)
+    await db.exec(`create or replace function public.max_error_reports_per_call() returns integer
+                   language sql immutable set search_path = public as $$ select 2 $$;`)
+    const before = await stored()
+    expect(await report(FARM, [entry('a'), entry('b'), entry('c')])).toBe(2)
+    expect(await report(FARM, [{ at: new Date().toISOString() }, entry('d')])).toBe(1)
+    expect(await stored()).toBe(before + 3)
+  })
+
+  it('stops a phone in a crash loop at the daily ceiling, without raising', async () => {
+    await signIn(THIRD)
+    await db.exec(`create or replace function public.max_error_reports_per_day() returns integer
+                   language sql immutable set search_path = public as $$ select 1 $$;`)
+    // Already well past one today, so the next call stores nothing and says so.
+    expect(await report(FARM, [entry('loop')])).toBe(0)
+    await db.exec(`create or replace function public.max_error_reports_per_day() returns integer
+                   language sql immutable set search_path = public as $$ select 100 $$;`)
+  })
+
+  it('purges reports past the retention window and leaves the recent ones', async () => {
+    await signIn(THIRD)
+    await db.query(
+      `insert into public.error_reports (farm_id, user_id, at, received_at, message)
+       values ($1, $2, now() - interval '90 days', now() - interval '90 days', 'ancient')`,
+      [FARM, THIRD.id],
+    )
+    const before = await stored()
+    const purged = (await db.query<{ r: number }>('select public.purge_error_reports() as r')).rows[0].r
+    expect(purged).toBe(1)
+    expect(await stored()).toBe(before - 1)
+    expect(
+      (await db.query<{ n: number }>(`select count(*)::int as n from public.error_reports where message = 'ancient'`))
+        .rows[0].n,
+    ).toBe(0)
+  })
+
+  it('goes with the farm when the farm is deleted', async () => {
+    await signIn(THIRD)
+    expect(await stored()).toBeGreaterThan(0)
+    await db.query(`select public.delete_farm($1)`, [FARM])
+    expect(
+      (await db.query<{ n: number }>(`select count(*)::int as n from public.error_reports where farm_id = $1`, [FARM]))
+        .rows[0].n,
+    ).toBe(0)
+  })
+})

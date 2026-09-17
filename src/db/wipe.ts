@@ -12,13 +12,19 @@ export async function wipeAllTables(): Promise<void> {
   setRole('owner')
 }
 
-/** Removes every localStorage key this app writes (all are prefixed `fc:`). */
-export function clearLocalPrefs(prefix = 'fc:'): void {
+/**
+ * Removes every localStorage key this app writes. Almost all are prefixed `fc:`; the error
+ * buffer of src/lib/errorLog.ts is `fc.errors`, and a single `fc:` prefix walked straight past
+ * it, so "Delete all data on this phone" used to leave the redacted crash text behind.
+ */
+export const PREF_PREFIXES = ['fc:', 'fc.'] as const
+
+export function clearLocalPrefs(prefixes: readonly string[] = PREF_PREFIXES): void {
   try {
     const keys: string[] = []
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i)
-      if (k && k.startsWith(prefix)) keys.push(k)
+      if (k && prefixes.some((p) => k.startsWith(p))) keys.push(k)
     }
     for (const k of keys) localStorage.removeItem(k)
   } catch {

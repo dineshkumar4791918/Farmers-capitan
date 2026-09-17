@@ -47,3 +47,26 @@ jobs:
           if [ "$auth" != "200" ]; then
             echo "::error::Auth health answered $auth, not 200. Sign-in may be down: docs/CLOUD.md"; exit 1
           fi
+
+      # The app itself, not only its database. Nothing else watches the deployment: a farmer
+      # opening a white screen is not going to file a report, so this is the only thing that
+      # would notice a broken deploy before the owner happens to look.
+      - name: Check that the app is being served
+        shell: bash
+        run: |
+          set -uo pipefail
+          site="${APP_URL:-https://farmers-capitan.vercel.app}"
+          code=$(curl -sS -o /tmp/app.html -w '%{http_code}' --max-time 30 "$site" || true)
+          echo "$site -> HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::$site answered $code, not 200. The deployment may be broken."; exit 1
+          fi
+          # A 200 that is not the app (a rewrite gone wrong, an error page) is still an outage.
+          if ! grep -qi '<div id="root">' /tmp/app.html; then
+            echo "::error::$site answered 200 but the page is not the app shell."; exit 1
+          fi
+          if ! grep -q 'Content-Security-Policy' /tmp/app.html; then
+            echo "::warning::The served page carries no content security policy meta tag (vite.config.ts)."
+          fi
+        env:
+          APP_URL: ${{ vars.APP_URL }}

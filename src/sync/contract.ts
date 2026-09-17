@@ -71,6 +71,7 @@ export const RPC = {
   pullChanges: 'pull_changes',
   pushChanges: 'push_changes',
   farmUsage: 'farm_usage',
+  reportError: 'report_error',
 } as const
 
 /**

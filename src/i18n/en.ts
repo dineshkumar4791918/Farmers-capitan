@@ -2,6 +2,8 @@ export const en = {
   app: { name: 'Farmers Captain' },
   tabs: { home: 'Home', animals: 'Animals', log: 'Log', feed: 'Feed', more: 'More' },
   common: {
+    on: 'On',
+    off: 'Off',
     save: 'Save',
     cancel: 'Cancel',
     delete: 'Delete',
@@ -818,7 +820,14 @@ export const en = {
       "A worker you invite sees pens, animals, feed and logs, and can add feed, weight, output and health entries. A worker never sees a price, cost, profit, purchase or expense. The server removes those before answering a worker's phone and refuses any entry that contains them, so this holds even if a phone is tampered with.",
     reportTitle: 'Problem reports',
     report:
-      "A problem report contains only the last error messages, the app version, the phone's browser and the language. It never contains a farm, animal, price or email address. Nothing is sent by itself: you see what will be sent, and it goes only when you tap Send, as an email from your own mail app to {{email}}.",
+      "A problem report contains only the last error messages, the app version, the phone's browser and the language. It never contains a farm, animal, price or email address. Nothing is sent by itself unless you switch it on below: you see what will be sent, and it goes only when you tap Send, as an email from your own mail app to {{email}}.",
+    autoReportTitle: 'Send crash reports automatically',
+    autoReport:
+      'Off. If the app crashes, nothing leaves this phone until you send a report yourself. Switch this on and the same text — the last error messages, the app version, the browser and the language, with no farm, animal, price or email address in it — is sent with the next sync, so a crash can be fixed without you having to write about it. It needs a cloud farm, because the report is kept with that farm and only its owner can read it. Reports are deleted after 30 days. Switch it off at any time.',
+    autoReportOn: 'Send crash reports automatically',
+    autoReportNeedsCloud: 'Available once this phone follows a farm in the cloud.',
+    autoReportThanks: 'Thank you. Crash reports will go with the next sync.',
+    autoReportStopped: 'Stopped. Nothing more will be sent from this phone.',
     deleteTitle: 'Deleting everything',
     deleteText:
       'Delete all data on this phone removes every farm and record from this phone. Delete my farm from the cloud removes the farm, its records, members and invites from the cloud account; it appears once you are signed in. Doing both leaves nothing of your farm anywhere.',

@@ -15,7 +15,7 @@ import healthSchedulesMigrationSql from '../../supabase/migrations/0003_health_s
 import deleteWinsMigrationSql from '../../supabase/migrations/0004_delete_wins.sql?raw'
 import pingMigrationSql from '../../supabase/migrations/0005_ping.sql?raw'
 import targetWeightMigrationSql from '../../supabase/migrations/0007_animal_target_weight.sql?raw'
-import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, WORKER_HIDDEN_TABLES } from './contract'
+import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, SYNC_TABLES, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
 /** Every migration in file-name order (0001_initial.sql first): the single source of truth for the cloud schema. */
@@ -1222,15 +1222,32 @@ describe('row-level security (defence in depth)', () => {
   // PGlite runs as a superuser, which bypasses RLS, so this only proves the
   // policies exist on every synced table. Their effect is verified on Supabase.
   it('every synced table has RLS enabled with the four owner policies', async () => {
-    const r = await db.query<{ tablename: string; rowsecurity: boolean; policies: number }>(`
+    const r = await db.query<{ tablename: string; rowsecurity: boolean; policies: number }>(
+      `
       select c.tablename, c.rowsecurity, (select count(*)::int from pg_policies p where p.tablename = c.tablename) as policies
-      from pg_tables c where c.schemaname = 'public' and c.tablename <> 'farm_backups'
-        and c.tablename not in ('farm_members', 'farm_invites')`)
-    expect(r.rows).toHaveLength(14)
+      from pg_tables c where c.schemaname = 'public' and c.tablename = any($1)`,
+      [SYNC_TABLES as unknown as string[]],
+    )
+    expect(r.rows).toHaveLength(SYNC_TABLES.length)
     for (const row of r.rows) {
       expect(row.rowsecurity, row.tablename).toBe(true)
       expect(row.policies, row.tablename).toBe(4)
     }
+  })
+
+  it('leaves no table in the schema without RLS, whatever it is for', async () => {
+    // The synced tables above are not the whole schema: memberships, invites, the deprecated
+    // phase-3 backup and the crash reports of migration 0009 are here too, and a new table
+    // added without a policy would otherwise be readable by every signed-in account.
+    const r = await db.query<{ tablename: string; rowsecurity: boolean; policies: number }>(`
+      select c.tablename, c.rowsecurity, (select count(*)::int from pg_policies p where p.tablename = c.tablename) as policies
+      from pg_tables c where c.schemaname = 'public' order by 1`)
+    expect(r.rows.length).toBeGreaterThan(SYNC_TABLES.length)
+    for (const row of r.rows) {
+      expect(row.rowsecurity, row.tablename).toBe(true)
+      expect(row.policies, `${row.tablename} has RLS on but no policy: it would deny everyone`).toBeGreaterThan(0)
+    }
+    expect(r.rows.map((x) => x.tablename)).toContain('error_reports')
   })
 
   it('the phase-3 farm_backups table is still there', async () => {

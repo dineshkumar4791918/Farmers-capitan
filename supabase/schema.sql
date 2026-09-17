@@ -356,6 +356,40 @@ create policy "owner: select" on public.farm_invites
     where m.farm_id = farm_invites.farm_id and m.user_id = auth.uid() and m.role = 'owner'));
 
 -- ---------------------------------------------------------------------------
+-- Opt-in crash reports (migration 0009)
+-- ---------------------------------------------------------------------------
+--
+-- The redacted text of src/lib/errorLog.ts, carried by the app instead of by the farmer, and
+-- only once the farmer has turned it on. No money column, no row of any synced table. The
+-- client never writes this table: report_error() in functions.sql is the only way in.
+
+create table if not exists public.error_reports (
+  id          uuid        primary key default gen_random_uuid(),
+  farm_id     text        references public.farms (id) on delete cascade,
+  user_id     uuid        references auth.users (id) on delete set null,
+  at          timestamptz not null,
+  received_at timestamptz not null default now(),
+  message     text        not null,
+  stack       text,
+  screen      text,
+  version     text,
+  user_agent  text,
+  language    text
+);
+
+create index if not exists error_reports_farm_received_idx on public.error_reports (farm_id, received_at desc);
+create index if not exists error_reports_user_received_idx on public.error_reports (user_id, received_at desc);
+
+-- The farm's owner may read its reports. Nobody writes the table directly: report_error() is
+-- security definer and does not need a policy to insert.
+alter table public.error_reports enable row level security;
+drop policy if exists "owner: select" on public.error_reports;
+create policy "owner: select" on public.error_reports
+  for select using (exists (
+    select 1 from public.farm_members m
+    where m.farm_id = error_reports.farm_id and m.user_id = auth.uid() and m.role = 'owner'));
+
+-- ---------------------------------------------------------------------------
 -- DEPRECATED: phase-3 one-document backup. Kept so phones still running the
 -- old app keep working until they update; the new client does not use it.
 -- Drop it once every phone runs the record-level sync.
