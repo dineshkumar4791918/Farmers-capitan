@@ -4,6 +4,7 @@ export const ta: Translation = {
   app: { name: 'Farmers Captain' },
   tabs: { home: 'முகப்பு', animals: 'கால்நடை', log: 'பதிவு', feed: 'தீவனம்', more: 'மேலும்' },
   common: {
+    loading: 'ஏற்றுகிறது…',
     on: 'இயக்கு',
     off: 'அணை',
     save: 'சேமி',

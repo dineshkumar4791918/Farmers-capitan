@@ -1,7 +1,8 @@
-import type { Snapshot } from './snapshot'
+import type { FullSnapshot, Snapshot } from './snapshot'
 import type { FeedItem, FeedLog } from '../db/types'
 import { addDays } from './dates'
-import { dryEquivalentKg, ingredientShares, isRation, rationCostWith } from './ration'
+import { chargeFeedLog, dryEquivalentKg, ingredientShares, isRation, rationCostWith } from './ration'
+import type { FeedTotals } from '../db/loaders'
 
 export interface FeedStock {
   item: FeedItem
@@ -22,10 +23,10 @@ export interface FeedStock {
  * stock falls with every bucket fed; the ration row itself is made to order and shows no
  * stock, only its usage in trough units and its cost per unit today.
  */
-export function feedStocks(s: Snapshot): FeedStock[] {
+export function feedStocks(s: FullSnapshot): FeedStock[] {
   const hit = stocksCache.get(s)
   if (hit) return hit
-  const stocks = computeFeedStocks(s)
+  const stocks = feedStocksFrom(s.feedItems, totalsFromSnapshot(s))
   stocksCache.set(s, stocks)
   return stocks
 }
@@ -33,40 +34,21 @@ export function feedStocks(s: Snapshot): FeedStock[] {
 /** One result per snapshot: costPerUnitOf is asked for on every keystroke of the feed form. */
 const stocksCache = new WeakMap<Snapshot, FeedStock[]>()
 
-function computeFeedStocks(s: Snapshot): FeedStock[] {
-  const since = addDays(s.today, -13)
-  const byId = new Map(s.feedItems.map((f) => [f.id, f]))
-  // Dry kg drawn from each ingredient by ration logs: total and within the last 14 days.
-  const drawn = new Map<string, { total: number; recent: number }>()
-  for (const l of s.feedLogs) {
-    const item = byId.get(l.feedItemId)
-    if (!item || !isRation(item)) continue
-    const recent = l.date >= since && l.date <= s.today
-    for (const share of ingredientShares(item, dryEquivalentKg(item, l.qty))) {
-      let d = drawn.get(share.feedItemId)
-      if (!d) {
-        d = { total: 0, recent: 0 }
-        drawn.set(share.feedItemId, d)
-      }
-      d.total += share.dryKg
-      if (recent) d.recent += share.dryKg
-    }
-  }
-  const stocks = s.feedItems.map((item) => {
-    let purchasedQty = 0
-    let purchasedCost = 0
-    for (const p of s.feedPurchases) {
-      if (p.feedItemId !== item.id) continue
-      purchasedQty += p.qty
-      purchasedCost += p.totalCost
-    }
-    let usedQty = drawn.get(item.id)?.total ?? 0
-    let recentQty = drawn.get(item.id)?.recent ?? 0
-    for (const l of s.feedLogs) {
-      if (l.feedItemId !== item.id) continue
-      usedQty += l.qty
-      if (l.date >= since && l.date <= s.today) recentQty += l.qty
-    }
+/**
+ * Stock from lifetime totals rather than from the logs themselves.
+ *
+ * Stock is everything ever bought minus everything ever fed, so it cannot be read off a window
+ * of recent logs: a windowed snapshot would show every item as nearly full. The totals are
+ * added up by streaming the feed indexes instead (src/db/loaders.ts readFeedTotals), which is
+ * how the morning screen can say "two days of maize left" without loading three years of feed
+ * logs to work it out.
+ */
+export function feedStocksFrom(items: FeedItem[], totals: FeedTotals): FeedStock[] {
+  const stocks = items.map((item) => {
+    const purchasedQty = totals.purchasedQty.get(item.id) ?? 0
+    const purchasedCost = totals.purchasedCost.get(item.id) ?? 0
+    const usedQty = totals.usedQty.get(item.id) ?? 0
+    const recentQty = totals.recentQty.get(item.id) ?? 0
     const ration = isRation(item)
     const stockQty = ration ? 0 : purchasedQty - usedQty
     const costPerUnit = purchasedQty > 0 ? Math.round(purchasedCost / purchasedQty) : 0
@@ -80,10 +62,62 @@ function computeFeedStocks(s: Snapshot): FeedStock[] {
   return stocks
 }
 
-export function costPerUnitOf(s: Snapshot, feedItemId: string): number {
-  const stock = feedStocks(s).find((f) => f.item.id === feedItemId)
-  return stock?.costPerUnit ?? 0
+/** The same totals, added up from a snapshot that already holds every log. */
+function totalsFromSnapshot(s: FullSnapshot): FeedTotals {
+  const since = addDays(s.today, -13)
+  const byId = new Map(s.feedItems.map((f) => [f.id, f]))
+  const totals: FeedTotals = {
+    purchasedQty: new Map(),
+    purchasedCost: new Map(),
+    usedQty: new Map(),
+    recentQty: new Map(),
+  }
+  const bump = (m: Map<string, number>, k: string, n: number) => m.set(k, (m.get(k) ?? 0) + n)
+  for (const p of s.feedPurchases) {
+    bump(totals.purchasedQty, p.feedItemId, p.qty)
+    bump(totals.purchasedCost, p.feedItemId, p.totalCost)
+  }
+  for (const l of s.feedLogs) {
+    const recent = l.date >= since && l.date <= s.today
+    const item = byId.get(l.feedItemId)
+    for (const share of item ? chargeFeedLog(item, l) : [{ feedItemId: l.feedItemId, dryKg: l.qty }]) {
+      bump(totals.usedQty, share.feedItemId, share.dryKg)
+      if (recent) bump(totals.recentQty, share.feedItemId, share.dryKg)
+    }
+  }
+  return totals
 }
+
+/**
+ * What a unit of this feed item costs: the weighted average of every purchase of it, and for a
+ * ration the same through its ingredients.
+ *
+ * Purchases only, so this is right on a windowed snapshot as well — a farm buys feed a few
+ * times a month, not three times a day, so purchases are among the tables always loaded whole.
+ * The feed form asks for this on every keystroke.
+ */
+export function costPerUnitOf(s: Snapshot, feedItemId: string): number {
+  const cached = unitCostCache.get(s)
+  if (cached) return cached.get(feedItemId) ?? 0
+  const qty = new Map<string, number>()
+  const cost = new Map<string, number>()
+  for (const p of s.feedPurchases) {
+    qty.set(p.feedItemId, (qty.get(p.feedItemId) ?? 0) + p.qty)
+    cost.set(p.feedItemId, (cost.get(p.feedItemId) ?? 0) + p.totalCost)
+  }
+  const out = new Map<string, number>()
+  for (const item of s.feedItems) {
+    const q = qty.get(item.id) ?? 0
+    out.set(item.id, q > 0 ? Math.round((cost.get(item.id) ?? 0) / q) : 0)
+  }
+  for (const item of s.feedItems) {
+    if (isRation(item)) out.set(item.id, rationCostWith(item, (id) => out.get(id) ?? 0).perUnit)
+  }
+  unitCostCache.set(s, out)
+  return out.get(feedItemId) ?? 0
+}
+
+const unitCostCache = new WeakMap<Snapshot, Map<string, number>>()
 
 /** Prices a feed log in paise. */
 export type FeedCoster = (log: FeedLog) => number

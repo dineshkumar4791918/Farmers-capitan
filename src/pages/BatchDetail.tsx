@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
+import type { FullSnapshot } from '../calc/snapshot'
+import type { FarmSummary } from '../calc/summary'
+import { FullPage } from '../components/FullPage'
 import { CostBar, Money, PageHead, Pill, Tile } from '../components/ui'
 import { MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
 import { healthLogPath } from '../components/HealthFields'
@@ -16,7 +19,15 @@ import { num } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { OwnerOnly } from '../components/OwnerOnly'
 
-export default function BatchDetail({ s, f }: PageProps) {
+/**
+ * Lifetime figures (one batch's whole run, and its timeline of every log), so this screen reads the whole history rather than the
+ * window every other screen runs on. See src/components/FullPage.tsx.
+ */
+export default function BatchDetail(_: PageProps) {
+  return <FullPage>{(s, f) => <BatchDetailBody s={s} f={f} />}</FullPage>
+}
+
+function BatchDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const toast = useToast()

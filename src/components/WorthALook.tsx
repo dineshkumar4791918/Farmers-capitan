@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import type { Snapshot } from '../calc/snapshot'
-import type { FarmSummary, TargetSummary } from '../calc/summary'
+import type { TargetSummary } from '../calc/summary'
+import { useFullSnapshot, useFullSummary } from '../hooks/useSnapshot'
+import { useDeferred } from '../hooks/useDeferred'
 import { useIsOwner } from '../sync/role'
 import { HomeMoney } from './MoneyToggle'
 import { OnTrackRow, useWatchBatches } from './OnTrack'
@@ -22,12 +23,22 @@ import { RowBody } from './ui'
  * Every row taps through to where the decision is made: the batch page, the animals list sorted
  * by verdict, the animal or batch itself.
  */
-export function WorthALook({ s, f, hidden }: { s: Snapshot; f: FarmSummary; hidden: boolean }) {
+/**
+ * Two of the three rows are lifetime figures — what a goat's feed has cost against what it has
+ * gained, and which target is making or losing the most — so this card, alone on the morning
+ * screen, needs the whole history. It reads it itself, and only once the phone is idle
+ * (useDeferred), so the three answers above it are drawn from the window without waiting.
+ * Nothing is shown until it has loaded, which is the same as when nothing crossed a line.
+ */
+export function WorthALook({ hidden }: { hidden: boolean }) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const owner = useIsOwner()
-  const batches = useWatchBatches(s, f)
-  const costing = useCostingLines(s)
+  const full = useFullSnapshot(useDeferred())
+  const f = useFullSummary(!!full)
+  const batches = useWatchBatches(full ?? undefined, f)
+  const costing = useCostingLines(full ?? undefined)
+  if (!full || !f) return null
   // Money rows are the owner's; a worker's phone never receives the prices behind them.
   const worst = owner && f.worst && f.worst.profitAfter < 0 ? f.worst : undefined
   const best = owner && f.best && f.best.profitAfter > 0 ? f.best : undefined

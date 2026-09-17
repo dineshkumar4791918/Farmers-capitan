@@ -1,9 +1,14 @@
-// The per-table live queries behind every screen (item 11, tier 3): the snapshot's loading,
-// no-farm and loaded states, and that a write to one table leaves the other tables' arrays
-// untouched, so a feed-log save re-reads feedLogs only.
+// The per-table live queries behind every screen: the snapshot's loading, no-farm and loaded
+// states, and that a write to one table leaves the other tables' arrays untouched, so a
+// feed-log save re-reads feedLogs only.
+//
+// The windowed store and the full store are the two halves of src/db/loaders.ts: the screens
+// run on the window, and only the four that show a lifetime figure ask for everything.
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { useSnapshot, useSummary } from './useSnapshot'
+import { useFullSnapshot, useFullSummary, useSnapshot } from './useSnapshot'
+import { WINDOW_DAYS, windowStart } from '../db/loaders'
+import { addDays } from '../calc/dates'
 import { db, wipeLocal } from '../db/db'
 import { saveFeedLog } from '../db/logs'
 import { todayISO } from '../calc/dates'
@@ -12,7 +17,7 @@ import { FARM, HAY, MAIZE } from '../test/fixtures'
 
 const useBoth = () => {
   const s = useSnapshot()
-  return { s, f: useSummary(s) }
+  return { s, f: useFullSummary() }
 }
 const seed = async () => {
   await db.farms.add(FARM)
@@ -102,5 +107,79 @@ describe('useSnapshot', () => {
     const { result } = renderHook(useSnapshot)
     await waitFor(() => expect(result.current).toBeTruthy())
     expect(getRole()).toBe('worker')
+  })
+})
+
+describe('the window', () => {
+  const feedLog = (date: string, id: string) => ({
+    id,
+    farmId: FARM.id,
+    date,
+    session: 'morning' as const,
+    feedItemId: MAIZE.id,
+    qty: 1,
+    costAtLog: 0,
+    targetType: 'pen' as const,
+    targetId: 'p1',
+  })
+
+  it('holds the recent logs and leaves the old ones in the database', async () => {
+    await seed()
+    const today = todayISO()
+    const old = addDays(today, -(WINDOW_DAYS + 30))
+    await db.feedLogs.bulkAdd([feedLog(today, 'new'), feedLog(addDays(today, -7), 'recent'), feedLog(old, 'ancient')])
+
+    const { result } = renderHook(useSnapshot)
+    await waitFor(() => expect(result.current).toBeTruthy())
+    const s = result.current!
+    expect(s.feedLogs.map((l) => l.id).sort()).toEqual(['new', 'recent'])
+    expect(s.windowFrom).toBe(windowStart(today))
+    // Nothing was deleted: the row is there, it was simply not read.
+    expect(await db.feedLogs.count()).toBe(3)
+  })
+
+  it('holds the herd whole however old it is, because the herd is not what grows without end', async () => {
+    await seed()
+    const today = todayISO()
+    await db.animals.add({
+      id: 'old-goat',
+      farmId: FARM.id,
+      tagNo: 'G-OLD',
+      species: 'goat',
+      sex: 'female',
+      entryDate: addDays(today, -900),
+      entryType: 'purchased',
+      purchasePrice: 0,
+      status: 'active',
+    })
+    const { result } = renderHook(useSnapshot)
+    await waitFor(() => expect(result.current).toBeTruthy())
+    expect(result.current!.animals.map((a) => a.tagNo)).toEqual(['G-OLD'])
+  })
+
+  it('the full snapshot holds everything, and says so, so a lifetime figure is computed from all of it', async () => {
+    await seed()
+    const today = todayISO()
+    const old = addDays(today, -(WINDOW_DAYS + 30))
+    await db.feedLogs.bulkAdd([feedLog(today, 'new'), feedLog(old, 'ancient')])
+
+    const { result } = renderHook(useFullSnapshot)
+    await waitFor(() => expect(result.current).toBeTruthy())
+    expect(result.current!.feedLogs.map((l) => l.id).sort()).toEqual(['ancient', 'new'])
+    expect(result.current!.windowFrom).toBeUndefined()
+  })
+
+  it('a soft-deleted log is in neither, whichever side of the window it falls', async () => {
+    await seed()
+    const today = todayISO()
+    await db.feedLogs.bulkAdd([
+      { ...feedLog(today, 'gone'), deletedAt: '2026-09-01T00:00:00.000Z' },
+      { ...feedLog(addDays(today, -(WINDOW_DAYS + 5)), 'gone-old'), deletedAt: '2026-09-01T00:00:00.000Z' },
+      feedLog(today, 'here'),
+    ])
+    const { result } = renderHook(() => ({ w: useSnapshot(), f: useFullSnapshot() }))
+    await waitFor(() => expect(result.current.f).toBeTruthy())
+    expect(result.current.w!.feedLogs.map((l) => l.id)).toEqual(['here'])
+    expect(result.current.f!.feedLogs.map((l) => l.id)).toEqual(['here'])
   })
 })

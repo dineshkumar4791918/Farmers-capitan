@@ -76,13 +76,18 @@ export function MoneyToggle({ hidden, onToggle }: { hidden: boolean; onToggle: (
 }
 
 /** A figure on Home: the amount, or a dash of the same weight when money is hidden. */
-export function HomeMoney({ v, sign, hidden }: { v: number; sign?: boolean; hidden: boolean }) {
-  if (hidden) return <span className="money-off">{MONEY_DASH}</span>
+/**
+ * `v` undefined means the figure is not known yet: the history it is summed from is still
+ * loading (src/components/HomeMoneyTile.tsx). It shows the same dash as a hidden figure, so the
+ * tile keeps its shape and nothing below it moves when the number arrives.
+ */
+export function HomeMoney({ v, sign, hidden }: { v?: number; sign?: boolean; hidden: boolean }) {
+  if (hidden || v === undefined) return <span className="money-off">{MONEY_DASH}</span>
   const cls = v > 0 ? 'pos' : v < 0 ? 'neg' : ''
   return <span className={cls}>{money(v, { sign })}</span>
 }
 
 /** The same thing where a string is needed (a tile's sub-line). */
-export function homeMoney(v: number, hidden: boolean): string {
-  return hidden ? MONEY_DASH : money(v)
+export function homeMoney(v: number | undefined, hidden: boolean): string {
+  return hidden || v === undefined ? MONEY_DASH : money(v)
 }

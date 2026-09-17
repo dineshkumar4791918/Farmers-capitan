@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { useSnapshot, useSummary } from './hooks/useSnapshot'
+import { useSnapshot } from './hooks/useSnapshot'
 import { setMoneyFormat } from './lib/format'
 import { setLanguage, savedLanguage } from './i18n'
 import { TabBar } from './components/ui'
@@ -25,8 +25,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { redactNamesFrom, setRedactNames } from './lib/errorLog'
 import { useAppUpdate } from './lib/appUpdate'
 import { useToast } from './hooks/useToast'
-import type { Snapshot } from './calc/snapshot'
-import type { FarmSummary } from './calc/summary'
+import type { WindowedSnapshot } from './calc/snapshot'
 
 // The More screens load on first visit: their code (reports, charts, backup, settings) stays out
 // of the chunk a cold open downloads. Each is rendered inside the ErrorBoundary below, so a
@@ -46,14 +45,21 @@ const ExpenseForm = lazy(() => import('./pages/ExpenseForm'))
 const ScheduleForm = lazy(() => import('./pages/ScheduleForm'))
 const HealthForm = lazy(() => import('./pages/HealthForm'))
 
+/**
+ * What every screen gets: the herd whole and the recent weeks of logs (src/db/loaders.ts).
+ *
+ * There is no farm summary here any more. Computing one is every log the farm ever had, and
+ * doing it once for every route meant every cold open and every save paid for three years of
+ * history to draw a screen that mostly did not show it. The four screens that do show a
+ * lifetime figure ask for it themselves with useFullSummary(), and say they are working while
+ * it loads.
+ */
 export interface PageProps {
-  s: Snapshot
-  f: FarmSummary
+  s: WindowedSnapshot
 }
 
 export default function App() {
   const s = useSnapshot()
-  const f = useSummary(s)
   const loc = useLocation()
   const cloud = useCloudSession()
   useSyncScheduler(cloud)
@@ -122,7 +128,7 @@ export default function App() {
       </div>
     )
   }
-  const p: PageProps = { s, f: f! }
+  const p: PageProps = { s }
   // A full-screen form owns the whole screen: no tab bar under its sticky Save bar.
   const hideTabs =
     /^\/(animals|batches)\/(new|[^/]+\/edit)$/.test(loc.pathname) ||

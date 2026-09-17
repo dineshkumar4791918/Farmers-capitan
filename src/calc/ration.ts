@@ -106,3 +106,19 @@ export function feedLogDryKg(s: Snapshot, log: Pick<FeedLog, 'feedItemId' | 'qty
   if (isRation(item)) return dryEquivalentKg(item, log.qty)
   return item.unit === 'kg' ? log.qty : 0
 }
+
+/**
+ * What one feed log draws from the stock, item by item. A plain item draws its own quantity; a
+ * ration draws dry kilos from each of its ingredients and nothing of itself, because it is made
+ * to order and never sits in a store.
+ *
+ * The same rule feedStocks applies, as a function of one log, so the lifetime totals can be
+ * added up by streaming the feed-log index without holding the logs (src/db/loaders.ts).
+ */
+export function chargeFeedLog(item: FeedItem, log: Pick<FeedLog, 'feedItemId' | 'qty'>): RationIngredient[] {
+  if (!isRation(item)) return [{ feedItemId: log.feedItemId, dryKg: log.qty }]
+  // The ration counts its own usage in trough units — that is what the Feed screen shows for it —
+  // and draws dry kilos from each ingredient, whose stock is what actually falls. Its own stock
+  // stays 0 either way: it is made to order and never sits in a store.
+  return [{ feedItemId: item.id, dryKg: log.qty }, ...ingredientShares(item, dryEquivalentKg(item, log.qty))]
+}

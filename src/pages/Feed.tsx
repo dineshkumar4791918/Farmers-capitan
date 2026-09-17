@@ -7,20 +7,25 @@ import { onActivate } from '../lib/a11y'
 import { db } from '../db/db'
 import { saveFeedPurchase } from '../db/purchases'
 import type { FeedItem } from '../db/types'
-import { feedStocks } from '../calc/feed'
+import { feedStocksFrom } from '../calc/feed'
 import { dryPerUnit, isRation } from '../calc/ration'
 import { dateShort, money, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { useBusy } from '../hooks/useBusy'
 import { OwnerOnly } from '../components/OwnerOnly'
 import { useIsOwner } from '../sync/role'
+import { useFeedTotals } from '../hooks/useSnapshot'
 
 export default function Feed({ s }: PageProps) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const toast = useToast()
   const isOwner = useIsOwner()
-  const stocks = useMemo(() => feedStocks(s), [s])
+  // Stock is everything ever bought minus everything ever fed, which no window of recent logs
+  // can answer. The totals are streamed off the feed indexes instead (src/db/loaders.ts), so
+  // this screen stays right without holding a lifetime of feed logs. Empty until they arrive.
+  const totals = useFeedTotals(s)
+  const stocks = useMemo(() => (totals ? feedStocksFrom(s.feedItems, totals) : []), [s.feedItems, totals])
   // A purchase is three fields, so it stays a keyboard-safe bottom sheet (item 12); the item
   // and ration forms moved to their own pages.
   const [buyFor, setBuyFor] = useState<FeedItem | null>(null)

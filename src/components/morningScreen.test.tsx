@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
 import { DeathsCard, HealthDueCard } from './DueToday'
 import { FeedLowCard } from './FeedLowCard'
+import { feedStocks } from '../calc/feed'
 import { HomeMoney, MONEY_HIDDEN_KEY, MoneyToggle, homeMoney, useMoneyHidden } from './MoneyToggle'
 import { addDays } from '../calc/dates'
 import type { Batch, BatchCountEvent, FeedItem, FeedLog, HealthLog, Pen } from '../db/types'
@@ -134,9 +135,16 @@ const RATION: FeedItem = {
   unitWetKg: 3,
 }
 
+/**
+ * The card is given its stocks, because they are a lifetime figure Home streams off the feed
+ * indexes rather than reads from the window (src/db/loaders.ts). feedStocks over a full
+ * snapshot is the same arithmetic, so the fixtures stay as they were.
+ */
+const stocksOf = (over: Parameters<typeof snapshot>[0] = {}) => feedStocks(snapshot(over))
+
 describe('FeedLowCard', () => {
   it('warns about an item with under five days of cover, with its stock and a way to buy', () => {
-    show(<FeedLowCard s={snapshot({ feedLogs })} />)
+    show(<FeedLowCard stocks={stocksOf({ feedLogs })} />)
     expect(screen.getByText('Feed running out')).toBeInTheDocument()
     expect(screen.getByText('Maize')).toBeInTheDocument()
     expect(screen.getByText('2 days left')).toBeInTheDocument()
@@ -147,12 +155,12 @@ describe('FeedLowCard', () => {
   it('stays quiet about a well-stocked item, an unused one and a ration', () => {
     // Nine days at 1 kg: 91 kg left, months of cover. Hay has never been fed at all.
     const plenty = feedLogs.map((l) => ({ ...l, qty: 1 }))
-    expect(show(<FeedLowCard s={snapshot({ feedLogs: plenty })} />).container).toBeEmptyDOMElement()
+    expect(show(<FeedLowCard stocks={stocksOf({ feedLogs: plenty })} />).container).toBeEmptyDOMElement()
     // A ration is made to order and holds no stock (daysLeft: null), so it can never run out;
     // feeding it draws on its ingredients, which warn on their own line.
     // Ten buckets a day is ten dry kg of maize a day: the maize runs out, the ration cannot.
     const rationLogs = feedLogs.map((l) => ({ ...l, feedItemId: RATION.id, qty: 10 }))
-    show(<FeedLowCard s={snapshot({ feedItems: [MAIZE, RATION], feedLogs: rationLogs })} />)
+    show(<FeedLowCard stocks={stocksOf({ feedItems: [MAIZE, RATION], feedLogs: rationLogs })} />)
     expect(screen.queryByText('Soaked mix')).not.toBeInTheDocument()
     expect(screen.getByText('Maize')).toBeInTheDocument()
   })

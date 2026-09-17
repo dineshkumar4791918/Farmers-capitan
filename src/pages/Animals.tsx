@@ -4,6 +4,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSellSignals, VerdictPill } from '../components/SellSignal'
 import { verdictRank } from '../calc/sellSignal'
 import type { PageProps } from '../App'
+import type { FullSnapshot } from '../calc/snapshot'
+import type { FarmSummary } from '../calc/summary'
+import { FullPage } from '../components/FullPage'
 import type { AnimalStatus } from '../db/types'
 import { Chips, Empty, Money, PageHead, RowBody, Seg } from '../components/ui'
 import { targetKey } from '../calc/snapshot'
@@ -12,7 +15,15 @@ import { useIsOwner } from '../sync/role'
 
 type SortKey = 'name' | 'verdict' | 'value'
 
-export default function Animals({ s, f }: PageProps) {
+/**
+ * Lifetime figures (every row carries that animal's cost, gain and verdict), so this screen reads the whole history rather than the
+ * window every other screen runs on. See src/components/FullPage.tsx.
+ */
+export default function Animals(_: PageProps) {
+  return <FullPage>{(s, f) => <AnimalsBody s={s} f={f} />}</FullPage>
+}
+
+function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const [mode, setMode] = useState<'animal' | 'batch'>('animal')

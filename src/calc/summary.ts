@@ -142,6 +142,31 @@ export function allocateFeed(
   return { byTarget, unallocatedCost }
 }
 
+/**
+ * How much is on the farm right now. Reads the herd and the batch events only, both of which a
+ * windowed snapshot holds whole (src/db/loaders.ts), so the morning screen can show the counts
+ * without loading a lifetime of logs to get them.
+ */
+export function activeCounts(s: Snapshot): { activeAnimals: number; activeBatches: number; activeBirds: number } {
+  let activeAnimals = 0
+  let activeBatches = 0
+  let activeBirds = 0
+  for (const a of s.animals) if (a.status === 'active') activeAnimals += 1
+  for (const b of s.batches) {
+    if (b.status !== 'active') continue
+    activeBatches += 1
+    activeBirds += currentCount(s, { type: 'batch', row: b })
+  }
+  return { activeAnimals, activeBatches, activeBirds }
+}
+
+/** Which of today's sessions have feed against them. Today's logs are in every window. */
+export function feedLoggedToday(s: Snapshot): Record<Session, boolean> {
+  const out: Record<Session, boolean> = { morning: false, noon: false, evening: false }
+  for (const l of s.feedLogs) if (l.date === s.today) out[l.session] = true
+  return out
+}
+
 export function computeFarm(s: Snapshot): FarmSummary {
   const targets = allTargets(s)
   const accs = new Map<string, Acc>()
@@ -222,28 +247,19 @@ export function computeFarm(s: Snapshot): FarmSummary {
 
   let totalRevenue = 0
   let totalCost = 0
-  let activeAnimals = 0
-  let activeBatches = 0
-  let activeBirds = 0
   let best: TargetSummary | undefined
   let worst: TargetSummary | undefined
   for (const sum of summaries.values()) {
     totalRevenue += sum.revenue
     totalCost += sum.costBeforeShared + sum.sharedExpense
     if (sum.active) {
-      if (sum.type === 'animal') activeAnimals += 1
-      else {
-        activeBatches += 1
-        activeBirds += sum.currentCount ?? 0
-      }
       if (!best || sum.profitAfter > best.profitAfter) best = sum
       if (!worst || sum.profitAfter < worst.profitAfter) worst = sum
     }
   }
   totalCost += unallocatedFeedCost + unallocatedExpense
 
-  const feedLoggedToday: Record<Session, boolean> = { morning: false, noon: false, evening: false }
-  for (const l of s.feedLogs) if (l.date === s.today) feedLoggedToday[l.session] = true
+  const { activeAnimals, activeBatches, activeBirds } = activeCounts(s)
 
   return {
     targets: summaries,
@@ -255,7 +271,7 @@ export function computeFarm(s: Snapshot): FarmSummary {
     totalProfit: totalRevenue - totalCost,
     unallocatedFeedCost,
     unallocatedExpense,
-    feedLoggedToday,
+    feedLoggedToday: feedLoggedToday(s),
     best,
     worst: best && worst && best !== worst ? worst : undefined,
   }

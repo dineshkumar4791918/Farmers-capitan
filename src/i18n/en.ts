@@ -2,6 +2,7 @@ export const en = {
   app: { name: 'Farmers Captain' },
   tabs: { home: 'Home', animals: 'Animals', log: 'Log', feed: 'Feed', more: 'More' },
   common: {
+    loading: 'Loading…',
     on: 'On',
     off: 'Off',
     save: 'Save',

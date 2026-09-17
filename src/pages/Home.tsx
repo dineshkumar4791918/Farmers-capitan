@@ -16,7 +16,11 @@ import { CollapsingBanner } from '../components/CollapsingBanner'
 import { DeathsCard, HealthDueCard } from '../components/DueToday'
 import { FeedLowCard } from '../components/FeedLowCard'
 import { WorthALook } from '../components/WorthALook'
-import { HomeMoney, MoneyToggle, homeMoney, useMoneyHidden } from '../components/MoneyToggle'
+import { MoneyToggle, useMoneyHidden } from '../components/MoneyToggle'
+import { activeCounts, feedLoggedToday } from '../calc/summary'
+import { feedStocksFrom } from '../calc/feed'
+import { useFeedTotals } from '../hooks/useSnapshot'
+import { HomeMoneyTile } from '../components/HomeMoneyTile'
 
 /**
  * The morning screen (item 13). It answers, in this order, the four things a goat and broiler
@@ -30,10 +34,17 @@ import { HomeMoney, MoneyToggle, homeMoney, useMoneyHidden } from '../components
  * Then the numbers, then the banners, which collapse to one line once hidden (item 12). On a
  * 360x640 phone the first three answers begin above the fold with the demo farm loaded.
  */
-export default function Home({ s, f }: PageProps) {
+export default function Home({ s }: PageProps) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const hasAny = s.animals.length + s.batches.length > 0
+  // The counts and today's sessions come off the window: both read the herd and today alone.
+  const counts = useMemo(() => activeCounts(s), [s])
+  const loggedToday = useMemo(() => feedLoggedToday(s), [s])
+  // Days of feed left is everything bought minus everything fed, which the window cannot hold.
+  // Streamed off the feed indexes instead, so answer 3 is right without loading the logs behind it.
+  const totals = useFeedTotals(s)
+  const stocks = useMemo(() => (totals ? feedStocksFrom(s.feedItems, totals) : []), [s.feedItems, totals])
   const sessions = ['morning', 'evening'] as const
   const births = useMemo(() => expectedBirths(s), [s])
   const installPrompt = useInstallPrompt()
@@ -63,9 +74,9 @@ export default function Home({ s, f }: PageProps) {
           </div>
           <div className="today-sessions">
             {sessions.map((sess) => (
-              <span key={sess} className={'pill ' + (f.feedLoggedToday[sess] ? 'ok' : 'warn')}>
+              <span key={sess} className={'pill ' + (loggedToday[sess] ? 'ok' : 'warn')}>
                 <span className="who">{t(`session.${sess}`)}</span>
-                {f.feedLoggedToday[sess] ? t('home.logged') : t('home.notLogged')}
+                {loggedToday[sess] ? t('home.logged') : t('home.notLogged')}
               </span>
             ))}
           </div>
@@ -126,27 +137,22 @@ export default function Home({ s, f }: PageProps) {
       )}
 
       {/* 3. Enough feed to get through. */}
-      <FeedLowCard s={s} />
+      <FeedLowCard stocks={stocks} />
 
       {/* 4. Anything to decide. */}
-      <WorthALook s={s} f={f} hidden={hidden} />
+      <WorthALook hidden={hidden} />
 
       {/* Then the numbers. The money tile keeps its shape when the figures are hidden, so
           toggling does not move anything below it. */}
       <div className="tiles home-tiles">
-        <Tile label={t('home.headcount')} value={f.activeAnimals} sub={t('home.animals')} />
-        <Tile label={t('animals.batches')} value={f.activeBatches} sub={`${f.activeBirds} ${t('home.birds')}`} />
+        <Tile label={t('home.headcount')} value={counts.activeAnimals} sub={t('home.animals')} />
+        <Tile
+          label={t('animals.batches')}
+          value={counts.activeBatches}
+          sub={`${counts.activeBirds} ${t('home.birds')}`}
+        />
         <OwnerOnly>
-          <Tile
-            label={t('home.profit')}
-            value={<HomeMoney v={f.totalProfit} hidden={hidden} />}
-            sub={
-              <>
-                {t('home.revenue')} {homeMoney(f.totalRevenue, hidden)} · {t('home.cost')}{' '}
-                {homeMoney(f.totalCost, hidden)}
-              </>
-            }
-          />
+          <HomeMoneyTile hidden={hidden} />
         </OwnerOnly>
       </div>
 

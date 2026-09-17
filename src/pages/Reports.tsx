@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { PageProps } from '../App'
+import type { FullSnapshot } from '../calc/snapshot'
+import type { FarmSummary } from '../calc/summary'
+import { FullPage } from '../components/FullPage'
 import { Chips, Money, PageHead, RowBody, Tile } from '../components/ui'
 import { PairedBars } from '../components/charts'
 import { feedUsage, lastMonths, monthlyCashFlow, outputTotals, periodFrom } from '../calc/reports'
@@ -12,7 +15,15 @@ import { useToast } from '../hooks/useToast'
 
 type Period = '3' | '6' | '12' | 'all'
 
-export default function Reports({ s, f }: PageProps) {
+/**
+ * Lifetime figures (a month-by-month report is the whole history by definition), so this screen reads the whole history rather than the
+ * window every other screen runs on. See src/components/FullPage.tsx.
+ */
+export default function Reports(_: PageProps) {
+  return <FullPage>{(s, f) => <ReportsBody s={s} f={f} />}</FullPage>
+}
+
+function ReportsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const toast = useToast()

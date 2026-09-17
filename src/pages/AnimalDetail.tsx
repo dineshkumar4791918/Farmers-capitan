@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
+import type { FullSnapshot, Snapshot } from '../calc/snapshot'
+import type { FarmSummary } from '../calc/summary'
+import { FullPage } from '../components/FullPage'
 import {
   CostBar,
   Field,
@@ -34,7 +37,15 @@ import { useToast } from '../hooks/useToast'
 import { useBusy } from '../hooks/useBusy'
 import { OwnerOnly } from '../components/OwnerOnly'
 
-export default function AnimalDetail({ s, f }: PageProps) {
+/**
+ * Lifetime figures (one animal's whole life on the farm, and its timeline of every log), so this screen reads the whole history rather than the
+ * window every other screen runs on. See src/components/FullPage.tsx.
+ */
+export default function AnimalDetail(_: PageProps) {
+  return <FullPage>{(s, f) => <AnimalDetailBody s={s} f={f} />}</FullPage>
+}
+
+function AnimalDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const { id = '' } = useParams()
@@ -297,7 +308,7 @@ function ExitSheet({
   open,
   onClose,
 }: {
-  s: PageProps['s']
+  s: Snapshot
   a: Animal
   lastKg?: number
   open: boolean

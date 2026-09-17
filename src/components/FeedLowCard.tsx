@@ -1,8 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { feedStocks } from '../calc/feed'
-import type { Snapshot } from '../calc/snapshot'
+import type { FeedStock } from '../calc/feed'
 import { num } from '../lib/format'
 import { OwnerOnly } from './OwnerOnly'
 
@@ -12,20 +11,22 @@ export const LOW_DAYS = 5
 /**
  * Answer 3 of the morning screen: enough feed to get through.
  *
- * `feedStocks` has computed days left per item since item 5 and nothing showed it outside the
- * Feed tab; running out is what ruins a morning. A ration carries `daysLeft: null` by design —
+ * Days left per item has been computed since item 5 and nothing showed it outside the Feed
+ * tab; running out is what ruins a morning. The stocks are passed in rather than read here,
+ * because they are a lifetime figure that Home gets by streaming (src/db/loaders.ts) and this
+ * card is only the four lines that show it. A ration carries `daysLeft: null` by design —
  * it is made to order and holds no stock — so it never warns here; its ingredients do.
  * Add goes to the Feed tab, where a purchase is recorded against the item.
  */
-export function FeedLowCard({ s }: { s: Snapshot }) {
+export function FeedLowCard({ stocks }: { stocks: FeedStock[] }) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const low = useMemo(
     () =>
-      feedStocks(s)
+      stocks
         .filter((st) => st.daysLeft !== null && st.daysLeft < LOW_DAYS)
         .sort((a, b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0)),
-    [s],
+    [stocks],
   )
   if (low.length === 0) return null
   return (

@@ -138,20 +138,23 @@ export interface WatchBatch {
  * been here a week without a weight, since weighing it is the action. A batch that is on track
  * is not a decision, so it no longer takes a row on Home.
  */
-export function useWatchBatches(s: Snapshot, f: FarmSummary): WatchBatch[] {
+/** `s` undefined while the history it needs is still loading: no rows yet, so no rows to watch. */
+export function useWatchBatches(s: Snapshot | undefined, f: FarmSummary | undefined): WatchBatch[] {
   return useMemo(
     () =>
-      s.batches
-        .filter((b) => b.status === 'active')
-        .map((b) => ({ b, r: checkBatch(s, b, f.targets.get(`batch:${b.id}`)) }))
-        .filter((x): x is { b: Batch; r: OnTrack } => x.r !== undefined)
-        // A batch with no weight is "no weight yet" even when its deaths are on target: the pill
-        // must not read "On track" when the one number the farmer needs has not been taken.
-        .map((x) => {
-          const w = worst(x.r)
-          return { ...x, w: w === 'ok' && x.r.weight.verdict === undefined ? undefined : w }
-        })
-        .filter((x) => x.w === 'warn' || x.w === 'bad' || (x.w === undefined && x.r.day >= WEIGH_BY_DAY)),
+      !s || !f
+        ? []
+        : s.batches
+            .filter((b) => b.status === 'active')
+            .map((b) => ({ b, r: checkBatch(s, b, f.targets.get(`batch:${b.id}`)) }))
+            .filter((x): x is { b: Batch; r: OnTrack } => x.r !== undefined)
+            // A batch with no weight is "no weight yet" even when its deaths are on target: the pill
+            // must not read "On track" when the one number the farmer needs has not been taken.
+            .map((x) => {
+              const w = worst(x.r)
+              return { ...x, w: w === 'ok' && x.r.weight.verdict === undefined ? undefined : w }
+            })
+            .filter((x) => x.w === 'warn' || x.w === 'bad' || (x.w === undefined && x.r.day >= WEIGH_BY_DAY)),
     [s, f],
   )
 }

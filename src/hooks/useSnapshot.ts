@@ -1,50 +1,50 @@
-import { liveQuery, type EntityTable } from 'dexie'
-import { useMemo, useSyncExternalStore } from 'react'
+// What the screens read, and how much of it.
+//
+// Two stores over the same database (see src/db/loaders.ts for why the tables split the way
+// they do, and for the reads themselves):
+//
+//   useSnapshot()      the core tables whole, plus the last WINDOW_DAYS of logs. This is what
+//                      the morning screen, the day's log list, the feed screen and every form
+//                      run on, and it is what a cold open waits for. Its cost is the herd and
+//                      the recent weeks, not the farm's whole history.
+//
+//   useFullSnapshot()  everything, subscribed only while a screen that needs a lifetime figure
+//                      is on screen (an animal's profit is every log that animal ever had, so
+//                      there is no honest way to window it). Undefined until it has loaded, so
+//                      those screens show that they are working rather than a wrong number.
+//
+// The types make the difference impossible to ignore: computeFarm takes a FullSnapshot and a
+// WindowedSnapshot is not assignable to one.
+//
+// One Dexie live query per table, composed here in one external store rather than with one
+// useLiveQuery each, so a cold open renders once when every read has finished instead of once
+// per table. A write re-runs only the query of the table it touched.
+
+import { liveQuery } from 'dexie'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { db } from '../db/db'
-import type { Snapshot } from '../calc/snapshot'
+import { CORE_TABLES, HISTORY_TABLES, live, readFeedTotals, windowStart, type FeedTotals } from '../db/loaders'
+import type { FullSnapshot, Snapshot, WindowedSnapshot } from '../calc/snapshot'
 import { todayISO } from '../calc/dates'
 import { computeFarm, type FarmSummary } from '../calc/summary'
+import { chargeFeedLog } from '../calc/ration'
 import type { Farm } from '../db/types'
 import { roleFromState, setRole } from '../sync/role'
 
-/** Rows that are not soft-deleted. Deleted rows stay in the tables so the deletion syncs. */
-const live = <T extends { deletedAt?: string }>(rows: T[]): T[] => rows.filter((r) => !r.deletedAt)
-
-const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name)
-
 type Rows = Omit<Snapshot, 'farm' | 'today'>
 type TableKey = keyof Rows
-type Row<K extends TableKey> = Rows[K][number]
 /** What has been read so far: a key is absent until its first read completes; farm is null when no farm exists. */
 type Loaded = Partial<Rows> & { farm?: Farm | null }
 
-const TABLES: { [K in TableKey]: { table: EntityTable<Row<K>, 'id'>; sort?: (a: Row<K>, b: Row<K>) => number } } = {
-  pens: { table: db.pens, sort: byName },
-  animals: { table: db.animals },
-  batches: { table: db.batches },
-  batchEvents: { table: db.batchEvents },
-  feedItems: { table: db.feedItems, sort: byName },
-  feedPurchases: { table: db.feedPurchases },
-  feedLogs: { table: db.feedLogs },
-  weightLogs: { table: db.weightLogs },
-  outputLogs: { table: db.outputLogs },
-  healthLogs: { table: db.healthLogs },
-  expenses: { table: db.expenses },
-  breedings: { table: db.breedings },
-  penMoves: { table: db.penMoves },
-}
-const KEYS = Object.keys(TABLES) as TableKey[]
+const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name)
+const SORTED: Partial<Record<TableKey, true>> = { pens: true, feedItems: true }
 
 /**
- * One Dexie live query per table, plus one for the farm and this phone's role, so a write
- * re-reads only the table it touched: a feed-log save re-reads feedLogs, not all fourteen.
- * The results are composed here, in one external store, rather than with one useLiveQuery
- * per table, so that a cold open renders once when every table has been read instead of once
- * per table (measured: 16 renders → 5 before the first paint on the load-test farm). After
- * that first load every change reaches React as it arrives. The subscriptions start with the
- * first subscriber and stop with the last.
+ * A store over a set of tables. `historyFrom` is the first date the log tables are read from;
+ * undefined reads them whole. The subscriptions start with the first subscriber and stop with
+ * the last, so the full store costs nothing while no screen is asking for it.
  */
-function createStore() {
+function createStore(historyFrom: (() => string) | undefined) {
   let current: Loaded = {}
   let pending = new Set<string>()
   let error: unknown = null
@@ -65,7 +65,7 @@ function createStore() {
   const start = () => {
     current = {}
     error = null
-    pending = new Set<string>(['farm', ...KEYS])
+    pending = new Set<string>(['farm', ...CORE_TABLES, ...HISTORY_TABLES])
     subs.push(
       liveQuery(async () => {
         const farm = live(await db.farms.toArray())[0] ?? null
@@ -74,16 +74,26 @@ function createStore() {
         return farm
       }).subscribe({ next: (farm) => set('farm', farm), error: fail }),
     )
-    for (const key of KEYS) {
-      const { table, sort } = TABLES[key] as {
-        table: EntityTable<Row<TableKey>, 'id'>
-        sort?: (a: Row<TableKey>, b: Row<TableKey>) => number
+    for (const key of CORE_TABLES) {
+      if (key === 'farms') {
+        pending.delete('farms')
+        continue
       }
       subs.push(
         liveQuery(async () => {
-          const rows = live(await table.toArray())
-          return sort ? rows.sort(sort) : rows
-        }).subscribe({ next: (rows) => set(key, rows as Rows[typeof key]), error: fail }),
+          const rows = live(await db.table(key).toArray())
+          return SORTED[key as TableKey] ? rows.sort(byName) : rows
+        }).subscribe({ next: (rows) => set(key as keyof Loaded, rows as never), error: fail }),
+      )
+    }
+    for (const key of HISTORY_TABLES) {
+      subs.push(
+        liveQuery(async () => {
+          const from = historyFrom?.()
+          const table = db.table(key)
+          // `date` is indexed on every history table (db.ts), so a window reads the window.
+          return live(from ? await table.where('date').aboveOrEqual(from).toArray() : await table.toArray())
+        }).subscribe({ next: (rows) => set(key as keyof Loaded, rows as never), error: fail }),
       )
     }
   }
@@ -110,68 +120,102 @@ function createStore() {
   }
 }
 
-const store = createStore()
+/** `farms` is read by the store's own first query, so it is not in this list. */
+const REST: readonly TableKey[] = [...CORE_TABLES.filter((t) => t !== 'farms'), ...HISTORY_TABLES] as TableKey[]
 
-/** undefined while loading; null when no farm has been set up yet. */
-export function useSnapshot(): Snapshot | null | undefined {
+/** Composes the loaded rows into a snapshot, or undefined while any table is still to arrive. */
+function assemble(cur: Loaded, today: string, windowFrom?: string): Snapshot | WindowedSnapshot | null | undefined {
+  const { farm } = cur
+  if (farm === undefined) return undefined
+  if (farm === null) return null
+  for (const key of REST) if (!cur[key]) return undefined
+  return windowFrom === undefined
+    ? { ...(cur as Required<Rows>), farm, today }
+    : { ...(cur as Required<Rows>), farm, today, windowFrom }
+}
+
+const windowedStore = createStore(() => windowStart(todayISO()))
+const fullStore = createStore(undefined)
+
+/**
+ * The last WINDOW_DAYS of logs, with the herd whole. undefined while loading; null when no farm
+ * has been set up yet.
+ */
+export function useSnapshot(): WindowedSnapshot | null | undefined {
   const today = todayISO()
-  const cur = useSyncExternalStore(store.subscribe, store.get, store.get)
-  // A new object only when some table (or the day) changed, so useSummary's memo holds between writes.
-  return useMemo((): Snapshot | null | undefined => {
-    const {
-      farm,
-      pens,
-      animals,
-      batches,
-      batchEvents,
-      feedItems,
-      feedPurchases,
-      feedLogs,
-      weightLogs,
-      outputLogs,
-      healthLogs,
-      expenses,
-      breedings,
-      penMoves,
-    } = cur
-    if (farm === undefined) return undefined
-    if (farm === null) return null
-    if (
-      !pens ||
-      !animals ||
-      !batches ||
-      !batchEvents ||
-      !feedItems ||
-      !feedPurchases ||
-      !feedLogs ||
-      !weightLogs ||
-      !outputLogs ||
-      !healthLogs ||
-      !expenses ||
-      !breedings ||
-      !penMoves
-    )
-      return undefined
-    return {
-      farm,
-      pens,
-      animals,
-      batches,
-      batchEvents,
-      feedItems,
-      feedPurchases,
-      feedLogs,
-      weightLogs,
-      outputLogs,
-      healthLogs,
-      expenses,
-      breedings,
-      penMoves,
-      today,
-    }
+  const cur = useSyncExternalStore(windowedStore.subscribe, windowedStore.get, windowedStore.get)
+  return useMemo(() => {
+    const s = assemble(cur, today, windowStart(today))
+    return s as WindowedSnapshot | null | undefined
   }, [cur, today])
 }
 
-export function useSummary(s: Snapshot | null | undefined): FarmSummary | undefined {
+/**
+ * Subscribes to nothing, for a caller that does not want the history read at all.
+ *
+ * Both members are module constants and `get` hands back the same frozen object every time:
+ * useSyncExternalStore compares what getSnapshot returns with what it returned last, so a fresh
+ * object literal each call is an infinite render loop (React error #185).
+ */
+const NOTHING: Loaded = Object.freeze({})
+const NO_UNSUBSCRIBE = () => {}
+const NO_STORE = { subscribe: () => NO_UNSUBSCRIBE, get: () => NOTHING }
+
+/**
+ * Everything, for the screens that show a lifetime figure. Subscribes on mount and unsubscribes
+ * on unmount, so the whole history is in memory only while such a screen is open.
+ *
+ * `enabled` false subscribes to nothing and answers undefined, which is how Home's money tile
+ * avoids reading three years of logs to draw the dashes it shows when money is hidden. It is
+ * still a hook on every render, so the rules of hooks hold.
+ */
+export function useFullSnapshot(enabled = true): FullSnapshot | null | undefined {
+  const today = todayISO()
+  const store = enabled ? fullStore : NO_STORE
+  const cur = useSyncExternalStore(store.subscribe, store.get, store.get)
+  return useMemo(
+    () => (enabled ? (assemble(cur, today) as FullSnapshot | null | undefined) : undefined),
+    [cur, today, enabled],
+  )
+}
+
+/** computeFarm over the whole history. undefined while the history is still loading. */
+export function useFullSummary(enabled = true): FarmSummary | undefined {
+  const s = useFullSnapshot(enabled)
   return useMemo(() => (s ? computeFarm(s) : undefined), [s])
+}
+
+/** Kept for the calculation tests and for callers that already hold a full snapshot. */
+export function useSummary(s: FullSnapshot | null | undefined): FarmSummary | undefined {
+  return useMemo(() => (s ? computeFarm(s) : undefined), [s])
+}
+
+/**
+ * Lifetime feed quantities, added up by streaming the indexes rather than by holding the logs
+ * (src/db/loaders.ts). This is what lets the feed screen and the morning's "days of feed left"
+ * be right without the morning screen loading three years of feed logs to get there.
+ *
+ * Recomputed when a write touches the feed tables, debounced by Dexie's own live query.
+ */
+export function useFeedTotals(s: Snapshot | null | undefined): FeedTotals | undefined {
+  const [totals, setTotals] = useState<FeedTotals | undefined>(undefined)
+  const today = s?.today
+  const items = s?.feedItems
+  useEffect(() => {
+    if (!today || !items) return
+    let alive = true
+    const sub = liveQuery(() => readFeedTotals(db, today, items, chargeFeedLog)).subscribe({
+      next: (t) => {
+        if (alive) setTotals(t)
+      },
+      error: () => {
+        if (alive) setTotals(undefined)
+      },
+    })
+    return () => {
+      alive = false
+      sub.unsubscribe()
+    }
+  }, [today, items])
+  return totals
 }

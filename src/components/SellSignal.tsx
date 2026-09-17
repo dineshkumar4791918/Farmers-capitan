@@ -26,8 +26,9 @@ import { CollapsingBanner } from './CollapsingBanner'
 const signalsCache = new WeakMap<Snapshot, Map<string, SellSignal>>()
 
 /** Sell signals for every active goat and sheep, recomputed when the snapshot changes. */
-export function useSellSignals(s: Snapshot): Map<string, SellSignal> {
+export function useSellSignals(s: Snapshot | undefined): Map<string, SellSignal> {
   return useMemo(() => {
+    if (!s) return new Map<string, SellSignal>()
     let m = signalsCache.get(s)
     if (!m) {
       m = computeSellSignals(s)
@@ -216,7 +217,7 @@ export interface CostingLine {
 }
 
 /** The costing counts for Home's "Worth a look" card (item 13): only species that have any. */
-export function useCostingLines(s: Snapshot): CostingLine[] {
+export function useCostingLines(s: Snapshot | undefined): CostingLine[] {
   const signals = useSellSignals(s)
   return useMemo(() => {
     const counts = costingCounts(signals.values())
