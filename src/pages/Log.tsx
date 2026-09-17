@@ -11,7 +11,7 @@ import { PendingLine } from '../components/SyncStatusLine'
 import { dayKind, entriesOn, isPending, pickDay, type LogEntry } from '../db/logs'
 import { addDays } from '../calc/dates'
 import { dateShort } from '../lib/format'
-import { countOn, targetsInPenOn } from '../calc/headcount'
+import { headsNow, targetsInPenNow } from '../calc/headcount'
 import { allTargets } from '../calc/snapshot'
 import { useToast } from '../hooks/useToast'
 import { useSyncStatus } from '../sync/useSync'
@@ -27,14 +27,16 @@ export default function Log({ s }: PageProps) {
   const mode: Mode = m === 'output' || m === 'health' || m === 'today' ? m : 'feed'
   const nav = useNavigate()
   const [target, setTarget] = useState<Pick | null>(null)
-  const targets = useMemo(() => allTargets(s).filter((x) => countOn(s, x, s.today) > 0), [s])
+  // Who can be fed today: an animal exited (or a batch closed) today has already gone, even
+  // though the costing head count still counts it for the exit day (src/calc/headcount.ts).
+  const targets = useMemo(() => allTargets(s).filter((x) => headsNow(s, x) > 0), [s])
 
   const picks: Pick[] = useMemo(() => {
     const out: Pick[] = []
     if (mode !== 'output')
       for (const p of s.pens) {
-        const members = targetsInPenOn(s, p.id, s.today, targets)
-        const heads = members.reduce((a, m) => a + countOn(s, m, s.today), 0)
+        const members = targetsInPenNow(s, p.id, targets)
+        const heads = members.reduce((a, m) => a + headsNow(s, m), 0)
         if (heads > 0)
           out.push({ type: 'pen', id: p.id, name: p.name, sub: `${t('common.pen')} · ${heads} ${t('common.count')}` })
       }
@@ -44,7 +46,7 @@ export default function Log({ s }: PageProps) {
           type: 'batch',
           id: x.row.id,
           name: x.row.name,
-          sub: `${t(`species.${x.row.species}`)} · ${countOn(s, x, s.today)} ${t('common.count')}`,
+          sub: `${t(`species.${x.row.species}`)} · ${headsNow(s, x)} ${t('common.count')}`,
         })
       else out.push({ type: 'animal', id: x.row.id, name: x.row.tagNo, sub: t(`species.${x.row.species}`) })
     }

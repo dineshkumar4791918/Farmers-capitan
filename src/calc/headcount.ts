@@ -72,6 +72,29 @@ export function currentCount(s: Snapshot, t: Target): number {
   return countOn(s, t, s.today)
 }
 
+/**
+ * Whether the target is still on the farm *now*, as a screen means it: an animal that has been
+ * exited, or a batch that has been closed, has gone — from the moment it is recorded, not from
+ * the day after.
+ *
+ * This is deliberately not `countOn(s, t, s.today) > 0`. `countOn` answers the costing question
+ * ("how many head were here on this date"), and for the exit day itself the answer is genuinely
+ * one: the goat sold this morning ate this morning's feed, so the head-days that split shared
+ * costs must still count it. A farmer looking at a pen is asking a different question — who is
+ * standing in it — and expects the count to drop the moment the animal leaves. The two answers
+ * differ only on the exit day, which is exactly the day the owner was looking at (item 14,
+ * fault 3). `penOccupants` in src/db/pens.ts, `dueHealthItems` and the health schedule already
+ * take the status this way.
+ */
+export function isOnFarmNow(t: Target): boolean {
+  return t.row.status === 'active'
+}
+
+/** Head count of a target right now: 0 once it is exited or closed, however the exit is dated. */
+export function headsNow(s: Snapshot, t: Target): number {
+  return isOnFarmNow(t) ? countOn(s, t, s.today) : 0
+}
+
 export function speciesWeight(s: Snapshot, t: Target): number {
   return s.farm.speciesWeights[t.row.species] ?? 1
 }
@@ -105,9 +128,18 @@ export function penOn(s: Snapshot, t: Target, date: string): string | undefined 
   return t.row.penId
 }
 
-/** Targets housed in a pen on a date that are on the farm that day. */
+/** Targets housed in a pen on a date that are on the farm that day. Costing view: see `countOn`. */
 export function targetsInPenOn(s: Snapshot, penId: string, date: string, targets: Target[]): Target[] {
   return targets.filter((t) => penOn(s, t, date) === penId && countOn(s, t, date) > 0)
+}
+
+/**
+ * Targets standing in a pen right now — the display counterpart of `targetsInPenOn`, used by the
+ * Log and Pens screens. An animal exited today is out of it at once; `targetsInPenOn` still has
+ * it for today, because today's shared costs are still partly its own.
+ */
+export function targetsInPenNow(s: Snapshot, penId: string, targets: Target[]): Target[] {
+  return targets.filter((t) => headsNow(s, t) > 0 && penOn(s, t, s.today) === penId)
 }
 
 /** Weighted head-days a target spent in a pen within [from, to]. */
