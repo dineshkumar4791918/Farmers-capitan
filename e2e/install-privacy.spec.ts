@@ -83,3 +83,40 @@ test('the Privacy page states the facts in English and Tamil', async ({ page }) 
   await expect(en).not.toContainText(/\bready\.[a-zA-Z]+\b/) // no raw i18n keys
   await noHorizontalOverflow(page)
 })
+
+// The typed confirmation before wiping the phone. Tamil asks for a Tamil word: a Latin one on a
+// Tamil keyboard is a real obstacle. One constant (onboard.deleteWord) feeds both the prompt and
+// the check, so what is shown is exactly what is accepted.
+test('the delete confirmation asks for the word of the language on screen', async ({ page }) => {
+  await setupFarm(page, 'Hill farm')
+  await page.goto('/more/privacy')
+  const card = page.locator('#delete-phone')
+  await card.getByRole('button', { name: 'Delete all data on this phone' }).click()
+  await expect(card.locator('label.field span').first()).toHaveText('Type DELETE to confirm')
+  const go = card.getByRole('button', { name: 'Delete', exact: true })
+  await expect(go).toBeDisabled()
+  await card.locator('input').fill('நீக்கு') // the Tamil word is not the English one
+  await expect(go).toBeDisabled()
+  await card.locator('input').fill('  delete  ') // trimmed and case-folded
+  await expect(go).toBeEnabled()
+  await card.getByRole('button', { name: 'Cancel' }).click()
+
+  await setLanguage(page, 'ta')
+  await page.goto('/more/privacy')
+  await card.getByRole('button', { name: 'இந்தப் போனின் தரவை நீக்கு' }).click()
+  await expect(card.locator('label.field span').first()).toHaveText('உறுதிப்படுத்த நீக்கு என தட்டச்சு செய்யவும்')
+  const goTa = card.getByRole('button', { name: 'நீக்கு', exact: true })
+  await expect(goTa).toBeDisabled()
+  await card.locator('input').fill('DELETE')
+  await expect(goTa).toBeDisabled()
+  await card.locator('input').fill(' நீக்கு ')
+  await expect(goTa).toBeEnabled()
+  await goTa.click()
+  // Back to the welcome (item 13 put it in front of the setup form), in Tamil, and the first-run
+  // dialog does not return: the language survives the wipe. Walking on to the second step proves
+  // the Tamil reaches the form too, which is what this assertion used to check directly.
+  await expect(page.locator('.welcome')).toBeVisible()
+  await expect(page.locator('.lang-choice')).toHaveCount(0)
+  await page.getByRole('button', { name: 'என் பண்ணையைத் தொடங்கு' }).click()
+  await expect(page.getByRole('heading', { name: 'உங்கள் பண்ணையை அமைக்கவும்' })).toBeVisible()
+})

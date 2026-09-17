@@ -1,0 +1,67 @@
+import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
+import type { Snapshot } from '../calc/snapshot'
+import type { FarmSummary, TargetSummary } from '../calc/summary'
+import { useIsOwner } from '../sync/role'
+import { HomeMoney } from './MoneyToggle'
+import { OnTrackRow, useWatchBatches } from './OnTrack'
+import { CostingRow, useCostingLines } from './SellSignal'
+import { RowBody } from './ui'
+
+/**
+ * Answer 4 of the morning screen: anything to decide.
+ *
+ * Four cards used to compete for the bottom of Home — on track, the costing goats, the best
+ * performer and the one needing attention — and three of them said the same thing every day.
+ * They are one card now, and a row appears only when something crossed a line:
+ *
+ * - a batch behind its growth curve, or a week old with no weight taken;
+ * - goats whose feed costs more than their gain is worth;
+ * - the target losing money, and the best one only when it is actually making any.
+ *
+ * Every row taps through to where the decision is made: the batch page, the animals list sorted
+ * by verdict, the animal or batch itself.
+ */
+export function WorthALook({ s, f, hidden }: { s: Snapshot; f: FarmSummary; hidden: boolean }) {
+  const { t } = useTranslation()
+  const nav = useNavigate()
+  const owner = useIsOwner()
+  const batches = useWatchBatches(s, f)
+  const costing = useCostingLines(s)
+  // Money rows are the owner's; a worker's phone never receives the prices behind them.
+  const worst = owner && f.worst && f.worst.profitAfter < 0 ? f.worst : undefined
+  const best = owner && f.best && f.best.profitAfter > 0 ? f.best : undefined
+  const money = owner ? costing : []
+  if (batches.length === 0 && money.length === 0 && !worst && !best) return null
+  const link = (x: TargetSummary) => (x.type === 'animal' ? `/animals/${x.id}` : `/batches/${x.id}`)
+  const perfRow = (x: TargetSummary, label: string) => (
+    <li className="clickable" key={label}>
+      <RowBody onClick={() => nav(link(x))}>
+        <div className="grow">
+          <div className="meta">{label}</div>
+          <div className="title">{x.name}</div>
+        </div>
+        <div className="amt">
+          <HomeMoney v={x.profitAfter} sign hidden={hidden} />
+        </div>
+      </RowBody>
+    </li>
+  )
+  return (
+    <div className="card pad0">
+      <div className="muted small" style={{ padding: '10px 14px 0' }}>
+        {t('home.worthLook')}
+      </div>
+      <ul className="list">
+        {batches.map((x) => (
+          <OnTrackRow key={x.b.id} {...x} />
+        ))}
+        {money.map((line) => (
+          <CostingRow key={line.species} line={line} />
+        ))}
+        {worst && perfRow(worst, t('home.worst'))}
+        {best && perfRow(best, t('home.best'))}
+      </ul>
+    </div>
+  )
+}

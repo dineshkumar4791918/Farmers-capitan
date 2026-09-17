@@ -370,6 +370,66 @@ animal.
   Save visible; adding an animal with an entry weight shows daily gain from the
   next weight log; the 22 browser tests and the unit suite stay green.
 
+### 13. The morning screen and the welcome — built, on main
+
+Reason: Home was ordered by today's work in item 12, but it still shows four
+competing decision cards, an unbounded health-due list and money the owner may
+not want on screen in front of people. The first screen a stranger sees is a
+form asking for a farm name, not a welcome. Decided 2026-09-17 with the owner:
+money hides and unhides with the choice remembered, and the app is going to a
+few other farmers, so the first screen is written for one of them.
+
+**Home is the morning screen.** It answers, in order, the four things a goat and
+broiler farmer does between waking and finishing the first round:
+
+1. **Feed.** Today's two sessions with their logged state and the log buttons,
+   as now. This stays first and stays the biggest target.
+2. **Anything wrong or due today.** Health due collapses to the two most urgent
+   plus a count that opens the full list, rather than filling the screen with
+   every overdue item. Deaths logged yesterday on an open batch surface here.
+3. **Enough feed to get through.** `feedStocks` already computes days left per
+   item and nothing shows it on Home; an item under about five days appears as
+   a warning line with an Add button. Running out is what ruins a morning and
+   it is currently buried on the Feed tab.
+4. **Anything to decide.** The four cards (on track, the costing goat, best
+   performer, needs attention) become one "Worth a look" card listing only what
+   changed or crossed a line, each row tapping through to where it is decided.
+
+**Money on Home hides and unhides.** One control on Home, remembered in local
+storage per phone, default hidden. When hidden, every figure on Home reads as a
+dash; the tiles keep their shape so the layout does not jump. It only affects
+Home, not the animal page or Reports, and it is separate from the worker rule,
+which is enforced on the server and is not a preference.
+
+**The welcome.** The first screen becomes a welcome written for a farmer handed
+the link: the name, one line on what the app does, the language choice (built
+separately), then two buttons — start my farm, or try the demo. The farm name
+and currency move to a second step, so the first screen asks for nothing.
+
+**The Tamil gaps left in data, not in the interface.** The first-run language
+choice, the Tamil demo farm, the Tamil confirmation word and FCR landed on
+2026-09-17; the screen tour then found four places where English leaks into an
+otherwise Tamil screen, all because the string is seeded data or a chart label
+rather than an interface string:
+
+- The built-in health schedule names (Deworming, Enterotoxaemia, PPR, FMD) are
+  hard-coded in `src/calc/healthSchedule.ts` and stored on the farm row, so
+  Home's due list reads Latin names beside translated types. Translate at
+  display time for the built-in rows, leaving a farmer's own names as typed.
+- The built-in growth curve names (Cobb 500, Generic broiler) stay English on
+  the batch page, its chart legend and Settings. Cobb 500 is a breed and stays;
+  "Generic broiler" is ours and should read Tamil.
+- The Reports cash-flow chart's month axis is English in a Tamil interface.
+- `kg` stays Latin on animal rows and tiles while the Feed screen says கிலோ.
+  Pick one and use it everywhere.
+- Minor, not Tamil: the offline-ready toast covers the Start button on setup.
+
+- Done when: on a 360x640 phone Home's first three answers are above the fold
+  with the demo farm loaded; health due never exceeds two rows plus a count; a
+  feed item under five days left shows on Home; the money toggle survives a
+  reload and hides every figure on Home; the welcome screen asks for nothing;
+  the browser and wrap suites stay green in both languages.
+
 ### Hardening pass (2026-09-16) — merged to main
 
 Three reviews ran against items 1–9 after the backlog emptied. What they fixed:
@@ -424,6 +484,13 @@ its live offline check; items 7–9's cloud columns (`farms.health_schedules`,
 ration columns on `feed_items`) are applied on the Supabase project. Done lines
 verified by tests and browser checks in the build environment.
 
+Item 13 is merged: Home answers the morning in order (feed, what is wrong or
+due, whether the feed will last, what is worth deciding), money on Home hides
+and unhides with the choice remembered, the first screen is a welcome that asks
+for nothing, and Tamil is complete to the data layer (first-run language
+choice, Tamil demo farm, translated built-in schedule and curve names, Tamil
+month axis, one spelling of kg). 367 unit tests, 35 browser tests.
+
 Item 12 (UI to production grade) is merged: one type and spacing scale, no
 wrapped button or title in either language (guarded by `e2e/no-wrap.spec.ts`),
 the forms of more than four fields as full-screen pages with sticky Save bars,
@@ -435,9 +502,20 @@ Item 10 (production readiness), the hardening pass and item 11 (engineering
 baseline: CI, lint, browser tests in the repository, one write path per
 table, boundary validation, migrations as the source of truth, per-table live
 queries, lazy screens, component tests) are merged to `main` and live.
-Test count 320 unit and component, 22 browser. The next step is a week of real use by
-the owner and the worker, with friction noted as it happens, before the
+Test count 341 unit and component, 28 browser. The next step is a week of real
+use by the owner and the worker, with friction noted as it happens, before the
 Deferred list is re-ranked.
+
+Tamil gaps closed (2026-09-17), on top of items 5 and 12: a first-run language
+chooser ("English" / "தமிழ்", two taps, shown once on a phone that has never
+chosen one and never to a returning phone, a phone with a farm, or a worker
+opening the cloud screen); the demo farm built in the chosen language; the
+typed delete confirmation asking for a Tamil word on a Tamil keyboard; and
+"FCR" written out in Tamil everywhere but the growth-curve column header.
+Still English for a Tamil reader, and not yet scheduled: the built-in health
+schedule names (PPR, Enterotoxaemia, Deworming, FMD), the built-in growth
+curve names (Cobb 500, Generic broiler) and the month labels on the reports
+chart.
 
 Open on the owner's side:
 

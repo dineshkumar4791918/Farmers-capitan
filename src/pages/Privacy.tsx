@@ -32,7 +32,12 @@ export default function Privacy({ cloud }: PageProps & { cloud: CloudState }) {
   const [confirming, setConfirming] = useState(false)
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
+  // One constant for both the prompt and the check, so the word the farmer is shown can never
+  // drift from the word the button accepts. Tamil asks for a Tamil word; English still asks for
+  // DELETE. Trimmed and case-folded: a keyboard that capitalises, or a trailing space from a
+  // long-press, must not look like a refusal.
   const word = t('onboard.deleteWord')
+  const confirmed = typed.trim().toLocaleUpperCase() === word.toLocaleUpperCase()
   const signedIn = cloud.configured && !!cloud.session
 
   const askDelete = () => {
@@ -42,7 +47,7 @@ export default function Privacy({ cloud }: PageProps & { cloud: CloudState }) {
     }
   }
   const deleteAll = async () => {
-    if (typed.trim() !== word) return
+    if (!confirmed) return
     setBusy(true)
     const lang = savedLanguage()
     await wipeAllTables()
@@ -142,7 +147,7 @@ export default function Privacy({ cloud }: PageProps & { cloud: CloudState }) {
               <button type="button" className="btn" disabled={busy} onClick={() => setConfirming(false)}>
                 {t('common.cancel')}
               </button>
-              <button type="button" className="btn danger" disabled={busy || typed.trim() !== word} onClick={deleteAll}>
+              <button type="button" className="btn danger" disabled={busy || !confirmed} onClick={deleteAll}>
                 {t('common.delete')}
               </button>
             </div>

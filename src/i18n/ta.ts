@@ -60,6 +60,9 @@ export const ta: Translation = {
     currency: 'நாணயம்',
     language: 'மொழி',
     start: 'தொடங்கு',
+    tagline:
+      'தீவனத்தையும் விற்பனையையும் பதிவு செய்யுங்கள். ஒவ்வொரு ஆடும் கோழித் தொகுதியும் எவ்வளவு சம்பாதிக்கிறது என்று செயலி சொல்லும்.',
+    startMine: 'என் பண்ணையைத் தொடங்கு',
   },
   home: {
     headcount: 'பண்ணையில்',
@@ -86,6 +89,14 @@ export const ta: Translation = {
     hiddenInstall: 'செயலியை நிறுவு',
     hiddenRate: 'சந்தை விலை',
     showAll: 'அனைத்தையும் காட்டு ({{count}})',
+    showLess: 'குறைவாகக் காட்டு',
+    deathsTitle: 'இறப்புகள்',
+    deaths_one: 'நேற்றிலிருந்து {{count}} இறப்பு',
+    deaths_other: 'நேற்றிலிருந்து {{count}} இறப்புகள்',
+    feedLow: 'தீவனம் தீரப்போகிறது',
+    worthLook: 'கவனிக்க வேண்டியவை',
+    hideMoney: 'பணத்தை மறை',
+    showMoney: 'பணத்தைக் காட்டு',
   },
   animals: {
     title: 'கால்நடைகள்',
@@ -134,7 +145,9 @@ export const ta: Translation = {
   },
   detail: {
     adg: 'நாள் வளர்ச்சி',
-    fcr: 'FCR',
+    // "FCR" in Latin means nothing to a Tamil reader. The two-column tile has room for the
+    // term itself; only the growth-curve column header below keeps the abbreviation.
+    fcr: 'தீவன மாற்று விகிதம்',
     profitBefore: 'பொது செலவுக்கு முன் லாபம்',
     profitAfter: 'பொது செலவுக்கு பின் லாபம்',
     costs: 'செலவு விவரம்',
@@ -305,7 +318,10 @@ export const ta: Translation = {
     failed: 'கோப்பைப் படிக்க முடியவில்லை.',
     hint: 'கோப்பை Google Drive-ல் சேமிக்கவும் அல்லது WhatsApp-ல் உங்களுக்கே அனுப்பவும்.',
   },
-  units: { kg: 'கிலோ', bundle: 'கட்டு', litre: 'லிட்டர்', count: 'எண்', bucket: 'வாளி', mug: 'குவளை' },
+  // The weight unit is the Latin symbol in Tamil too: it is what is printed on every feed sack and
+  // weighing scale here, and 'கிலோ' costs three more glyphs on rows that are already full at 360 px
+  // (the animal row clipped the pen name with it). One spelling everywhere beats a prettier one twice.
+  units: { kg: 'kg', bundle: 'கட்டு', litre: 'லிட்டர்', count: 'எண்', bucket: 'வாளி', mug: 'குவளை' },
   health: {
     title: 'மருத்துவம்',
     log: 'மருத்துவ பதிவு',
@@ -385,6 +401,9 @@ export const ta: Translation = {
     exported: 'கோப்பு தயார்.',
     noData: 'இந்த காலத்தில் தரவு இல்லை.',
     cashHint: 'பண அடிப்படை: வாங்கியது, தீவனம், மருத்துவம், செலவு கொடுத்த நாளில்; விற்பனை விற்ற நாளில்.',
+    // Twelve short month names for the cash-flow axis. No trailing stops: every glyph costs width
+    // on a 320-unit axis, and the chart drops whole labels rather than clip them (components/charts.tsx).
+    monthsShort: 'ஜன பிப் மார் ஏப் மே ஜூன் ஜூலை ஆக செப் அக் நவ டிச',
   },
   cloud: {
     title: 'கிளவுட் காப்பு',
@@ -426,7 +445,8 @@ export const ta: Translation = {
     curve: 'வளர்ச்சி வளைவு',
     weight: 'எடை',
     mortality: 'இறப்பு',
-    fcr: 'FCR',
+    // Three tiles share a 360 px line here, so the short Tamil form, not the long one.
+    fcr: 'தீவன விகிதம்',
     onTrack: 'சரியாக உள்ளது',
     behind: '{{pct}} % பின்னால்',
     worse: '{{pct}} % மோசம்',
@@ -449,6 +469,8 @@ export const ta: Translation = {
     curveName: 'வளைவின் பெயர்',
     dayCol: 'நாள்',
     weightCol: 'கிலோ / பறவை',
+    // The tightest place in the app: four columns of a table on a 360 px phone. The
+    // abbreviation stays here, explained by curvesHint above the table.
     fcrCol: 'FCR',
     mortCol: 'இறப்பு %',
     addRow: 'வரிசை சேர்',
@@ -458,6 +480,8 @@ export const ta: Translation = {
     behindShort: 'பின்னால்',
     farBehind: 'மிகவும் பின்னால்',
     needRow: 'நாளும் எடையும் உள்ள ஒரு வரிசையாவது உள்ளிடவும்.',
+    // Cobb 500 is a breed and stays as it is; this curve is ours, so it reads Tamil.
+    nameGenericBroiler: 'பொது பிராய்லர்',
   },
   sell: {
     title: 'விற்பனை சமிக்ஞை',
@@ -590,7 +614,7 @@ export const ta: Translation = {
       'எல்லாப் பண்ணை, விலங்கு, பதிவுகளையும் இந்த போனிலிருந்து நீக்கி அமைப்புப் பக்கத்திற்குத் திரும்பும். சேமித்த காப்புக் கோப்புகளும் கிளவுட் நகலும் பாதிக்கப்படாது.',
     deleteAllConfirm: 'இந்த போனில் உள்ள அனைத்தையும் நீக்கவா? இதை மீட்க முடியாது.',
     typeDelete: 'உறுதிப்படுத்த {{word}} என தட்டச்சு செய்யவும்',
-    deleteWord: 'DELETE',
+    deleteWord: 'நீக்கு',
     deleteCloud: 'என் பண்ணையை கிளவுடிலிருந்து நீக்கு',
     deleteCloudHint:
       'இந்தப் பண்ணையை உங்கள் கிளவுட் கணக்கிலிருந்து நீக்கி வெளியேறும். இந்த போனில் உள்ள தரவு அப்படியே இருக்கும்.',
@@ -717,6 +741,17 @@ export const ta: Translation = {
     needName: 'பெயரையும் முதல் தேதி நாளையும் உள்ளிடவும்.',
     fromSchedule: 'அட்டவணை',
     reminder: 'நினைவூட்டல்',
+    // The built-in schedule names. A reader who needs Tamil cannot read Latin letters at all, so
+    // nothing here keeps them: where Tamil livestock practice has an everyday name it is used
+    // (கோமாரி for FMD, லசோட்டா, கம்போரோ), and where it has none the name the vet says is written
+    // in Tamil script (பி.பி.ஆர்.). The stored English name on the farm row is untouched.
+    namePpr: 'பி.பி.ஆர்.',
+    nameEt: 'என்டரோடாக்சீமியா',
+    nameDeworm: 'குடற்புழு நீக்கம்',
+    nameFmd: 'கோமாரி',
+    nameNdLasota: 'லசோட்டா',
+    nameIbd: 'கம்போரோ',
+    nameNdBooster: 'லசோட்டா பூஸ்டர்',
   },
   ration: {
     add: 'கலவை சேர்',

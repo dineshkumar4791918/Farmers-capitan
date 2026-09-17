@@ -24,6 +24,58 @@ import {
 export const DEMO_FARM_ID = 'demo-farm'
 export const DEMO_FARM_NAME = 'Demo farm'
 
+/**
+ * Every word of the demo farm a farmer reads, in both languages. The demo is the first thing a
+ * stranger touches, so a Tamil reader must not meet "Goat shed" and "Broiler starter" there.
+ *
+ * One table per language rather than `lang === 'ta'` sprinkled through the builder: the two
+ * tables are checked against each other by `satisfies`, so a string added to one and forgotten
+ * in the other fails the typecheck. Ids, dates and numbers are untouched — `e2e` and
+ * `loadSeed.ts` depend on that shape.
+ */
+const DEMO_TEXT = {
+  en: {
+    farmName: DEMO_FARM_NAME,
+    goatPen: 'Goat shed',
+    chickPen: 'Chick shed',
+    breedBoer: 'Boer',
+    breedTellicherry: 'Tellicherry',
+    breedSirohi: 'Sirohi',
+    breedJamunapari: 'Jamunapari',
+    sourceMarket: 'Salem market',
+    sourceNeighbour: 'Neighbour',
+    exitNotes: 'Festival order',
+    sireNote: 'Boer buck (neighbour)',
+    batchName: 'Broiler lot 1',
+    batchNotes: 'Cobb 500, day-old chicks',
+    feedConcentrate: 'Goat concentrate',
+    feedStarter: 'Broiler starter',
+    dewormer: 'Albendazole',
+    vaccine: 'Lasota (ND)',
+    wages: 'Monthly wages',
+  },
+  ta: {
+    farmName: 'மாதிரி பண்ணை',
+    goatPen: 'ஆட்டுக் கொட்டகை',
+    chickPen: 'குஞ்சுக் கொட்டகை',
+    breedBoer: 'போயர்',
+    breedTellicherry: 'தலைச்சேரி',
+    breedSirohi: 'சிரோகி',
+    breedJamunapari: 'ஜமுனாபாரி',
+    sourceMarket: 'சேலம் சந்தை',
+    sourceNeighbour: 'அண்டை வீட்டார்',
+    exitNotes: 'திருவிழா ஆர்டர்',
+    sireNote: 'போயர் கடா (அண்டை வீடு)',
+    batchName: 'பிராய்லர் தொகுதி 1',
+    batchNotes: 'கோப் 500, ஒரு நாள் குஞ்சுகள்',
+    feedConcentrate: 'ஆட்டு அடர் தீவனம்',
+    feedStarter: 'பிராய்லர் தொடக்கத் தீவனம்',
+    dewormer: 'அல்பெண்டசோல்',
+    vaccine: 'லசோட்டா',
+    wages: 'மாத ஊதியம்',
+  },
+} as const satisfies Record<Language, Record<string, string>>
+
 /** Everything the demo farm contains, one array per table, built relative to `today` so it always looks current. */
 export interface DemoData {
   farms: Farm[]
@@ -47,10 +99,11 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
   const F = DEMO_FARM_ID
   const d = (n: number) => addDays(today, -n)
   const rs = (rupees: number) => Math.round(rupees * 100)
+  const w = DEMO_TEXT[language]
 
   const farm: Farm = {
     id: F,
-    name: DEMO_FARM_NAME,
+    name: w.farmName,
     currency: 'INR',
     language,
     speciesWeights: { ...DEFAULT_SPECIES_WEIGHTS },
@@ -58,8 +111,8 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
     demo: true,
     marketRates: { goat: { perKgLive: rs(450), enteredOn: d(5) } },
   }
-  const goatPen: Pen = { id: 'demo-pen-goats', farmId: F, name: 'Goat shed' }
-  const chickPen: Pen = { id: 'demo-pen-chicks', farmId: F, name: 'Chick shed' }
+  const goatPen: Pen = { id: 'demo-pen-goats', farmId: F, name: w.goatPen }
+  const chickPen: Pen = { id: 'demo-pen-chicks', farmId: F, name: w.chickPen }
 
   // Goats: start weight and gain per 14 days (kg). G-03 was sold for meat 12 days ago; G-04 barely grows.
   const goatSpec: {
@@ -77,62 +130,62 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
     {
       id: 'demo-goat-1',
       tag: 'G-01',
-      breed: 'Boer',
+      breed: w.breedBoer,
       sex: 'female',
       entry: 90,
       price: 7500,
       w0: 22.0,
       gain: 1.3,
       ageAtEntryDays: 300,
-      source: 'Salem market',
+      source: w.sourceMarket,
     },
     {
       id: 'demo-goat-2',
       tag: 'G-02',
-      breed: 'Tellicherry',
+      breed: w.breedTellicherry,
       sex: 'female',
       entry: 90,
       price: 6800,
       w0: 19.0,
       gain: 1.2,
       ageAtEntryDays: 270,
-      source: 'Salem market',
+      source: w.sourceMarket,
     },
     {
       id: 'demo-goat-3',
       tag: 'G-03',
-      breed: 'Boer',
+      breed: w.breedBoer,
       sex: 'male',
       entry: 90,
       price: 8000,
       w0: 24.0,
       gain: 1.6,
       ageAtEntryDays: 240,
-      source: 'Salem market',
+      source: w.sourceMarket,
     },
     {
       id: 'demo-goat-4',
       tag: 'G-04',
-      breed: 'Sirohi',
+      breed: w.breedSirohi,
       sex: 'male',
       entry: 60,
       price: 6500,
       w0: 20.0,
       gain: 0.4,
       ageAtEntryDays: 200,
-      source: 'Neighbour',
+      source: w.sourceNeighbour,
     },
     {
       id: 'demo-goat-5',
       tag: 'G-05',
-      breed: 'Jamunapari',
+      breed: w.breedJamunapari,
       sex: 'female',
       entry: 60,
       price: 7000,
       w0: 21.0,
       gain: 1.5,
       ageAtEntryDays: 220,
-      source: 'Neighbour',
+      source: w.sourceNeighbour,
     },
   ]
   const animals: Animal[] = goatSpec.map((g) => ({
@@ -173,7 +226,7 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
   sold.exitWeightBasis = 'live'
   sold.exitRatePerKg = rs(450)
   sold.exitPrice = rs(33 * 450)
-  sold.exitNotes = 'Festival order'
+  sold.exitNotes = w.exitNotes
 
   // Weighed on arrival and every two weeks since (until the exit for the sold one).
   for (const g of goatSpec) {
@@ -187,7 +240,7 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
     farmId: F,
     tagNo: 'G-01-K1',
     species: 'goat',
-    breed: 'Boer',
+    breed: w.breedBoer,
     sex: 'male',
     dob: d(30),
     entryDate: d(30),
@@ -206,7 +259,7 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
       id: 'demo-breeding-1',
       farmId: F,
       motherId: 'demo-goat-1',
-      sireNote: 'Boer buck (neighbour)',
+      sireNote: w.sireNote,
       matingDate: d(180),
       expectedDate: d(30),
       status: 'delivered',
@@ -220,7 +273,7 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
   const batch: Batch = {
     id: 'demo-batch-1',
     farmId: F,
-    name: 'Broiler lot 1',
+    name: w.batchName,
     species: 'chicken',
     entryDate: d(24),
     initialCount: 200,
@@ -229,7 +282,7 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
     status: 'active',
     ageAtArrivalDays: 0,
     growthCurveId: COBB500_ID,
-    notes: 'Cobb 500, day-old chicks',
+    notes: w.batchNotes,
   }
   const batchEvents: BatchCountEvent[] = [
     { id: 'demo-be-1', farmId: F, batchId: batch.id, date: d(20), type: 'died', count: 2 },
@@ -242,8 +295,8 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
   weigh('batch', batch.id, d(3), 0.88, 10)
 
   // Feed: two items with purchases, logged at pen level morning and evening.
-  const concentrate: FeedItem = { id: 'demo-feed-goat', farmId: F, name: 'Goat concentrate', unit: 'kg' }
-  const starter: FeedItem = { id: 'demo-feed-broiler', farmId: F, name: 'Broiler starter', unit: 'kg' }
+  const concentrate: FeedItem = { id: 'demo-feed-goat', farmId: F, name: w.feedConcentrate, unit: 'kg' }
+  const starter: FeedItem = { id: 'demo-feed-broiler', farmId: F, name: w.feedStarter, unit: 'kg' }
   const feedPurchases: FeedPurchase[] = [
     { id: 'demo-fp-1', farmId: F, feedItemId: concentrate.id, date: d(90), qty: 100, totalCost: rs(3800) },
     { id: 'demo-fp-2', farmId: F, feedItemId: concentrate.id, date: d(40), qty: 100, totalCost: rs(4000) },
@@ -321,7 +374,7 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
       targetType: 'pen',
       targetId: goatPen.id,
       type: 'deworm',
-      name: 'Albendazole',
+      name: w.dewormer,
       cost: rs(120),
       nextDueDate: addDays(today, 5),
     },
@@ -332,7 +385,7 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
       targetType: 'batch',
       targetId: batch.id,
       type: 'vaccine',
-      name: 'Lasota (ND)',
+      name: w.vaccine,
       cost: rs(200),
     },
   ]
@@ -345,7 +398,7 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
       amount: rs(6000),
       periodStart: d(30),
       periodEnd: d(1),
-      notes: 'Monthly wages',
+      notes: w.wages,
     },
   ]
 

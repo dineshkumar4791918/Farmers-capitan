@@ -28,6 +28,20 @@ moves the Unreleased section under a new version and tags it.
   tests, build, browser tests), ESLint and Prettier, typed translation keys,
   security headers on Vercel, release script with this changelog, Dependabot
   (item 11).
+- First-run language chooser: on a phone that has never chosen one, two large
+  taps, "English" and "தமிழ்", each in its own script, before the setup screen
+  and the walkthrough. Never shown to a returning phone, a phone that already
+  holds a farm, or a worker opening the cloud screen (items 5 and 12).
+
+### Changed
+
+- The demo farm is built in the chosen language: pen, feed, batch, breed and
+  note text now reads in Tamil for a Tamil farmer, with the same ids, dates and
+  numbers as before.
+- The typed delete confirmation asks for a word in the language on screen
+  (நீக்கு in Tamil, DELETE in English), trimmed and case-insensitive.
+- Tamil reads "தீவன மாற்று விகிதம்" instead of "FCR" on the animal and batch
+  pages; the abbreviation stays only in the growth-curve column header.
 
 ## 0.1.0 - 2026-09-16
 

@@ -1,5 +1,6 @@
 import type { Farm, HealthLog, HealthScheduleRow, Species } from '../db/types'
 import type { Snapshot, Target } from './snapshot'
+import i18n, { type TranslationKey } from '../i18n'
 import { addDays, daysBetween } from './dates'
 import { allTargets } from './snapshot'
 import { countOn, penOn } from './headcount'
@@ -52,6 +53,60 @@ export const DEFAULT_HEALTH_SCHEDULES: HealthScheduleRow[] = [
   { id: 'chicken-nd-booster', species: 'chicken', type: 'vaccine', name: 'ND booster', firstDueDays: 21, basis: 'age' },
 ]
 
+const plain = (name: string) => name.trim().toLowerCase()
+
+/**
+ * Tamil for the built-in names above. The stored name never changes: it is what the farm row
+ * carries, what a phone that has never seen this build wrote, and what the cloud already holds.
+ * Only what is drawn on the screen is translated, and only for a row still carrying a built-in
+ * name — a row the farmer typed or edited shows exactly what they typed, in any language.
+ */
+const BUILTIN_NAME_KEYS: Record<string, TranslationKey> = {
+  ppr: 'schedule.namePpr',
+  enterotoxaemia: 'schedule.nameEt',
+  deworming: 'schedule.nameDeworm',
+  fmd: 'schedule.nameFmd',
+  'nd lasota': 'schedule.nameNdLasota',
+  ibd: 'schedule.nameIbd',
+  'nd booster': 'schedule.nameNdBooster',
+}
+
+const LANGUAGES = ['en', 'ta'] as const
+
+/**
+ * Every rendering of a built-in name, in every language, back to the stored English one.
+ * Built once; the tables are compiled into the bundle, so no language ever arrives later.
+ */
+let aliases: Map<string, string> | undefined
+function aliasesOf(): Map<string, string> {
+  if (!aliases) {
+    const m = new Map<string, string>()
+    for (const [stored, key] of Object.entries(BUILTIN_NAME_KEYS)) {
+      m.set(stored, stored)
+      for (const lng of LANGUAGES) m.set(plain(i18n.t(key, { lng })), stored)
+    }
+    aliases = m
+  }
+  return aliases
+}
+
+/**
+ * The key a name is matched by: a built-in name in any language collapses to the stored English
+ * one, anything else to itself, trimmed and lower-cased. This is what closes a schedule row when
+ * a health log is saved, so a log written from a Tamil prefill closes the row it came from, a log
+ * written in English before this change still closes it, and the two never split into two rows.
+ */
+export function canonicalHealthName(name: string): string {
+  const p = plain(name)
+  return aliasesOf().get(p) ?? p
+}
+
+/** A schedule row's name as it should be read on the screen: translated when it is still a built-in. */
+export function healthScheduleName(name: string): string {
+  const key = BUILTIN_NAME_KEYS[canonicalHealthName(name)]
+  return key ? i18n.t(key) : name
+}
+
 /** The farm's schedule rows: what is saved, or the defaults when nothing has been saved yet. */
 export function schedulesFor(farm: Pick<Farm, 'healthSchedules'>): HealthScheduleRow[] {
   return farm.healthSchedules ?? DEFAULT_HEALTH_SCHEDULES
@@ -73,8 +128,6 @@ export function schedulesBySpecies(
   return [...groups.entries()]
 }
 
-const norm = (name: string) => name.trim().toLowerCase()
-
 /**
  * The date a row counts from for a target. Animals: birth and age use the date of birth, falling
  * back to the entry date; entry uses the entry date. Batches: entry uses the entry date; birth and
@@ -92,10 +145,10 @@ export function basisDate(t: Target, basis: HealthScheduleRow['basis']): string 
  * before it was born, is somebody else's treatment).
  */
 function lastMatchingLog(s: Snapshot, t: Target, row: Pick<HealthScheduleRow, 'type' | 'name'>): HealthLog | undefined {
-  const name = norm(row.name)
+  const name = canonicalHealthName(row.name)
   let last: HealthLog | undefined
   for (const h of s.healthLogs) {
-    if (h.type !== row.type || norm(h.name) !== name) continue
+    if (h.type !== row.type || canonicalHealthName(h.name) !== name) continue
     const mine =
       (h.targetType === t.type && h.targetId === t.row.id) ||
       (h.targetType === 'pen' && penOn(s, t, h.date) === h.targetId && countOn(s, t, h.date) > 0)
@@ -153,7 +206,9 @@ export function scheduledHealthItems(
         targetType: t.type,
         targetId: t.row.id,
         type: row.type,
-        name: row.name.trim(),
+        // What Home, the Health plan and the prefill they open show. Translated for a built-in row;
+        // canonicalHealthName maps it back, so the log the farmer saves still closes this row.
+        name: healthScheduleName(row.name.trim()),
         cost: 0,
         nextDueDate: next.dueDate,
       }
@@ -171,7 +226,7 @@ export function scheduledHealthItems(
   return out
 }
 
-const itemKey = (d: DueItem) => `${d.log.targetType}:${d.log.targetId}:${d.log.type}:${norm(d.log.name)}`
+const itemKey = (d: DueItem) => `${d.log.targetType}:${d.log.targetId}:${d.log.type}:${canonicalHealthName(d.log.name)}`
 
 /**
  * Manual reminders (dueHealthItems) and schedule items in one list sorted by due date. A schedule

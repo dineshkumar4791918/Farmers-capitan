@@ -58,6 +58,10 @@ export const en = {
     currency: 'Currency',
     language: 'Language',
     start: 'Start',
+    // The welcome screen (item 13). One line, in a farmer's words: what you put in, what you
+    // get back. Not what the app is built from.
+    tagline: 'Write down the feed and the sales. The app tells you what each goat and each batch of birds earns.',
+    startMine: 'Start my farm',
   },
   home: {
     headcount: 'On the farm',
@@ -84,6 +88,14 @@ export const en = {
     hiddenInstall: 'Install this app',
     hiddenRate: 'Market rate',
     showAll: 'Show all ({{count}})',
+    showLess: 'Show less',
+    deathsTitle: 'Deaths',
+    deaths_one: '{{count}} death since yesterday',
+    deaths_other: '{{count}} deaths since yesterday',
+    feedLow: 'Feed running out',
+    worthLook: 'Worth a look',
+    hideMoney: 'Hide money',
+    showMoney: 'Show money',
   },
   animals: {
     title: 'Animals',
@@ -383,6 +395,8 @@ export const en = {
     exported: 'File ready.',
     noData: 'No data for this period.',
     cashHint: 'Cash basis: purchases, feed bought, health and expenses on the day paid; sales on the day sold.',
+    // Twelve short month names, space separated, for the cash-flow chart's axis (src/pages/Reports.tsx).
+    monthsShort: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec',
   },
   cloud: {
     title: 'Cloud backup',
@@ -456,6 +470,8 @@ export const en = {
     behindShort: 'Behind',
     farBehind: 'Far behind',
     needRow: 'Enter at least one row with a day and a weight.',
+    // Name of the built-in curve that is ours, not a breed: Cobb 500 is a breed and stays as it is.
+    nameGenericBroiler: 'Generic broiler',
   },
   sell: {
     title: 'Sell signal',
@@ -588,6 +604,8 @@ export const en = {
       'Removes every farm, animal and record from this phone and returns to setup. Backup files you saved and any cloud copy are not affected.',
     deleteAllConfirm: 'Delete everything on this phone? This cannot be undone.',
     typeDelete: 'Type {{word}} to confirm',
+    /** The word the farmer types to confirm. Tamil has its own, in Tamil script: a Latin word
+        on a Tamil keyboard is a real obstacle. Prompt and check both read this one key. */
     deleteWord: 'DELETE',
     deleteCloud: 'Delete my farm from the cloud',
     deleteCloudHint: 'Removes this farm from your cloud account and signs out. Data on this phone stays.',
@@ -712,6 +730,15 @@ export const en = {
     needName: 'Enter a name and the first due day.',
     fromSchedule: 'Schedule',
     reminder: 'Reminder',
+    // Names of the built-in schedule rows (src/calc/healthSchedule.ts). Shown instead of the
+    // stored name, which stays English on the farm row so a synced farm never changes meaning.
+    namePpr: 'PPR',
+    nameEt: 'Enterotoxaemia',
+    nameDeworm: 'Deworming',
+    nameFmd: 'FMD',
+    nameNdLasota: 'ND Lasota',
+    nameIbd: 'IBD',
+    nameNdBooster: 'ND booster',
   },
   ration: {
     add: 'Add ration',

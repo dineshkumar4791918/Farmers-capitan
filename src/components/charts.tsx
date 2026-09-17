@@ -11,6 +11,32 @@ export interface BarPair {
   title?: string
 }
 
+/**
+ * Roughly how wide a label draws, in viewBox units. Counting code points is enough for the two
+ * scripts here: a Tamil vowel sign is a glyph of its own width, but the pulli (U+0BCD) sits on the
+ * consonant before it and adds none, and a stop or an apostrophe is a sliver. 0.62 em per glyph is
+ * a little generous for Latin, which is what we want from a guard against overlap.
+ */
+export function labelWidth(text: string, fontSize: number): number {
+  let n = 0
+  for (const ch of text) {
+    if (ch === '\u0BCD') continue
+    n += ch === '.' || ch === "'" ? 0.35 : 1
+  }
+  return n * fontSize * 0.62
+}
+
+/**
+ * How many slots apart the axis labels have to stand so the widest never touches its neighbour.
+ * Tamil month names are wider than "Jan", and a year suffix is wider again; at 360 px the answer
+ * is to drop whole labels — every second or every fifth — rather than clip them to nonsense. The
+ * value a dropped bar carries is not lost: tapping it names its month in full under the chart.
+ */
+export function axisLabelStep(labels: string[], slot: number, fontSize: number): number {
+  const widest = labels.reduce((w, l) => Math.max(w, labelWidth(l, fontSize)), 0)
+  return Math.max(1, Math.ceil((widest + 4) / Math.max(1, slot)))
+}
+
 /** Paired bars per period, one axis, 2px gaps, tap for a tooltip. Values in paise. */
 export function PairedBars({ rows, aLabel, bLabel }: { rows: BarPair[]; aLabel: string; bLabel: string }) {
   const [sel, setSel] = useState<number | null>(null)
@@ -24,6 +50,13 @@ export function PairedBars({ rows, aLabel, bLabel }: { rows: BarPair[]; aLabel: 
   const bw = Math.max(4, Math.min(16, (slot - 6) / 2 - 1))
   const y = (v: number) => padT + (H - padB - padT) * (1 - v / max)
   const baseline = H - padB
+  const axisFont = 10
+  // Counted back from the newest month, so the right-hand end of the axis is always labelled.
+  const step = axisLabelStep(
+    rows.map((r) => r.label),
+    slot,
+    axisFont,
+  )
   const cur = sel !== null ? rows[sel] : null
   return (
     <div>
@@ -67,9 +100,17 @@ export function PairedBars({ rows, aLabel, bLabel }: { rows: BarPair[]; aLabel: 
                 rx={2}
                 fill={SERIES.cost}
               />
-              <text x={padL + i * slot + slot / 2} y={H - 6} textAnchor="middle" fontSize="10" fill="var(--muted)">
-                {r.label}
-              </text>
+              {(rows.length - 1 - i) % step === 0 && (
+                <text
+                  x={padL + i * slot + slot / 2}
+                  y={H - 6}
+                  textAnchor="middle"
+                  fontSize={axisFont}
+                  fill="var(--muted)"
+                >
+                  {r.label}
+                </text>
+              )}
             </g>
           )
         })}
