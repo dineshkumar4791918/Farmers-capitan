@@ -72,6 +72,8 @@ language sql immutable set search_path = public as $$ select 50 $$;
 
 -- Synced rows a farm holds, soft-deleted ones included: a tombstone is stored like any other
 -- row and this is a ceiling on storage, not on live animals. `farms` is left out; it is one row.
+-- Members only (migration 0010): the number is behind a check of its own, not only behind the
+-- grants, because 0008 inherited grants that did not attach and left this reachable signed out.
 create or replace function public.farm_row_count(p_farm_id text) returns bigint
 language plpgsql stable security definer set search_path = public as $$
 declare
@@ -79,6 +81,9 @@ declare
   v_n bigint;
   v_total bigint := 0;
 begin
+  if public.my_role(p_farm_id) is null then
+    raise insufficient_privilege using message = 'insufficient_privilege: not a member of this farm';
+  end if;
   foreach v_table in array public.sync_tables() loop
     if v_table = 'farms' then continue; end if;
     execute format('select count(*) from public.%I where farm_id = $1', v_table) into v_n using p_farm_id;

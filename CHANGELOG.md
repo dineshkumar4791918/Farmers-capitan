@@ -35,6 +35,14 @@ moves the Unreleased section under a new version and tags it.
 - A content security policy is written into the built `index.html`, so the
   Capacitor Android build is covered as well; `vercel.json` only sends headers
   to the web app.
+- Eight functions added by migrations 0008 and 0009 were executable by a
+  signed-out caller, because they leaned on the `alter default privileges` at
+  the end of 0001 and default privileges only attach to objects created by the
+  role that set them. `farm_row_count` had no check of its own, so a stranger
+  who knew a farm's id could have learned how many rows it holds. Migration
+  0010 says the grants out loud and gives that function a membership check as
+  well, and a test now walks every function in the schema so `ping` stays the
+  only thing a signed-out client can reach.
 
 ### Added
 

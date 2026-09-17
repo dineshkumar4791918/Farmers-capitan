@@ -304,3 +304,41 @@ describe('crash reports (migration 0009)', () => {
     ).toBe(0)
   })
 })
+
+describe('who may call the quota functions (migration 0010)', () => {
+  it('leaves no function in the schema executable by a signed-out caller but ping', async () => {
+    // Migration 0008 said nothing about its own grants and leaned on the `alter default
+    // privileges` at the end of 0001. Default privileges only attach to objects created by the
+    // role that set them, and on the live project 0001 was applied in the SQL editor while 0008
+    // went through the management API as another role — so five functions kept Postgres's
+    // default of EXECUTE for PUBLIC, which includes `anon`. Supabase's linter caught it. This is
+    // the check that would have caught it here: PUBLIC and anon, on every function, by name.
+    const fresh = new PGlite()
+    try {
+      await fresh.exec(AUTH_STUB)
+      for (const [, sql] of MIGRATIONS) await fresh.exec(sql)
+      const r = await fresh.query<{ proname: string; acl: string }>(
+        `select p.proname, coalesce(array_to_string(p.proacl, ' | '), '(default)') as acl
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+         where n.nspname = 'public' order by 1`,
+      )
+      expect(r.rows.length).toBeGreaterThan(15)
+      const open = r.rows.filter(
+        // A leading "=X/" in an ACL entry is PUBLIC: everyone, signed in or not. No ACL at all
+        // means the Postgres default, which is also PUBLIC.
+        (x) => x.acl === '(default)' || x.acl.split(' | ').some((e) => e.startsWith('=X/')) || / anon=X/.test(x.acl),
+      )
+      // public.ping() is the one function a signed-out client may run (migration 0005).
+      expect(open.map((x) => x.proname)).toEqual(['ping'])
+    } finally {
+      await fresh.close()
+    }
+  }, 60_000)
+
+  it('farm_row_count refuses a non-member, so the number is not behind the grants alone', async () => {
+    await signIn(OWNER)
+    await expect(db.query(`select public.farm_row_count('rows-farm')`)).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await signIn(OTHER)
+    await expect(db.query(`select public.farm_row_count('rows-farm')`)).resolves.toBeTruthy()
+  })
+})

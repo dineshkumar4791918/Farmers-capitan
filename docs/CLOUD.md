@@ -141,6 +141,15 @@ row-level security so that even a direct query only ever shows an owner their
 own farms. `src/sync/sql.test.ts` runs the real SQL in an embedded Postgres and
 checks these rules on every test run.
 
+> **Applying a migration: do not paste it into the dashboard SQL editor.** The
+> editor scans submitted SQL for new tables so it can offer to enable row-level
+> security on them, and `select ... into <var>` inside a PL/pgSQL body looks to
+> it exactly like `SELECT ... INTO <table>`, which does create a table. It then
+> splices `ALTER TABLE <var> ENABLE ROW LEVEL SECURITY` into the middle of the
+> function body and the statement fails with `unterminated dollar-quoted
+string`. Use `psql "$SUPABASE_DB_URL" -f supabase/migrations/<file>.sql`, or
+> the Supabase CLI, or the management API — all three send the file verbatim.
+
 **Quotas** (`supabase/migrations/0008_quotas.sql`, proved in
 `src/sync/quotas.test.ts`). Signing in creates an account for any email that
 asks — which is exactly what makes an invited worker's first sign-in work — and
