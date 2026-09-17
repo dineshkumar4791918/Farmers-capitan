@@ -430,7 +430,7 @@ rather than an interface string:
   reload and hides every figure on Home; the welcome screen asks for nothing;
   the browser and wrap suites stay green in both languages.
 
-### 14. Four faults found on a real iPhone — in build
+### 14. Four faults found on a real iPhone — built, on main
 
 Reason: the owner opened the app on an iPhone on 2026-09-17 and found four
 things no simulation had caught. Two share one cause. Recorded with the
@@ -512,6 +512,16 @@ verified on the real server (owner and worker, both directions); item 6 passed
 its live offline check; items 7–9's cloud columns (`farms.health_schedules`,
 ration columns on `feed_items`) are applied on the Supabase project. Done lines
 verified by tests and browser checks in the build environment.
+
+Item 14 is merged. The root cause of the zoom was wider than the first
+diagnosis: the page font sat on `html`, so every `rem` token computed a
+sixteenth small and EVERY control in the app, including the form fields item 12
+pinned to 17 px, measured under 16 px. The scale is restored and a `max(16px,
+...)` floor now guards every control, with `e2e/no-zoom.spec.ts` failing the
+build if one drops below. The sheet had four separate geometry faults, fixed
+and pinned by `e2e/sheet-viewport.spec.ts`. A pen now stops counting an animal
+exited today without touching the costing functions. 385 unit tests, 44 browser
+tests.
 
 Item 13 is merged: Home answers the morning in order (feed, what is wrong or
 due, whether the feed will last, what is worth deciding), money on Home hides
