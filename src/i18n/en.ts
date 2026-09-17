@@ -673,6 +673,12 @@ export const en = {
     revokedTitle: 'No access to this farm',
     revokedBody:
       'The owner removed this phone from the farm, or the farm was deleted. Nothing more will sync. The records still on this phone can be removed now.',
+    usage: '{{used}} of {{max}} records used in the cloud.',
+    usageFull:
+      'This farm has reached the record limit. Nothing new will save to the cloud until some records are deleted. Editing and deleting still work.',
+    usageNear:
+      'This farm is close to the cloud record limit ({{used}} of {{max}}). Delete what is no longer needed, or ask for more room.',
+    tooManyFarms: 'This account already has as many farms as it may own. Delete one first.',
   },
   logs: {
     today: 'Today',

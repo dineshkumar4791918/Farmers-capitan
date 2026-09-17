@@ -7,7 +7,7 @@ import { Members } from '../components/Members'
 import { sendOtp, signOut, verifyOtp } from '../cloud/supabase'
 import type { CloudState } from '../hooks/useCloud'
 import { useToast } from '../hooks/useToast'
-import { RPC, type FarmMembership } from '../sync/contract'
+import { INSUFFICIENT_PRIVILEGE, RPC, USAGE_WARN_AT, type FarmMembership, type FarmUsage } from '../sync/contract'
 import { getEngine } from '../sync'
 import { useLinkedFarm, useSyncStatus } from '../sync/useSync'
 
@@ -21,6 +21,7 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [farms, setFarms] = useState<FarmMembership[] | null>(null)
+  const [usage, setUsage] = useState<(FarmUsage & { farmId: string }) | null>(null)
   const session = cloud.configured ? cloud.session : null
   const userId = session?.user.id
   const linked = useLinkedFarm(userId)
@@ -44,6 +45,30 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
     void refresh()
     return () => setFarms(null) // signed out: no farm list until the next sign-in has loaded one
   }, [userId, refresh])
+
+  // How full the farm is against the quotas of migration 0008, so the ceiling is a warning
+  // weeks ahead rather than a feed log that will not save one morning.
+  const linkedFarmId = linked?.farmId
+  useEffect(() => {
+    if (!linkedFarmId) return
+    let alive = true
+    void getEngine()
+      .api.rpc<FarmUsage>(RPC.farmUsage, { p_farm_id: linkedFarmId })
+      .then(
+        (u) => {
+          if (alive) setUsage({ ...u, farmId: linkedFarmId })
+        },
+        () => {
+          if (alive) setUsage(null)
+        },
+      )
+    return () => {
+      alive = false
+    }
+  }, [linkedFarmId, status.at])
+  // Carries its farm id rather than being cleared in the effect, so a figure from the farm this
+  // phone followed a moment ago can never be shown against the one it follows now.
+  const room = usage && usage.farmId === linkedFarmId ? usage : null
 
   if (!cloud.configured) {
     return (
@@ -82,7 +107,9 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
       await fn()
       if (done) toast(done)
     } catch (e) {
-      toast((e as { kind?: string }).kind === 'offline' ? t('cloud.offline') : t('sync.failed'))
+      const err = e as { kind?: string; message?: string }
+      const full = err.message?.includes(INSUFFICIENT_PRIVILEGE) && err.message.includes('already owns')
+      toast(full ? t('sync.tooManyFarms') : err.kind === 'offline' ? t('cloud.offline') : t('sync.failed'))
     } finally {
       setBusy(false)
     }
@@ -247,6 +274,18 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
               {status.rejected && (
                 <div className="small" style={{ marginTop: 6 }}>
                   {t('sync.rejected', { count: status.rejected.length })}
+                </div>
+              )}
+              {room && (
+                <div
+                  className={room.rows >= room.max_rows * USAGE_WARN_AT ? 'small neg' : 'muted small'}
+                  style={{ marginTop: 6 }}
+                >
+                  {room.rows >= room.max_rows
+                    ? t('sync.usageFull')
+                    : room.rows >= room.max_rows * USAGE_WARN_AT
+                      ? t('sync.usageNear', { used: room.rows, max: room.max_rows })
+                      : t('sync.usage', { used: room.rows, max: room.max_rows })}
                 </div>
               )}
               <button

@@ -55,6 +55,54 @@ language sql immutable set search_path = public as $$
   end
 $$;
 
+-- Quotas (migration 0008). Abuse ceilings, not product limits: sign-in creates an account
+-- for any email that asks, so nothing else stops one account from filling the project.
+create or replace function public.max_farms_per_owner() returns integer
+language sql immutable set search_path = public as $$ select 3 $$;
+
+create or replace function public.max_rows_per_farm() returns bigint
+language sql immutable set search_path = public as $$ select 250000::bigint $$;
+
+create or replace function public.max_pending_invites() returns integer
+language sql immutable set search_path = public as $$ select 50 $$;
+
+-- ---------------------------------------------------------------------------
+-- Usage
+-- ---------------------------------------------------------------------------
+
+-- Synced rows a farm holds, soft-deleted ones included: a tombstone is stored like any other
+-- row and this is a ceiling on storage, not on live animals. `farms` is left out; it is one row.
+create or replace function public.farm_row_count(p_farm_id text) returns bigint
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_table text;
+  v_n bigint;
+  v_total bigint := 0;
+begin
+  foreach v_table in array public.sync_tables() loop
+    if v_table = 'farms' then continue; end if;
+    execute format('select count(*) from public.%I where farm_id = $1', v_table) into v_n using p_farm_id;
+    v_total := v_total + v_n;
+  end loop;
+  return v_total;
+end $$;
+
+-- What the Cloud screen shows so a farm is warned long before it is refused.
+-- { rows, max_rows, farms, max_farms }
+create or replace function public.farm_usage(p_farm_id text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if public.my_role(p_farm_id) is null then
+    raise insufficient_privilege using message = 'insufficient_privilege: not a member of this farm';
+  end if;
+  return jsonb_build_object(
+    'rows', public.farm_row_count(p_farm_id),
+    'max_rows', public.max_rows_per_farm(),
+    'farms', (select count(*) from public.farm_members m join public.farms f on f.id = m.farm_id
+              where m.user_id = auth.uid() and m.role = 'owner' and f.deleted_at is null),
+    'max_farms', public.max_farms_per_owner());
+end $$;
+
 -- ---------------------------------------------------------------------------
 -- Membership
 -- ---------------------------------------------------------------------------
@@ -80,17 +128,26 @@ $$;
 
 -- Creates a farm from a farms row (snake_case keys, id optional) and makes the
 -- caller its owner. Returns the farm id. The first push then uploads the rows.
+-- Refuses once the caller already owns max_farms_per_owner() of them (migration 0008).
 create or replace function public.create_farm(p_farm jsonb) returns text
 language plpgsql security definer set search_path = public as $$
 declare
   v_uid uuid := auth.uid();
   v_id text;
+  v_owned integer;
 begin
   if v_uid is null then
     raise insufficient_privilege using message = 'insufficient_privilege: sign in first';
   end if;
   if p_farm is null or jsonb_typeof(p_farm) <> 'object' then
     raise exception 'create_farm: p_farm must be a JSON object';
+  end if;
+  select count(*) into v_owned
+  from public.farm_members m join public.farms f on f.id = m.farm_id
+  where m.user_id = v_uid and m.role = 'owner' and f.deleted_at is null;
+  if v_owned >= public.max_farms_per_owner() then
+    raise insufficient_privilege using message = format(
+      'insufficient_privilege: this account already owns %s farms, the most it may own', public.max_farms_per_owner());
   end if;
   v_id := coalesce(nullif(p_farm->>'id', ''), gen_random_uuid()::text);
   if exists (select 1 from public.farms where id = v_id) then
@@ -115,6 +172,7 @@ end $$;
 
 -- Owner only. Invites an email address; the invite is redeemed by accept_invites()
 -- once that person signs in. Re-inviting the same address replaces the pending invite.
+-- Refuses past max_pending_invites() outstanding ones (migration 0008).
 create or replace function public.invite_member(p_farm_id text, p_email text, p_role text default 'worker') returns uuid
 language plpgsql security definer set search_path = public as $$
 declare
@@ -131,6 +189,11 @@ begin
     raise exception 'invite_member: a valid email address is required';
   end if;
   delete from public.farm_invites where farm_id = p_farm_id and lower(email) = v_email and accepted_at is null;
+  if (select count(*) from public.farm_invites where farm_id = p_farm_id and accepted_at is null)
+     >= public.max_pending_invites() then
+    raise insufficient_privilege using message = format(
+      'insufficient_privilege: this farm already has %s invites waiting to be accepted', public.max_pending_invites());
+  end if;
   insert into public.farm_invites (farm_id, email, role, created_by)
   values (p_farm_id, v_email, p_role, auth.uid())
   returning id into v_id;
@@ -282,6 +345,10 @@ end $$;
 -- applied. A worker row with deleted_at set, or one that updates a row the worker
 -- did not create, is rejected (the rest of the push still applies).
 --
+-- A row that would take the farm past max_rows_per_farm() is rejected with reason
+-- 'farm is full' (migration 0008). Only inserts are refused; edits and deletes always
+-- apply, so a farm at the ceiling can still be corrected and cleaned up.
+--
 -- Returns { "applied": n, "rejected": [ { "table", "id", "reason" }, ... ] }.
 create or replace function public.push_changes(p_farm_id text, p_changes jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -304,6 +371,9 @@ declare
   v_client_updated_at timestamptz;
   v_applied integer := 0;
   v_rejected jsonb := '[]'::jsonb;
+  -- Null until this push's first insert; counted once then, and only if there is one.
+  v_rows_used bigint;
+  v_rows_max bigint := public.max_rows_per_farm();
 begin
   if v_role is null then
     raise insufficient_privilege using message = 'insufficient_privilege: not a member of this farm';
@@ -390,10 +460,18 @@ begin
         select array_agg(k) into v_cols from jsonb_object_keys(v_row) k;
 
         if v_existing_updated_at is null then
+          -- The row ceiling (migration 0008) applies to new rows only: an edit or a delete must
+          -- always land, or a full farm could never be corrected or cleaned up again.
+          if v_rows_used is null then v_rows_used := public.farm_row_count(p_farm_id); end if;
+          if v_table <> 'farms' and v_rows_used >= v_rows_max then
+            v_rejected := v_rejected || jsonb_build_object('table', v_table, 'id', v_id, 'reason', 'farm is full');
+            continue;
+          end if;
           execute format(
             'insert into public.%1$I (%2$s) select %2$s from jsonb_populate_record(null::public.%1$I, $1)',
             v_table, (select string_agg(quote_ident(c), ', ') from unnest(v_cols) c))
             using v_row;
+          v_rows_used := v_rows_used + 1;
         else
           -- Only the columns present in the row change; the trigger bumps updated_at.
           select coalesce(string_agg(format('%I = r.%I', c, c), ', '), 'id = r.id') into v_set

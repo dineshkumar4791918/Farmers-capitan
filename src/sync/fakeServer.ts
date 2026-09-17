@@ -13,6 +13,7 @@ import {
   WORKER_WRITABLE_TABLES,
   type FarmMembers,
   type FarmMembership,
+  type FarmUsage,
   type PulledRow,
   type PullResult,
   type PushChanges,
@@ -136,9 +137,26 @@ export class FakeServer {
         return this.pull(user, a.p_farm_id as string, (a.p_since as string | null) ?? null)
       case RPC.pushChanges:
         return this.push(user, a.p_farm_id as string, a.p_changes as PushChanges)
+      case RPC.farmUsage:
+        return this.farmUsage(user, a.p_farm_id as string)
       default:
         throw new Error(`unknown function ${name}`)
     }
+  }
+
+  /**
+   * The quota figures of migration 0008. The ceilings themselves are enforced by the real SQL
+   * and proved in quotas.test.ts; here the point is only that the client gets a shape it can
+   * render, so no screen test depends on a Postgres.
+   */
+  private farmUsage(user: FakeUser, farmId: string): FarmUsage {
+    const f = this.farm(farmId)
+    if (!f || !f.members.has(user.id)) {
+      throw new Error(`${INSUFFICIENT_PRIVILEGE}: not a member of this farm`)
+    }
+    const rows = SYNC_TABLES.filter((t) => t !== 'farms').reduce((n, t) => n + (f.tables.get(t)?.size ?? 0), 0)
+    const owned = [...this.farms.values()].filter((x) => x.members.get(user.id) === 'owner').length
+    return { rows, max_rows: 250_000, farms: owned, max_farms: 3 }
   }
 
   private myFarms(user: FakeUser): FarmMembership[] {

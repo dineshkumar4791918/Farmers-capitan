@@ -70,6 +70,7 @@ export const RPC = {
   deleteFarm: 'delete_farm',
   pullChanges: 'pull_changes',
   pushChanges: 'push_changes',
+  farmUsage: 'farm_usage',
 } as const
 
 /**
@@ -126,6 +127,7 @@ export interface PushRejection {
    * 'stale' (an equal or newer version is stored), 'deleted' (the stored row is soft-deleted
    * and this row is not: a delete is final), 'missing client_updated_at',
    * 'not created by caller' (worker editing someone else's row), 'workers cannot delete',
+   * 'farm is full' (the row ceiling of migration 0008; only new rows are refused),
    * 'unknown columns: ...', 'farm id mismatch', 'missing id', or the Postgres error text
    * for a row that failed a constraint. A rejection never aborts the other rows.
    */
@@ -177,3 +179,18 @@ export const PULL_OVERLAP_MS = 60_000
  * advances its cursor after each, so a run that dies mid-way resumes where it stopped.
  */
 export const PUSH_CHUNK_ROWS = 500
+
+/** farm_usage(p_farm_id): what the farm is using against the quotas of migration 0008. */
+export interface FarmUsage {
+  rows: number
+  max_rows: number
+  farms: number
+  max_farms: number
+}
+
+/**
+ * Fraction of the row ceiling at which the Cloud screen starts warning. A farm is refused new
+ * rows at the ceiling, and a farmer should hear about that weeks before it happens, not on the
+ * morning a feed log will not save.
+ */
+export const USAGE_WARN_AT = 0.8
