@@ -44,7 +44,7 @@ export default function Expenses({ s }: PageProps) {
                     <div className="title">
                       {t(`expenses.${e.category}`)} · {label(e)}
                     </div>
-                    <div className="meta">
+                    <div className="meta wrap2">
                       {dateShort(e.periodStart)} – {dateShort(e.periodEnd)}
                       {e.notes ? ` · ${e.notes}` : ''}
                     </div>

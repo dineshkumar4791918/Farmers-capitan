@@ -7,10 +7,11 @@ import {
   type SelectHTMLAttributes,
   type InputHTMLAttributes,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { dateDisplay, money } from '../lib/format'
-import { visibleBox, type VisibleBox } from '../lib/viewport'
+import { sheetGeometry, type SheetGeometry } from '../lib/viewport'
 
 /**
  * Icons a page header action can use. Same inline-SVG style as the tab bar: a 24-box
@@ -327,13 +328,30 @@ export function Money({ v, sign }: { v: number; sign?: boolean }) {
 /**
  * A bottom sheet for a quick log of four fields or fewer (item 12: anything bigger is a page).
  *
- * Keyboard safety. The on-screen keyboard does not shrink the window, so a `position: fixed;
- * inset: 0` backdrop keeps covering the strip the keyboard now hides and the action row ends up
- * behind it. When the VisualViewport API is there, the backdrop is pinned to the visible box
- * instead (lib/viewport.ts), which makes the sheet's `max-height: 92%` a share of what can
- * actually be seen and keeps Cancel and Save reachable; the focused field is then scrolled into
- * view. Without the API nothing is set and the stylesheet's `inset: 0` stands. The markup and
- * class names are unchanged: only an inline box is added to the existing backdrop element.
+ * Keyboard safety, rewritten in item 14 after the owner opened "Update rate" on an iPhone and got
+ * the sheet's handle and title at the top of the screen with the undimmed Home page below them,
+ * the rate field out of sight until the sheet was scrolled. Four things were wrong, and each is
+ * fixed here rather than papered over:
+ *
+ *  1. The overlay was rendered where the page put it, inside `.shell-main`, the app's one
+ *     scroller. A `position: fixed` descendant of a scrolling box is the classic iOS
+ *     misbehaviour — the overlay scrolls with the page instead of covering it — and the backdrop
+ *     also picked up a 12px top margin from `.stack > * + *`, which left a bright strip of page
+ *     above every sheet even in Chromium. It now goes through a portal onto `document.body`,
+ *     outside every scroller and every layout rule meant for a page's children.
+ *  2. The backdrop was sized to the visible box, so anything the box did not cover stayed bright.
+ *     It now starts at the top of the layout viewport and is never shorter than it, whatever the
+ *     VisualViewport reports (lib/viewport.ts). Too tall costs nothing — the extra is off screen.
+ *  3. `max-height: 92%` was a share of the backdrop, and the backdrop was a share of the window.
+ *     The cap is now 92% of the VISIBLE box in pixels, and the sheet is pushed up off the
+ *     backdrop's bottom edge until it rests on the bottom of that box.
+ *  4. The action row could scroll out of reach. `.sheet > .btn-row:last-child` is sticky in
+ *     styles.css, so Cancel and Save are on screen the moment the sheet opens however tall it is.
+ *
+ * The three orders the owner can do this in all end in the same place, because the geometry is
+ * recomputed from `visualViewport` on every resize and scroll it reports: sheet first then
+ * keyboard, keyboard first then sheet, and the keyboard closing with the sheet still open (the
+ * geometry goes back to null and the stylesheet's `inset: 0` takes over again).
  */
 export function Sheet({
   open,
@@ -346,7 +364,7 @@ export function Sheet({
   title?: string
   children: ReactNode
 }) {
-  const [box, setBox] = useState<VisibleBox | null>(null)
+  const [geo, setGeo] = useState<SheetGeometry | null>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
@@ -361,57 +379,74 @@ export function Sheet({
     }
   }, [open, onClose])
 
+  // The visible box, kept in step with the keyboard. iOS reports the keyboard as a `resize` of
+  // the visual viewport and its own shifting of that viewport as a `scroll`, and both change
+  // where the bottom of the visible box is, so both are listened for.
   useEffect(() => {
     if (!open) return
     const vv = window.visualViewport
-    const sync = () => setBox(visibleBox(vv, window.innerHeight))
+    const sync = () => setGeo(sheetGeometry(vv, window.innerHeight))
     sync()
     vv?.addEventListener('resize', sync)
     vv?.addEventListener('scroll', sync)
     window.addEventListener('resize', sync)
+    window.addEventListener('scroll', sync)
     return () => {
       vv?.removeEventListener('resize', sync)
       vv?.removeEventListener('scroll', sync)
       window.removeEventListener('resize', sync)
-      setBox(null)
+      window.removeEventListener('scroll', sync)
+      setGeo(null)
     }
   }, [open])
 
-  // The keyboard opens a frame or two after the focus, so the scroll waits for the box to settle.
+  // The keyboard opens a frame or two after the focus, so the scroll waits for the box to settle,
+  // and re-reads the geometry at the same time in case the browser reported no event of its own.
   useEffect(() => {
     if (!open) return
     const el = sheetRef.current
     if (!el) return
+    let timer = 0
     const onFocus = (e: FocusEvent) => {
       const target = e.target
       if (!(target instanceof HTMLElement)) return
-      const id = window.setTimeout(() => target.scrollIntoView({ block: 'nearest' }), 150)
-      el.dataset.scrollTimer = String(id)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        setGeo(sheetGeometry(window.visualViewport, window.innerHeight))
+        target.scrollIntoView({ block: 'nearest' })
+      }, 150)
     }
     el.addEventListener('focusin', onFocus)
     return () => {
       el.removeEventListener('focusin', onFocus)
-      if (el.dataset.scrollTimer) window.clearTimeout(Number(el.dataset.scrollTimer))
+      window.clearTimeout(timer)
     }
   }, [open])
 
   if (!open) return null
-  return (
+  return createPortal(
     // The backdrop only relays taps on itself; Escape is handled above, so it needs no key handler.
     <div
       className="sheet-back"
       role="presentation"
-      style={box ? { top: box.top, height: box.height, bottom: 'auto' } : undefined}
+      style={geo ? { top: 0, height: geo.backdropHeight, bottom: 'auto' } : undefined}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="sheet" role="dialog" aria-modal="true" ref={sheetRef}>
+      <div
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        ref={sheetRef}
+        style={geo ? { marginBottom: geo.sheetBottom, maxHeight: geo.sheetMaxHeight } : undefined}
+      >
         <div className="handle" />
         {title && <h2>{title}</h2>}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

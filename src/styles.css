@@ -15,7 +15,14 @@
   /* Type scale (item 12). One scale for the whole app; rem stays 16px-based, so
      13 / 15 / 17 / 22 px. The body sits at --fs-sm so more fits on a 360 px phone;
      form controls stay at --fs-md (17px) because anything under 16px makes iOS
-     Safari zoom the page when a field takes focus. */
+     Safari zoom the page when a field takes focus.
+
+     Item 14: "rem stays 16px-based" was not true. `html` itself carried the body
+     font, so 1rem became 15px and the whole scale shrank a sixteenth — 12.19 /
+     14.06 / 15.94 / 20.63. That put EVERY form control at 15.94px, under the 16px
+     threshold, which is why the owner's iPhone zoomed on any field and not only on
+     the search box. `html` is back at the browser default below and the body font
+     is set on `body` alone, so the four numbers are the four numbers again. */
   --fs-xs: 0.8125rem;
   --fs-sm: 0.9375rem;
   --fs-md: 1.0625rem;
@@ -40,6 +47,14 @@ body {
   padding: 0;
   background: var(--bg);
   color: var(--ink);
+}
+/* The rem base. Nothing is painted from the root element's own font, so it exists only to say
+   what one rem is worth: the browser default, which is 16px unless the reader has changed it.
+   The page font goes on `body`, never here — see the note on the type scale above. */
+html {
+  font-size: 100%;
+}
+body {
   font:
     var(--fs-sm) / 1.4 system-ui,
     -apple-system,
@@ -85,6 +100,33 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+/* The 16px floor (item 14, faults 2 and 4, which are one fault).
+
+   iOS Safari zooms the visual viewport to any focused control whose COMPUTED font-size is under
+   16px, and blows the layout sideways doing it: the owner's screenshot showed the Animals title
+   indented, the search box past the right edge and the money column cut to "-₹6,0". Item 12 knew
+   this and pinned `.field` controls, but a floor stated once at one call site is a floor the next
+   control misses — and two did, the Animals search box wearing `.chip` and the Today date chip in
+   `.day-row`, while the rem bug above quietly took the `.field` controls under it as well.
+
+   So the floor is declared here, on the element selectors themselves, and `max()` keeps it a
+   floor rather than an override: a control takes the larger of 16px and whatever it would
+   otherwise inherit (`1em` is the parent's size, which is what `font: inherit` above gives it).
+   Anything that sets an explicit size on a control has to wrap it the same way — `max(16px, …)`
+   — and e2e/no-zoom.spec.ts walks every route and every sheet and fails the build naming any
+   control that computes under 16px, so a new one cannot slip through unnoticed.
+
+   If a control ever has to LOOK smaller than 16px, it still declares 16px and shrinks visually:
+   `font-size: 16px; transform: scale(0.875); transform-origin: left center;` with the width
+   divided by the same factor. WebKit reads the computed size, not the painted one, so the zoom
+   stays away. Nothing in the app needs that today — every control here is a full-width field, a
+   grid cell or a pill with room to spare, and the pixel each gained cost no density. */
+input,
+select,
+textarea,
+[contenteditable]:not([contenteditable='false']) {
+  font-size: max(16px, 1em);
 }
 h1,
 h2,
@@ -446,7 +488,7 @@ h3 {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--card);
-  font-size: var(--fs-md);
+  font-size: max(16px, var(--fs-md));
 }
 .field textarea {
   min-height: 70px;
@@ -507,6 +549,15 @@ h3 {
   border: 1px solid var(--line);
   background: var(--card);
   font-size: var(--fs-sm);
+}
+/* A chip is a 15px pill, and the Animals search box wears one for its shape (item 14). A pill
+   that takes typing may not be 15px, so a control wearing this class takes the floor instead:
+   `.chip` outranks the bare element selector above, which is exactly how the search box was
+   missed in item 12. */
+input.chip,
+select.chip,
+textarea.chip {
+  font-size: max(16px, var(--fs-sm));
 }
 .chip.on {
   background: var(--green);
@@ -610,6 +661,20 @@ h3 {
   padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
   max-width: 640px;
   margin: 0 auto;
+}
+/* The action row of a sheet stays on screen (item 14, fault 1). A sheet taller than the space the
+   keyboard leaves scrolls, and Cancel and Save used to scroll away with it; sticking the last row
+   to the foot of the sheet's own scroller keeps them reachable from the moment it opens, whatever
+   is above them. The offset equals the sheet's own bottom padding, so the stuck position and the
+   resting position at the end of the scroll are the same place and nothing jumps, and the
+   home-indicator inset stays clear underneath. */
+.sheet > .btn-row:last-child {
+  position: sticky;
+  bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+  z-index: 1;
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-2);
+  background: var(--bg);
 }
 .sheet .handle {
   width: 40px;
@@ -1020,7 +1085,8 @@ h3 {
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--card);
-  font-size: var(--fs-sm);
+  /* A date chip, but a control: the 16px floor wins over the chip row's 15px (item 14). */
+  font-size: max(16px, var(--fs-sm));
 }
 .day-row input[type='date'].on {
   border-color: var(--green);
