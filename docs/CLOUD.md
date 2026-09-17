@@ -141,6 +141,33 @@ row-level security so that even a direct query only ever shows an owner their
 own farms. `src/sync/sql.test.ts` runs the real SQL in an embedded Postgres and
 checks these rules on every test run.
 
+**Quotas** (`supabase/migrations/0008_quotas.sql`, proved in
+`src/sync/quotas.test.ts`). Signing in creates an account for any email that
+asks — which is exactly what makes an invited worker's first sign-in work — and
+the publishable key ships in the bundle, so anyone who finds the app can reach
+`create_farm` and `push_changes`. Three ceilings stop one of them filling a
+500 MB project:
+
+|                         | limit               | what happens at it                                                                                          |
+| ----------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `max_farms_per_owner()` | 3 farms per account | `create_farm` refuses; the app says so                                                                      |
+| `max_rows_per_farm()`   | 250 000 synced rows | new rows are rejected with `farm is full`; **edits and deletes still apply**, so the farm can be cleaned up |
+| `max_pending_invites()` | 50 outstanding      | `invite_member` refuses                                                                                     |
+
+They are abuse ceilings, not product limits: a real smallholding with three
+years of daily logs is around 50 000 rows, and `farm_usage()` warns the owner
+on the Cloud screen from four fifths of the row ceiling. What they do **not**
+limit is how many accounts exist; that is Supabase's own auth rate limiting,
+and an allowlist in `create_farm` if it is ever needed.
+
+**Crash reports** (`supabase/migrations/0009_error_reports.sql`). Off until a
+farmer switches them on in More → Privacy. `report_error()` is the only way in:
+members only, every field truncated, 20 entries a call and 100 a day per user.
+Rows are deleted after 30 days by `purge_error_reports()`, which the nightly
+backup job calls, and with the farm when the farm goes. Only the farm's owner
+can read them: `select at, version, screen, message from public.error_reports
+order by received_at desc limit 50` in the SQL editor.
+
 ## Keeping the free project alive and backed up
 
 The project is on Supabase's free tier: **paused after seven days without API
@@ -155,16 +182,32 @@ tab) cover both; a red run is GitHub's email to the owner that something is wron
   installs `pg_dump` 17 (the project's Postgres major), dumps the `public`
   schema (tables, rows, policies, triggers, functions) and the rows of
   `auth.users` (ids and emails, so memberships survive a restore), checks both
-  with `pg_restore --list`, and keeps them 30 days as the run's artifact
+  with `pg_restore --list`, **encrypts them** with `BACKUP_PASSPHRASE`
+  (AES-256), and keeps them 30 days as the run's artifact
   `farmers-captain-db-<date>`. Not backed up: sessions, auth settings, email
   templates, SMTP and rate limits (all in the dashboard).
+- **Restore the backup into an empty Postgres** (the second job of the same
+  workflow): decrypts what was just uploaded, loads it into a fresh Postgres 17
+  and checks the app came back — the tables, the policies, every function by
+  name, that not one table lost row-level security, and that the restored
+  database answers `pull_changes` for a real owner. A backup nobody has
+  restored is a hope; this is the thing that makes it a backup.
 
-**One-time: add the secret.** In the Supabase dashboard click **Connect** (top
+**One-time: add two secrets.** In the Supabase dashboard click **Connect** (top
 bar), choose **Session pooler**, copy the connection string and replace
 `[YOUR-PASSWORD]` with the database password (Project Settings → Database →
 Reset if forgotten). In GitHub go to **Settings → Secrets and variables →
 Actions → New repository secret**, name `SUPABASE_DB_URL`, paste, save. Never
-commit it. The backup fails with a clear message until the secret exists.
+commit it.
+
+Then a second one, `BACKUP_PASSPHRASE`: `openssl rand -base64 32`. The dump
+holds every farm's records and the email address of every account, so it is not
+uploaded in the clear, and the job refuses to run without this rather than
+doing so quietly. **Keep a copy somewhere other than this repository** — a
+password manager, written down at home. Without it the archives cannot be read,
+and nobody can reset it for you.
+
+The backup fails with a clear message until both secrets exist.
 
 **Run by hand:** Actions → the workflow → **Run workflow**. Do it once after
 adding the secret and check the run is green with the artifact listed at the
@@ -179,15 +222,22 @@ for 90 days is deleted, which is what the nightly dump is for.
 
 **Restore a dump into a fresh project** (the same steps repair a damaged one):
 
-1. Download the artifact from the run page and unzip it. Create the project
-   (region ap-south-1), apply `supabase/migrations/*.sql` in order once so
-   the `public` schema and extensions exist, and copy its Session pooler
-   string into `NEW_DB_URL`.
+1. Download the artifact from the run page, unzip it, and decrypt each file:
+   `gpg --batch --passphrase "$BACKUP_PASSPHRASE" -o farmers-captain-<date>.dump
+-d farmers-captain-<date>.dump.gpg` (and the same for the `-auth-users` file).
+   Create the project (region ap-south-1), apply `supabase/migrations/*.sql` in
+   order once so the `public` schema and extensions exist, and copy its Session
+   pooler string into `NEW_DB_URL`.
 2. Users first, so the ids that `farm_members.user_id` and `created_by` point
    at exist: `pg_restore --data-only --no-owner --dbname "$NEW_DB_URL"
 farmers-captain-<date>-auth-users.dump`.
 3. Data: `pg_restore --clean --if-exists --no-owner --dbname "$NEW_DB_URL"
 farmers-captain-<date>.dump`. "does not exist, skipping" notices are fine.
+   Restoring into a database that has never been touched instead? The dump
+   carries `create schema public` and every new database already has one, so
+   run `drop schema if exists public cascade` first or the restore stops on its
+   first statement. (This is why step 1 applies the migrations: the `--clean`
+   above then has something to clean.)
 4. Re-run `supabase/functions.sql` and `supabase/grants.sql` (the readable
    snapshot; the dump carries no grants) in the SQL editor, then redo the
    dashboard settings in "One-time setup" and the email template above.

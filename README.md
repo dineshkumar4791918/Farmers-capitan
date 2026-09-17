@@ -66,7 +66,32 @@ npm run release -- patch|minor|major   # bump, move CHANGELOG "Unreleased", comm
 The CI workflow (`.github/workflows/ci.yml`) runs typecheck, lint, format
 check, unit tests, build and the browser tests on every push and pull request.
 Dependabot opens grouped weekly updates. Response headers, including the
-content security policy, live in `vercel.json`.
+content security policy, live in `vercel.json`; the same policy is written into
+the built `index.html` by `vite.config.ts`, because nothing sends headers inside
+the Capacitor Android WebView.
+
+Two scheduled workflows need repository secrets, and say so when they are
+missing: `SUPABASE_DB_URL` and `BACKUP_PASSPHRASE` for the nightly encrypted
+backup and its restore drill ([docs/CLOUD.md](docs/CLOUD.md)). The keep-alive
+job also checks that the production URL is still serving the app.
+
+## Scale
+
+Screens read a 120-day window of the log tables; the herd, the feed purchases
+and the expenses are small enough to load whole (`src/db/loaders.ts`). The four
+screens that show a lifetime figure — the animals list, reports, and the animal
+and batch pages — read the whole history themselves and say so while it loads,
+because an animal's profit is every log it ever had and a windowed one would be
+quietly wrong. The types enforce it: `computeFarm` takes a `FullSnapshot` and a
+`WindowedSnapshot` is not assignable to one.
+
+`src/db/scale.test.ts` holds the ceiling to a farm of 300 animals and three
+years of daily logging, and fails the build if a screen starts reading the whole
+history again.
+
+## Licence
+
+Proprietary, all rights reserved: see [LICENSE](LICENSE).
 
 ## Deploy
 

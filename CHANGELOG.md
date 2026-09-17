@@ -7,8 +7,53 @@ moves the Unreleased section under a new version and tags it.
 
 ## Unreleased
 
+### Security
+
+- Signing out of a cloud farm now takes the farm off the phone with it. Before,
+  the rows and the local role stayed in IndexedDB and neither is tied to who is
+  signed in, so the next account to sign in on a shared phone opened the
+  previous farm with its prices, costs and market rates. The warning names how
+  many changes have not reached the cloud yet, and "Sync and sign out" is there
+  while any are waiting. A farm that was never linked exists nowhere else, so
+  signing out leaves it alone.
+- "Remove this farm from this phone", and a phone whose membership the owner
+  withdrew now stops asking. It used to keep the herd and retry the server
+  every five minutes for ever; a refusal now stops the triggers for good and
+  the screen says the access is gone and offers to clear the phone.
+- Quotas on the server (migration 0008): three farms per account, 250 000 rows
+  per farm and fifty outstanding invites. Sign-in creates an account for any
+  email that asks — which is what makes an invited worker's first sign-in work
+  — so nothing else stopped one account from filling a free project. Only new
+  rows meet the row ceiling; edits and deletes always apply, so a full farm can
+  still be corrected and cleaned up.
+- The nightly database backup is encrypted (AES-256, `BACKUP_PASSPHRASE`) and
+  the job refuses to run without the secret rather than uploading every farm's
+  records and every account's email address in the clear.
+- "Delete all data on this phone" now clears the error buffer too. Every other
+  key it removed is prefixed `fc:` and that one is `fc.errors`, so the redacted
+  crash text was being left behind.
+- A content security policy is written into the built `index.html`, so the
+  Capacitor Android build is covered as well; `vercel.json` only sends headers
+  to the web app.
+
 ### Added
 
+- Opt-in automatic crash reports (More → Privacy, off until switched on). The
+  same redacted text the emailed report carries — the last error messages, the
+  app version, the browser and the language, with no farm, animal, price or
+  email address in it — goes up with the next sync, so a crash can be fixed
+  without the farmer having to write about it. Kept 30 days, readable only by
+  the farm's owner, deleted with the farm (migration 0009).
+- A nightly restore drill: the backup just taken is decrypted, loaded into an
+  empty Postgres and checked — the tables, the policies, every function by
+  name, that no table lost row-level security, and that the restored database
+  answers `pull_changes` for a real owner.
+- The keep-alive job now also asks the production URL for the app shell, so a
+  broken deployment is noticed by something other than a farmer opening a white
+  screen.
+- A three-year load test (300 animals, 24 112 log rows) that fails the build if
+  a screen starts reading the whole history again.
+- LICENSE: all rights reserved, stated rather than implied.
 - Daily-use fixes: Today tab date row (Today, Yesterday, any date) with the same
   edit and delete; farm-level settings and pens are owner-only, a worker sees
   them read-only (plan item 7).
@@ -35,6 +80,19 @@ moves the Unreleased section under a new version and tags it.
 
 ### Changed
 
+- Screens read a 120-day window of logs instead of every row of every table,
+  and the whole farm is no longer recomputed on every route and every change.
+  The herd, the purchases and the expenses are still loaded whole; the four log
+  tables are windowed. The four screens that show a lifetime figure — the
+  animals list, reports, and the animal and batch pages — read the whole
+  history themselves and say they are working while it loads. Feed stock, which
+  no window can answer, is streamed off the feed indexes instead. The types
+  make computing a lifetime figure from a window a compile error.
+- Home's money tile reads nothing until the figures are actually shown, and its
+  "Worth a look" card waits for the phone to be idle, so the morning's first
+  three answers draw without waiting on either.
+- The Cloud screen shows how much of the row quota the farm is using, and warns
+  from four fifths of it.
 - The demo farm is built in the chosen language: pen, feed, batch, breed and
   note text now reads in Tamil for a Tamil farmer, with the same ids, dates and
   numbers as before.

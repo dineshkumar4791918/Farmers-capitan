@@ -486,24 +486,72 @@ Three reviews ran against items 1–9 after the backlog emptied. What they fixed
   pen, animal or feed item deleted meanwhile lands and shows as "?"; a log
   against a deleted ration is priced 0 and left out of the feed-usage report.
   Likely once pens get deleted while a worker is offline.
-- **Off-boarding a worker** (hardening #2). A removed worker's phone keeps the
-  herd data and retries sync every 5 minutes with a "No access" line. Needs a
-  "Leave this farm" action that stops the scheduler and wipes.
-- **Shared phone, second account** (hardening #3). Sign-out leaves the farm on
-  the phone, so another account signing in sees it, money included. Policy
-  decision: wipe on sign-out of a linked farm, or require Open on this phone.
 - **Ration cost rules** (review of item 9). Editing a recipe changes past logs'
   dry kg and stock but not their cost; an owner's ration log before its grain
   was bought stays at cost 0; an owner correcting a worker's log re-prices it
   at today's average. Decide and document after real use.
 - Persist carried push rejections across app restarts; last-owner rule;
   chunked pull for very large farms.
+- **The last lifetime scan.** Feed stock is streamed off the feed indexes
+  rather than held in memory, but it still reads every feed log: 98 ms on the
+  three-year farm of `src/db/scale.test.ts`. It holds no rows and never blocks
+  a tap, and it is the next thing to watch.
 - **Ration preparation batches and spoilage** (follow-on to item 9).
 - Cull / buy-again ranking by source and breed.
 - Ration comparison: gain per rupee across pens.
 - Monthly money alerts (feed price creep, mortality losses).
 - Photos in backups and cloud.
 - Layer and dairy specific screens.
+
+### Production review (2026-09-17)
+
+A review against production-grade asked what would actually go wrong, rather
+than what was unfinished. Everything below is built and on the branch.
+
+- **A shared phone handed the next account the last one's farm.** Signing out
+  called Supabase and nothing else; the rows and the local role stayed in
+  IndexedDB and neither is tied to who is signed in. Signing out of a linked
+  farm now takes the farm with it, after saying so and naming the changes that
+  have not reached the cloud. Was hardening #3.
+- **A removed worker kept everything and asked for ever.** A refused
+  membership now stops the sync triggers for good, and the screen offers to
+  clear the phone. "Remove this farm from this phone" is there for anyone
+  linked. Was hardening #2.
+- **Nothing capped one account.** Quotas in migration 0008: three farms per
+  account, 250 000 rows per farm, fifty outstanding invites. Only new rows meet
+  the row ceiling, so a full farm can still be corrected.
+- **Nobody heard about a crash.** Opt-in automatic reports (migration 0009) of
+  the same redacted text the emailed report carried, kept 30 days, readable
+  only by the farm's owner. The keep-alive job also asks the production URL for
+  the app shell now.
+- **The backup was plaintext and had never been restored.** Encrypted with a
+  required passphrase, and a second CI job restores it nightly into an empty
+  Postgres and checks the app came back, down to no table having lost
+  row-level security. Rehearsing that against a real Postgres found two faults
+  in the job itself before it ever ran.
+- **Every screen read the whole farm.** A 120-day window now; the four screens
+  that show a lifetime figure read the history themselves, feed stock is
+  streamed off the indexes, and the types make computing a lifetime figure from
+  a window a compile error. `src/db/scale.test.ts` holds the ceiling at 300
+  animals and three years.
+- Four smaller faults: the service worker was registered twice, `<html lang>`
+  stayed `en` for a returning Tamil reader, the Capacitor build had no content
+  security policy, and "Delete all data on this phone" walked past the
+  `fc.errors` buffer. Plus a LICENSE, which a repository without one does not
+  have by default.
+
+Still the owner's to do, and not doable from the code:
+
+1. **Protect `main`** so it merges only on green CI (the four job names are
+   "Typecheck, lint, format", "Unit tests", "Build", "Browser tests").
+2. **Add the two repository secrets**, `SUPABASE_DB_URL` and the new
+   `BACKUP_PASSPHRASE`, and keep a copy of the passphrase away from the
+   repository — without it the archives cannot be read.
+3. **Apply migrations 0008 and 0009** to the Supabase project (SQL editor, in
+   order), or the quotas and the crash reports exist only in the repository.
+4. **Cut the first release.** Everything is still under "Unreleased" at 0.1.0
+   with no tag, so a rollback today means finding an older Vercel deployment
+   rather than a version.
 
 ## Status (2026-09-16)
 
