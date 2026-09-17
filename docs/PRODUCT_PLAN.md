@@ -370,7 +370,7 @@ animal.
   Save visible; adding an animal with an entry weight shows daily gain from the
   next weight log; the 22 browser tests and the unit suite stay green.
 
-### 13. The morning screen and the welcome — in build
+### 13. The morning screen and the welcome — built, on main
 
 Reason: Home was ordered by today's work in item 12, but it still shows four
 competing decision cards, an unbounded health-due list and money the owner may
@@ -483,6 +483,13 @@ verified on the real server (owner and worker, both directions); item 6 passed
 its live offline check; items 7–9's cloud columns (`farms.health_schedules`,
 ration columns on `feed_items`) are applied on the Supabase project. Done lines
 verified by tests and browser checks in the build environment.
+
+Item 13 is merged: Home answers the morning in order (feed, what is wrong or
+due, whether the feed will last, what is worth deciding), money on Home hides
+and unhides with the choice remembered, the first screen is a welcome that asks
+for nothing, and Tamil is complete to the data layer (first-run language
+choice, Tamil demo farm, translated built-in schedule and curve names, Tamil
+month axis, one spelling of kg). 367 unit tests, 35 browser tests.
 
 Item 12 (UI to production grade) is merged: one type and spacing scale, no
 wrapped button or title in either language (guarded by `e2e/no-wrap.spec.ts`),
