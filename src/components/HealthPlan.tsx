@@ -5,8 +5,21 @@ import type { Snapshot } from '../calc/snapshot'
 import type { DueItem } from '../calc/health'
 import { healthPlanFor, schedulesFor } from '../calc/healthSchedule'
 import type { TargetType } from '../db/types'
+import type { Translate } from '../i18n'
 import { dateShort } from '../lib/format'
 import { healthLogPath } from './HealthFields'
+
+/**
+ * "28 days late", "Today" or "in 3 days": the figure that decides whether the farmer acts today.
+ * Shared with Home's due card (item 13) so the two lists read the same.
+ */
+export function dueText(t: Translate, d: DueItem): string {
+  return d.status === 'overdue'
+    ? `${-d.daysLeft} ${t('health.daysLate')}`
+    : d.status === 'today'
+      ? t('health.today')
+      : `${t('health.inDays')} ${d.daysLeft} ${t('common.days')}`
+}
 
 /**
  * "Health plan" card on an animal or batch page: what the species schedule and manual reminders
@@ -26,12 +39,6 @@ export function HealthPlanCard({ s, target }: { s: Snapshot; target: { type: 'an
   if (!row || !active) return null
   const hasRows = schedulesFor(s.farm).some((r) => r.species === row.species)
   if (!hasRows && items.length === 0) return null
-  const dueText = (d: DueItem) =>
-    d.status === 'overdue'
-      ? `${-d.daysLeft} ${t('health.daysLate')}`
-      : d.status === 'today'
-        ? t('health.today')
-        : `${t('health.inDays')} ${d.daysLeft} ${t('common.days')}`
   const logTarget: { type: TargetType; id: string } = target
   return (
     <div className="card pad0 plan-card">
@@ -51,7 +58,7 @@ export function HealthPlanCard({ s, target }: { s: Snapshot; target: { type: 'an
                 <div className="title">{d.log.name}</div>
                 {/* Same two-line shape as Home's Health due card. */}
                 <div className="meta two-line">
-                  <span className={'lead' + (d.status === 'soon' ? '' : ' neg')}>{dueText(d)}</span>
+                  <span className={'lead' + (d.status === 'soon' ? '' : ' neg')}>{dueText(t, d)}</span>
                   <span className="rest">
                     {t(`health.${d.log.type}`)} · {dateShort(d.dueDate)}
                     {d.source === 'log' && <span className="plan-src">{t('schedule.reminder')}</span>}

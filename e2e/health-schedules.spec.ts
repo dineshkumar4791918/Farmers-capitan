@@ -16,7 +16,18 @@ test('Home lists the default schedule items and Done clears one', async ({ page 
   await page.goto('/')
   const due = page.locator('.card', { hasText: 'Health due' })
   await expect(due).toContainText('Health due (5)') // PPR, enterotoxaemia, deworming, ND Lasota, IBD
-  // The meta line is two lines since item 12: how late it is leads, then the kind and the date.
+  // Item 13: the card is the two most urgent items and a count, not the whole list — seventeen
+  // rows on the demo farm pushed everything else off the morning screen. The two most overdue
+  // (deworming at day 30, enterotoxaemia at day 90) are what a 118-day-old goat leads with.
+  await expect(due.locator('li')).toHaveCount(2)
+  await expect(due).toContainText(/G-1 · Deworming[\s\S]*88 days late/)
+  await expect(due).toContainText(/G-1 · Enterotoxaemia[\s\S]*28 days late[\s\S]*Vaccine/)
+  await expect(due).not.toContainText('PPR')
+
+  // The count opens the rest in place; the meta line is two lines since item 12: how late it is
+  // leads, then the kind and the date.
+  await due.getByRole('button', { name: 'Show all (5)' }).click()
+  await expect(due.locator('li')).toHaveCount(5)
   await expect(due).toContainText(/G-1 · PPR[\s\S]*in 2 days[\s\S]*Vaccine/)
   await expect(due).toContainText(/G-1 · Enterotoxaemia[\s\S]*days late/)
   await expect(due).toContainText(/Lot 3 · ND Lasota[\s\S]*Today[\s\S]*Vaccine/)
@@ -32,6 +43,7 @@ test('Home lists the default schedule items and Done clears one', async ({ page 
   await saveButton(form).click()
   await page.waitForURL(/\/$/)
   await expect(due).toContainText('Health due (4)')
+  await due.getByRole('button', { name: 'Show all (4)' }).click() // the whole list, not just the two shown
   await expect(due).not.toContainText('PPR')
 })
 
