@@ -540,15 +540,27 @@ than what was unfinished. Everything below is built and on the branch.
   `fc.errors` buffer. Plus a LICENSE, which a repository without one does not
   have by default.
 
-Still the owner's to do, and not doable from the code:
+Settled on 2026-09-17, in this order:
 
-1. **Protect `main`** so it merges only on green CI (the four job names are
-   "Typecheck, lint, format", "Unit tests", "Build", "Browser tests").
-2. **Add the two repository secrets**, `SUPABASE_DB_URL` and the new
-   `BACKUP_PASSPHRASE`, and keep a copy of the passphrase away from the
-   repository — without it the archives cannot be read.
-3. **Apply migrations 0008 and 0009** to the Supabase project (SQL editor, in
-   order), or the quotas and the crash reports exist only in the repository.
+1. **Migrations 0008, 0009 and 0010 are applied** to the farmers-captain
+   project and verified there: 18 tables, none without row-level security,
+   every ceiling reading what the tests assert, and `ping` the only function an
+   anonymous caller can execute.
+2. **`BACKUP_PASSPHRASE` is set**, and the nightly backup has run green end to
+   end: encrypted, decrypted, restored into an empty Postgres, and the restored
+   database answered `pull_changes` for the real owner with the real farm.
+3. **Protecting `main` is not available on this repository.** Rulesets and
+   branch protection need GitHub Pro on a private repository; the API answers
+   "Upgrade to GitHub Pro or make this repository public to enable this
+   feature". Deferred until the plan changes or the repository goes public.
+
+   What that leaves: CI still runs on every push and every pull request, and a
+   red run still emails the owner — nothing stops a push to `main` that has not
+   passed, and `main` deploys to production on push. Until the plan changes the
+   guard is the habit of working on a branch and merging only on green, not the
+   repository. A `pre-push` hook that runs the checks locally would be a real
+   substitute if the habit proves not to be one.
+
 4. **Cut the first release.** Everything is still under "Unreleased" at 0.1.0
    with no tag, so a rollback today means finding an older Vercel deployment
    rather than a version.
@@ -606,9 +618,9 @@ chart.
 
 Open on the owner's side:
 
-- Item 11: protect `main` in the repository settings so it merges only when
-  the CI workflow passes (the check names are the CI jobs: "Typecheck, lint,
-  format", "Unit tests", "Build", "Browser tests").
+- Item 11: protecting `main` so it merges only on green CI needs GitHub Pro on
+  a private repository, so it is deferred rather than open (see the production
+  review above).
 
 - Item 5: watch one person who has never seen the app set up a farm and log a
   feed session without asking a question.
