@@ -430,6 +430,35 @@ rather than an interface string:
   reload and hides every figure on Home; the welcome screen asks for nothing;
   the browser and wrap suites stay green in both languages.
 
+### 14. Four faults found on a real iPhone — in build
+
+Reason: the owner opened the app on an iPhone on 2026-09-17 and found four
+things no simulation had caught. Two share one cause. Recorded with the
+screenshots they came from.
+
+1. **A bottom sheet opens with its body out of view.** Tapping "Update rate"
+   shows the sheet's title and nothing else until it is scrolled, and the page
+   behind is visible below it rather than a dimmed backdrop. The same for every
+   remaining sheet. The keyboard-safe sizing added in item 12 uses the
+   VisualViewport API; on a real iPhone the box it computes is wrong, so the
+   sheet is neither full height nor anchored to the visible bottom.
+2. **The page scrolls sideways once the keyboard opens**, leaving the title
+   indented and the money column cut off at the right edge.
+3. **An exited animal still counts in its pen.** `countOn` returns 0 only for
+   dates strictly after `lastDayOnFarm`, so an animal sold today still counts
+   today. Needs confirming against what the owner saw before deciding whether
+   that rule or the write path is at fault.
+4. **Tapping Search zooms the whole app in.** Same cause as 2: iOS Safari zooms
+   to any focused control whose font is under 16 px, and the search box is
+   styled as a chip at 15 px. Form fields were pinned to 17 px in item 12 for
+   exactly this reason, but only `.field` controls were covered.
+
+- Done when: every sheet opens with its first field and its Save visible on an
+  iPhone with the keyboard up; no control anywhere in the app is under 16 px and
+  a test proves it; no page scrolls sideways with the keyboard open; an animal
+  exited today no longer counts in its pen, with a unit test; and the browser
+  and wrap suites stay green in both languages.
+
 ### Hardening pass (2026-09-16) — merged to main
 
 Three reviews ran against items 1–9 after the backlog emptied. What they fixed:
