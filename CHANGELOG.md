@@ -7,6 +7,8 @@ moves the Unreleased section under a new version and tags it.
 
 ## Unreleased
 
+## 0.2.0 - 2026-09-17
+
 ### Security
 
 - Signing out of a cloud farm now takes the farm off the phone with it. Before,
