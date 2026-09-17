@@ -1501,3 +1501,42 @@ h3 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* First-run language chooser (src/components/LanguageChoice.tsx). It owns the whole screen
+   before the setup screen is drawn: two large targets, each written in its own script, so a
+   reader of either language recognises theirs without reading the other. */
+.lang-choice {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4);
+  background: var(--bg);
+  overflow-y: auto;
+}
+.lang-card {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  text-align: center;
+}
+.lang-card h1 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+.lang-card p {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-sm);
+}
+/* Both options carry the same weight: neither language is the default one. */
+.lang-pick {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  border-color: var(--green);
+  color: var(--green);
+  background: var(--card);
+}

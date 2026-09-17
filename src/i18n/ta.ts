@@ -134,7 +134,9 @@ export const ta: Translation = {
   },
   detail: {
     adg: 'நாள் வளர்ச்சி',
-    fcr: 'FCR',
+    // "FCR" in Latin means nothing to a Tamil reader. The two-column tile has room for the
+    // term itself; only the growth-curve column header below keeps the abbreviation.
+    fcr: 'தீவன மாற்று விகிதம்',
     profitBefore: 'பொது செலவுக்கு முன் லாபம்',
     profitAfter: 'பொது செலவுக்கு பின் லாபம்',
     costs: 'செலவு விவரம்',
@@ -426,7 +428,8 @@ export const ta: Translation = {
     curve: 'வளர்ச்சி வளைவு',
     weight: 'எடை',
     mortality: 'இறப்பு',
-    fcr: 'FCR',
+    // Three tiles share a 360 px line here, so the short Tamil form, not the long one.
+    fcr: 'தீவன விகிதம்',
     onTrack: 'சரியாக உள்ளது',
     behind: '{{pct}} % பின்னால்',
     worse: '{{pct}} % மோசம்',
@@ -449,6 +452,8 @@ export const ta: Translation = {
     curveName: 'வளைவின் பெயர்',
     dayCol: 'நாள்',
     weightCol: 'கிலோ / பறவை',
+    // The tightest place in the app: four columns of a table on a 360 px phone. The
+    // abbreviation stays here, explained by curvesHint above the table.
     fcrCol: 'FCR',
     mortCol: 'இறப்பு %',
     addRow: 'வரிசை சேர்',
@@ -590,7 +595,7 @@ export const ta: Translation = {
       'எல்லாப் பண்ணை, விலங்கு, பதிவுகளையும் இந்த போனிலிருந்து நீக்கி அமைப்புப் பக்கத்திற்குத் திரும்பும். சேமித்த காப்புக் கோப்புகளும் கிளவுட் நகலும் பாதிக்கப்படாது.',
     deleteAllConfirm: 'இந்த போனில் உள்ள அனைத்தையும் நீக்கவா? இதை மீட்க முடியாது.',
     typeDelete: 'உறுதிப்படுத்த {{word}} என தட்டச்சு செய்யவும்',
-    deleteWord: 'DELETE',
+    deleteWord: 'நீக்கு',
     deleteCloud: 'என் பண்ணையை கிளவுடிலிருந்து நீக்கு',
     deleteCloudHint:
       'இந்தப் பண்ணையை உங்கள் கிளவுட் கணக்கிலிருந்து நீக்கி வெளியேறும். இந்த போனில் உள்ள தரவு அப்படியே இருக்கும்.',

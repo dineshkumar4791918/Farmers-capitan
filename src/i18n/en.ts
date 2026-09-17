@@ -588,6 +588,8 @@ export const en = {
       'Removes every farm, animal and record from this phone and returns to setup. Backup files you saved and any cloud copy are not affected.',
     deleteAllConfirm: 'Delete everything on this phone? This cannot be undone.',
     typeDelete: 'Type {{word}} to confirm',
+    /** The word the farmer types to confirm. Tamil has its own, in Tamil script: a Latin word
+        on a Tamil keyboard is a real obstacle. Prompt and check both read this one key. */
     deleteWord: 'DELETE',
     deleteCloud: 'Delete my farm from the cloud',
     deleteCloudHint: 'Removes this farm from your cloud account and signs out. Data on this phone stays.',

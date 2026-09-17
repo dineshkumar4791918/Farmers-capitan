@@ -37,7 +37,42 @@ describe('demo farm seed', () => {
     const farm = await db.farms.get(DEMO_FARM_ID)
     expect(farm?.demo).toBe(true)
     expect(farm?.language).toBe('ta')
-    expect(farm?.name).toBe('Demo farm')
+    expect(farm?.name).toBe('மாதிரி பண்ணை') // seeded in Tamil, named in Tamil
+  })
+
+  it('every string a farmer reads is in the chosen language', () => {
+    const en = buildDemoFarm(TODAY, 'en')
+    const ta = buildDemoFarm(TODAY, 'ta')
+
+    // Everything user-visible, gathered the same way from both builds.
+    const words = (d: ReturnType<typeof buildDemoFarm>) =>
+      [
+        d.farms[0].name,
+        ...d.pens.map((p) => p.name),
+        ...d.animals.flatMap((a) => [a.breed, a.source, a.exitNotes]),
+        ...d.batches.flatMap((b) => [b.name, b.notes]),
+        ...d.feedItems.map((f) => f.name),
+        ...d.healthLogs.map((h) => h.name),
+        ...d.expenses.map((e) => e.notes),
+        ...d.breedings.map((b) => b.sireNote),
+      ].filter((v): v is string => !!v)
+
+    const tamil = /[\u0b80-\u0bff]/
+    expect(words(en).every((v) => !tamil.test(v))).toBe(true)
+    // Every Tamil string carries Tamil script and differs from its English twin.
+    const e = words(en)
+    const t = words(ta)
+    expect(t).toHaveLength(e.length)
+    for (let i = 0; i < t.length; i++) {
+      expect(tamil.test(t[i]), t[i]).toBe(true)
+      expect(t[i]).not.toBe(e[i])
+    }
+    expect(t).toContain('ஆட்டுக் கொட்டகை') // Goat shed
+
+    // Ids, dates and numbers are untouched: only the words change.
+    const shape = (d: ReturnType<typeof buildDemoFarm>) =>
+      JSON.stringify(d, (k, v) => (typeof v === 'string' && !/^\d{4}-\d{2}/.test(v) && k !== 'id' ? '' : v))
+    expect(shape(ta)).toBe(shape(en))
   })
 
   it('is deterministic and relative to today', () => {

@@ -5,7 +5,7 @@
 // Tamil is the hard case: the same label is routinely half again as long as the English one, so
 // every route is walked in both languages, at the two phone widths the app is designed for.
 
-import { test, expect, dismissWalkthrough, setLanguage } from './helpers'
+import { test, expect, chooseLanguage, dismissWalkthrough } from './helpers'
 
 const ROUTES = [
   '/',
@@ -111,11 +111,16 @@ const PROBE = `(() => {
 for (const lang of ['en', 'ta'] as const) {
   test(`nothing wraps or is clipped in ${lang === 'en' ? 'English' : 'Tamil'}`, async ({ page }) => {
     test.slow() // two viewports × 14 routes in one test
+    // The language is picked on the first-run dialog, before the demo farm is seeded, so the
+    // Tamil run measures the Tamil demo data (pen, feed, batch and breed names) too — seeding
+    // first and switching afterwards would have left English strings in the rows.
     await page.goto('/')
-    await page.getByRole('button', { name: 'Try with a demo farm' }).click()
+    await chooseLanguage(page, lang)
+    await page
+      .getByRole('button', { name: lang === 'ta' ? 'மாதிரி பண்ணையுடன் முயற்சி' : 'Try with a demo farm' })
+      .click()
     await expect(page.locator('#root h1').first()).toBeVisible()
     await dismissWalkthrough(page)
-    if (lang === 'ta') await setLanguage(page, 'ta')
 
     const lines: string[] = []
     const seen = new Set<string>()

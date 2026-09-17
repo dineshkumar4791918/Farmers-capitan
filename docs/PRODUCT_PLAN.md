@@ -477,9 +477,20 @@ Item 10 (production readiness), the hardening pass and item 11 (engineering
 baseline: CI, lint, browser tests in the repository, one write path per
 table, boundary validation, migrations as the source of truth, per-table live
 queries, lazy screens, component tests) are merged to `main` and live.
-Test count 320 unit and component, 22 browser. The next step is a week of real use by
-the owner and the worker, with friction noted as it happens, before the
+Test count 341 unit and component, 28 browser. The next step is a week of real
+use by the owner and the worker, with friction noted as it happens, before the
 Deferred list is re-ranked.
+
+Tamil gaps closed (2026-09-17), on top of items 5 and 12: a first-run language
+chooser ("English" / "தமிழ்", two taps, shown once on a phone that has never
+chosen one and never to a returning phone, a phone with a farm, or a worker
+opening the cloud screen); the demo farm built in the chosen language; the
+typed delete confirmation asking for a Tamil word on a Tamil keyboard; and
+"FCR" written out in Tamil everywhere but the growth-curve column header.
+Still English for a Tamil reader, and not yet scheduled: the built-in health
+schedule names (PPR, Enterotoxaemia, Deworming, FMD), the built-in growth
+curve names (Cobb 500, Generic broiler) and the month labels on the reports
+chart.
 
 Open on the owner's side:
 

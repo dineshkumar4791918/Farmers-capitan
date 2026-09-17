@@ -96,9 +96,26 @@ export async function dismissWalkthrough(page: Page): Promise<void> {
   await expect(walk).toHaveCount(0)
 }
 
+/**
+ * The first-run language dialog (src/components/LanguageChoice.tsx) owns the screen on a phone
+ * that has never chosen a language, which every Playwright context is. Taps the option and
+ * waits for the dialog to go; a no-op once a language is stored, so it is safe to call twice.
+ */
+export async function chooseLanguage(page: Page, lang: 'en' | 'ta' = 'en'): Promise<void> {
+  const dialog = page.locator('.lang-choice')
+  const shown = await dialog.waitFor({ state: 'visible', timeout: 5000 }).then(
+    () => true,
+    () => false,
+  )
+  if (!shown) return
+  await dialog.getByRole('button', { name: lang === 'ta' ? 'தமிழ்' : 'English', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+}
+
 /** Creates a farm from the setup screen and lands on Home with the walkthrough dismissed. */
 export async function setupFarm(page: Page, name = 'Hill farm'): Promise<void> {
   await page.goto('/')
+  await chooseLanguage(page, 'en') // first run asks for a language before the setup screen
   await expect(page.getByRole('heading', { name: 'Set up your farm' })).toBeVisible()
   await page.getByLabel('Farm name').fill(name)
   await page.getByRole('button', { name: 'Start', exact: true }).click()
