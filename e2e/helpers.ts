@@ -112,10 +112,21 @@ export async function chooseLanguage(page: Page, lang: 'en' | 'ta' = 'en'): Prom
   await expect(dialog).toHaveCount(0)
 }
 
-/** Creates a farm from the setup screen and lands on Home with the walkthrough dismissed. */
+/**
+ * The welcome screen (item 13) is the first thing a phone without a farm shows, and it asks for
+ * nothing: the name, one line and two buttons. "Start my farm" opens the second step, which is
+ * where the farm name lives. Taps it and leaves the page on that step.
+ */
+export async function startMyFarm(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Farmers Captain' })).toBeVisible()
+  await page.getByRole('button', { name: 'Start my farm' }).click()
+}
+
+/** Creates a farm through the two-step welcome and lands on Home with the walkthrough dismissed. */
 export async function setupFarm(page: Page, name = 'Hill farm'): Promise<void> {
   await page.goto('/')
-  await chooseLanguage(page, 'en') // first run asks for a language before the setup screen
+  await chooseLanguage(page, 'en') // first run asks for a language before the welcome
+  await startMyFarm(page) // the welcome asks for nothing; the form is a tap away
   await expect(page.getByRole('heading', { name: 'Set up your farm' })).toBeVisible()
   await page.getByLabel('Farm name').fill(name)
   await page.getByRole('button', { name: 'Start', exact: true }).click()

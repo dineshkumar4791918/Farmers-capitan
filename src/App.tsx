@@ -5,7 +5,7 @@ import { useSnapshot, useSummary } from './hooks/useSnapshot'
 import { setMoneyFormat } from './lib/format'
 import { setLanguage, savedLanguage } from './i18n'
 import { TabBar } from './components/ui'
-import Setup from './pages/Setup'
+import Welcome from './pages/Welcome'
 import Home from './pages/Home'
 import Animals from './pages/Animals'
 import AnimalForm from './pages/AnimalForm'
@@ -92,9 +92,9 @@ export default function App() {
   // A phone without a farm can still sign in to join a farm shared with it (worker onboarding).
   if (s === null) {
     // Brand-new phone, no farm and no language ever chosen: ask before anything else is drawn,
-    // so the setup screen and the walkthrough that follow are already in the reader's language.
-    // A worker arriving on the cloud screen from an invite is not asked; nor is a phone that
-    // already holds a farm, because this branch only runs when there is none.
+    // so the welcome, the setup step and the walkthrough that follow are already in the reader's
+    // language. A worker arriving on the cloud screen from an invite is not asked; nor is a phone
+    // that already holds a farm, because this branch only runs when there is none.
     if (askLanguage && loc.pathname !== '/more/cloud')
       return (
         <LanguageChoice
@@ -108,12 +108,15 @@ export default function App() {
       <div className="shell">
         <UpdateBanner />
         <main className="shell-main" ref={mainRef}>
+          {/* The invite exception: a worker who followed an invite link lands straight on the
+              cloud screen to sign in and join the farm, never on the welcome. Every other path
+              with no farm on the phone opens the welcome (item 13), which owns the setup step. */}
           {loc.pathname === '/more/cloud' ? (
             <Suspense fallback={null}>
               <Cloud s={null} cloud={cloud} />
             </Suspense>
           ) : (
-            <Setup />
+            <Welcome />
           )}
         </main>
       </div>
