@@ -21,8 +21,11 @@ jobs:
   dump:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      stamp: ${{ steps.dump.outputs.stamp }}
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
     steps:
       - name: List the secret and variable names this job can see (values stay masked)
         shell: bash
@@ -33,7 +36,7 @@ jobs:
           echo "secrets:   $(echo "$SECRET_NAMES" | jq -r 'keys | join(", ")')"
           echo "variables: $(echo "$VARIABLE_NAMES" | jq -r 'keys | join(", ")')"
 
-      - name: Check that the SUPABASE_DB_URL secret is set
+      - name: Check that the secrets are set
         shell: bash
         run: |
           if [ -z "${SUPABASE_DB_URL:-}" ]; then
@@ -41,6 +44,14 @@ jobs:
             exit 1
           fi
           echo "::add-mask::$SUPABASE_DB_URL"
+          # The dump holds every farm's records and the email address of every account. It is
+          # not uploaded in the clear, so the passphrase is as required as the connection is. A
+          # red job for a day is visible and fixed in a minute; months of plaintext are neither.
+          if [ -z "${BACKUP_PASSPHRASE:-}" ]; then
+            echo "::error::Repository secret BACKUP_PASSPHRASE is not set, and the backup is not uploaded unencrypted. Generate one (openssl rand -base64 32), add it under Settings -> Secrets and variables -> Actions, and keep a copy somewhere other than this repository: without it the archives cannot be read. See docs/CLOUD.md."
+            exit 1
+          fi
+          echo "::add-mask::$BACKUP_PASSPHRASE"
 
       # The project runs Postgres 17 (Supabase dashboard, Infrastructure), and
       # pg_dump must be at least as new as the server. Ubuntu's own package is
@@ -116,6 +127,7 @@ jobs:
           fi
 
       - name: Dump public schema and auth.users
+        id: dump
         shell: bash
         run: |
           set -euo pipefail
@@ -131,6 +143,7 @@ jobs:
             echo "::warning::auth.users could not be dumped (permission?). Farm data is backed up, but after a restore memberships must be re-pointed by hand: docs/CLOUD.md"
           fi
           echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
 
       - name: Verify the dumps and print their sizes
         shell: bash
@@ -145,10 +158,180 @@ jobs:
             echo "::error::public dump lists only $tables tables; expected the app's tables (supabase/schema.sql)"; exit 1
           fi
 
+      # Symmetric AES-256 with the repository passphrase. Anyone who can reach the artifact (a
+      # collaborator, a leaked token, GitHub itself) then holds ciphertext rather than every
+      # farm's records and every account's email address. Decrypt with:
+      #   gpg --batch --passphrase "$BACKUP_PASSPHRASE" -o restore.dump -d farmers-captain-*.dump.gpg
+      - name: Encrypt the dumps
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in backup/*.dump; do
+            gpg --batch --yes --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 \
+              --passphrase "$BACKUP_PASSPHRASE" -o "$f.gpg" "$f"
+            rm -f "$f"
+            echo "encrypted: $f.gpg ($(du -h "$f.gpg" | cut -f1))"
+          done
+          if ls backup/*.dump >/dev/null 2>&1; then
+            echo "::error::a plaintext dump survived the encryption step; refusing to upload"; exit 1
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: farmers-captain-db-${{ env.STAMP }}
           path: backup/
           retention-days: 30
           if-no-files-found: error
-          compression-level: 0 # custom-format dumps are already compressed
+          compression-level: 0 # custom-format dumps are already compressed, and then encrypted
+
+  # A backup nobody has restored is a hope, not a backup. This takes the artifact the job above
+  # just uploaded, decrypts it and loads it into an empty Postgres of the same major version,
+  # then checks the app's tables, its functions and its policies are all actually there.
+  restore-check:
+    name: Restore the backup into an empty Postgres
+    needs: dump
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      PGPASSWORD: postgres
+      TARGET: postgresql://postgres:postgres@localhost:5432/restored
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install postgresql-client-17
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc             | sudo tee /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc > /dev/null
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main"             | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: farmers-captain-db-${{ needs.dump.outputs.stamp }}
+          path: backup/
+
+      - name: Decrypt
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in backup/*.gpg; do
+            gpg --batch --yes --passphrase "$BACKUP_PASSPHRASE" -o "${f%.gpg}" -d "$f"
+          done
+          ls -l backup/
+
+      # The dump is the `public` schema alone, and its rows point at auth.users, which belongs
+      # to Supabase and is never restored over a project. The same stub the PGlite tests use
+      # (src/sync/sql.test.ts) stands in for it so the foreign keys resolve.
+      - name: Prepare the target database
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres" -v ON_ERROR_STOP=1             -c 'create database restored'
+          # pg_dump of the public schema emits `create schema public`, and every new database
+          # already has one, so a restore into an untouched database stops on the first
+          # statement. The same is true of a fresh Supabase project, so the recovery steps in
+          # docs/CLOUD.md say to drop it first as well.
+          psql "$TARGET" -v ON_ERROR_STOP=1 -c 'drop schema if exists public cascade'
+          psql "$TARGET" -v ON_ERROR_STOP=1 <<'SQL'
+          do $$ begin
+            if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+            if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+            if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin; end if;
+          end $$;
+          create schema if not exists auth;
+          create table if not exists auth.users (id uuid primary key, email text);
+          -- Reads a session setting, exactly as src/sync/sql.test.ts stubs it, so the round-trip
+          -- check below can sign in as a restored owner. A constant null would make every
+          -- function answer "not a member" and the check would prove nothing.
+          create or replace function auth.uid() returns uuid language sql stable as $$
+            select nullif(current_setting('app.user_id', true), '')::uuid $$;
+          create or replace function auth.jwt() returns jsonb language sql stable as $$
+            select jsonb_build_object('email', nullif(current_setting('app.email', true), '')) $$;
+          SQL
+
+      - name: Restore
+        shell: bash
+        env:
+          STAMP: ${{ needs.dump.outputs.stamp }}
+        run: |
+          set -euo pipefail
+          # auth.users first when it was dumped: the public rows reference it.
+          auth="backup/farmers-captain-$STAMP-auth-users.dump"
+          if [ -e "$auth" ]; then
+            pg_restore --data-only --no-owner --no-privileges --exit-on-error -d "$TARGET" "$auth"
+            echo "restored $(basename "$auth")"
+          else
+            echo "::warning::no auth.users dump in this backup; memberships will point at ids that are not there"
+          fi
+          # By name, not by glob: `farmers-captain-*.dump` also matches the auth.users dump, and
+          # pg_restore takes one file, so the glob makes the step fail with two arguments.
+          pg_restore --no-owner --no-privileges --exit-on-error -d "$TARGET" "backup/farmers-captain-$STAMP.dump"
+          echo "restored the public schema"
+
+      - name: Check what came back
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail=0
+          check() { # name, sql, minimum
+            n=$(psql "$TARGET" -v ON_ERROR_STOP=1 -Atc "$2")
+            if [ "$n" -lt "$3" ]; then
+              echo "::error::$1: got $n, expected at least $3"; fail=1
+            else
+              echo "ok: $1 = $n"
+            fi
+          }
+          # Every synced table of supabase/schema.sql, plus the memberships and the crash reports.
+          check "app tables" "select count(*) from pg_tables where schemaname = 'public'" 16
+          # Exactly, not at least: a restore that dropped row-level security from one table
+          # would still pass a minimum, and would hand every signed-in account the whole farm.
+          without=$(psql "$TARGET" -v ON_ERROR_STOP=1 -Atc \
+            "select coalesce(string_agg(tablename, ', '), '') from pg_tables where schemaname = 'public' and not rowsecurity")
+          if [ -n "$without" ]; then
+            echo "::error::restored without row-level security: $without"; fail=1
+          else
+            echo "ok: every restored table has row-level security"
+          fi
+          check "policies" "select count(*) from pg_policies where schemaname = 'public'" 50
+          check "functions" \
+            "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'" 15
+          for fn in push_changes pull_changes create_farm report_error farm_usage; do
+            check "function $fn" \
+              "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = '$fn'" 1
+          done
+          # A farm without its animals would be a dump that loaded but restored nothing useful.
+          psql "$TARGET" -v ON_ERROR_STOP=1 -c \
+            "select 'farms' as t, count(*) from public.farms union all select 'animals', count(*) from public.animals union all select 'feed_logs', count(*) from public.feed_logs"
+
+          # Tables and functions being present is not the same as the database working. This
+          # signs in as a real owner out of the restored memberships and asks pull_changes for
+          # their farm, which is what a phone does first: it exercises the functions, the
+          # memberships and the rows together. All in one session, because app.user_id is
+          # session-local and every psql call is a new session.
+          owner=$(psql "$TARGET" -v ON_ERROR_STOP=1 -Atc \
+            "select m.user_id || ' ' || m.farm_id from public.farm_members m
+             join public.farms f on f.id = m.farm_id
+             where m.role = 'owner' and f.deleted_at is null limit 1")
+          if [ -z "$owner" ]; then
+            echo "::warning::the restored database has no owner membership, so the round trip was not exercised"
+          else
+            set -- $owner
+            rows=$(psql "$TARGET" -v ON_ERROR_STOP=1 -Atc \
+              "select set_config('app.user_id', '$1', false);
+               select jsonb_array_length(coalesce(public.pull_changes('$2')->'tables'->'animals', '[]'::jsonb));" | tail -1)
+            echo "ok: pull_changes answers for farm $2 with $rows animal row(s)"
+          fi
+          exit $fail
