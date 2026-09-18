@@ -40,7 +40,8 @@ create table if not exists public.farms (
   created_at      timestamptz not null default now(),
   created_by      uuid        references auth.users (id) on delete set null,
   updated_at      timestamptz not null default now(),
-  deleted_at      timestamptz
+  deleted_at      timestamptz,
+  keeps           text                         -- 'animals' | 'crops' | 'both' (migration 0011); null = animals
 );
 
 create table if not exists public.farm_members (
@@ -75,6 +76,10 @@ create table if not exists public.pens (
   created_by uuid references auth.users (id) on delete set null,
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
+  -- Plots (migration 0011): 'plot' or null (= pen); a plot's area in 'acre' or 'cent'. Not money.
+  kind       text,
+  area       double precision,
+  area_unit  text,
   primary key (farm_id, id)
 );
 
@@ -125,6 +130,13 @@ create table if not exists public.batches (
   created_by          uuid references auth.users (id) on delete set null,
   updated_at          timestamptz not null default now(),
   deleted_at          timestamptz,
+  -- Crop lots (migration 0011): kind 'crop' or null (= flock), the crop type, the area
+  -- planted and its unit, and the date of each named stage ({stage: 'YYYY-MM-DD'}). Not money.
+  kind                text,
+  crop_type_id        text,
+  area_planted        double precision,
+  area_unit           text,
+  stage_dates         jsonb,
   primary key (farm_id, id)
 );
 
@@ -158,6 +170,8 @@ create table if not exists public.feed_items (
   created_by uuid references auth.users (id) on delete set null,
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
+  -- Crop inputs (migration 0011): 'feed' (null), 'fertilizer', 'manure', 'pesticide', 'seed', 'fuel' or 'water'.
+  category   text,
   primary key (farm_id, id)
 );
 
@@ -291,6 +305,25 @@ create table if not exists public.pen_moves (
   primary key (farm_id, id)
 );
 
+-- Crop types (migration 0011): the crops the farm grows, user-defined like a feed item. Shape is
+-- 'season' | 'standing' | 'fodder'; unit is the harvest unit; stages = ['sown', ...];
+-- schedules = [{id, kind: 'apply'|'harvest', category?, name, firstDueDays, repeatDays?}]. Not money.
+create table if not exists public.crop_types (
+  id         text not null,
+  farm_id    text not null references public.farms (id) on delete cascade,
+  name       text not null,
+  name_ta    text,
+  shape      text not null default 'season',
+  unit       text not null default 'kg',
+  stages     jsonb,
+  schedules  jsonb,
+  notes      text,
+  created_by uuid references auth.users (id) on delete set null,
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  primary key (farm_id, id)
+);
+
 -- ---------------------------------------------------------------------------
 -- Server clock on every write
 -- ---------------------------------------------------------------------------
@@ -311,7 +344,8 @@ declare
 begin
   foreach t in array array[
     'farms', 'pens', 'animals', 'batches', 'batch_events', 'feed_items', 'feed_purchases',
-    'feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'expenses', 'breedings', 'pen_moves'
+    'feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'expenses', 'breedings', 'pen_moves',
+    'crop_types'
   ] loop
     farm_col := case when t = 'farms' then 'id' else 'farm_id' end;
 

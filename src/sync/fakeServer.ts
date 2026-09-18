@@ -190,6 +190,7 @@ export class FakeServer {
       growth_curves: p.growth_curves ?? null,
       market_rates: p.market_rates ?? null,
       health_schedules: p.health_schedules ?? null, // functions.sql create_farm inserts it like growth_curves (item 8)
+      keeps: p.keeps ?? null, // migration 0011: what the farm keeps travels with the farm
       created_at: (p.created_at as string) ?? now,
       created_by: user.id,
       updated_at: now,

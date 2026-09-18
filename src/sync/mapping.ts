@@ -13,6 +13,7 @@ import type {
   Batch,
   BatchCountEvent,
   Breeding,
+  CropType,
   Expense,
   Farm,
   FeedItem,
@@ -42,8 +43,9 @@ const FARMS: Columns<Farm> = {
   growthCurves: 'growth_curves',
   marketRates: 'market_rates',
   healthSchedules: 'health_schedules',
+  keeps: 'keeps',
 }
-const PENS: Columns<Pen> = { id: 'id', name: 'name', notes: 'notes' }
+const PENS: Columns<Pen> = { id: 'id', name: 'name', notes: 'notes', kind: 'kind', area: 'area', areaUnit: 'area_unit' }
 const ANIMALS: Columns<Animal> = {
   id: 'id',
   tagNo: 'tag_no',
@@ -81,6 +83,11 @@ const BATCHES: Columns<Batch> = {
   notes: 'notes',
   ageAtArrivalDays: 'age_at_arrival_days',
   growthCurveId: 'growth_curve_id',
+  kind: 'kind',
+  cropTypeId: 'crop_type_id',
+  areaPlanted: 'area_planted',
+  areaUnit: 'area_unit',
+  stageDates: 'stage_dates',
 }
 const BATCH_EVENTS: Columns<BatchCountEvent> = {
   id: 'id',
@@ -100,6 +107,7 @@ const FEED_ITEMS: Columns<FeedItem> = {
   recipe: 'recipe',
   yieldWetKg: 'yield_wet_kg',
   unitWetKg: 'unit_wet_kg',
+  category: 'category',
 }
 const FEED_PURCHASES: Columns<FeedPurchase> = {
   id: 'id',
@@ -181,6 +189,16 @@ const PEN_MOVES: Columns<PenMove> = {
   fromPenId: 'from_pen_id',
   penId: 'pen_id',
 }
+const CROP_TYPES: Columns<CropType> = {
+  id: 'id',
+  name: 'name',
+  nameTa: 'name_ta',
+  shape: 'shape',
+  unit: 'unit',
+  stages: 'stages',
+  schedules: 'schedules',
+  notes: 'notes',
+}
 
 export interface TableMapping {
   /** The Dexie table. */
@@ -204,6 +222,7 @@ export const TABLES: Readonly<Record<SyncTable, TableMapping>> = {
   expenses: { local: 'expenses', columns: EXPENSES },
   breedings: { local: 'breedings', columns: BREEDINGS },
   pen_moves: { local: 'penMoves', columns: PEN_MOVES },
+  crop_types: { local: 'cropTypes', columns: CROP_TYPES },
 }
 
 /** Local field name of a money column, e.g. ('animals', 'purchase_price') -> 'purchasePrice'. */

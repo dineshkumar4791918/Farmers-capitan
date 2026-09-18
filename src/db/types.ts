@@ -7,11 +7,25 @@
 // server strips them and the Dexie hooks drop them from local writes.
 
 export type AnimalSpecies = 'goat' | 'sheep' | 'cow' | 'buffalo' | 'other'
-export type BatchSpecies = 'chicken' | 'duck' | 'quail' | 'other'
+/** 'crop' is the species of a crop lot (item 15): a batch whose "birds" are plants on a plot. */
+export type BatchSpecies = 'chicken' | 'duck' | 'quail' | 'other' | 'crop'
 export type Species = AnimalSpecies | BatchSpecies
 export type TargetType = 'animal' | 'batch' | 'pen'
 export type Session = 'morning' | 'noon' | 'evening'
 export type Language = 'en' | 'ta'
+
+/**
+ * What the farm keeps (item 15): animals, crops, or both. Decides which tabs, forms and
+ * controls a phone shows; a farm that keeps no crops never sees a plot or a harvest button,
+ * and a crop farm never sees a pen or a feed session. Missing on a farm from before item 15
+ * and read as 'animals'.
+ */
+export type Keeps = 'animals' | 'crops' | 'both'
+export const KEEPS: Keeps[] = ['animals', 'crops', 'both']
+
+/** Whether the farm keeps animals / crops, with the pre-item-15 default. */
+export const keepsAnimals = (farm: Pick<Farm, 'keeps'>): boolean => farm.keeps !== 'crops'
+export const keepsCrops = (farm: Pick<Farm, 'keeps'>): boolean => farm.keeps === 'crops' || farm.keeps === 'both'
 
 export interface Farm {
   id: string
@@ -34,13 +48,26 @@ export interface Farm {
   createdBy?: string
   /** Per-species health schedules (see calc/healthSchedule.ts); undefined = the built-in defaults, [] = none. Not indexed. */
   healthSchedules?: HealthScheduleRow[]
+  /** What the farm keeps (item 15). Missing = 'animals'. Synced, so a worker's phone shows the same tabs. */
+  keeps?: Keeps
 }
+
+/** A pen holds animals; a plot (item 15) holds crop lots. Both are places with costs shared by whoever is on them. */
+export type PenKind = 'pen' | 'plot'
+/** Land area units of Tamil Nadu: an acre, or a cent (a hundredth of an acre). */
+export type AreaUnit = 'acre' | 'cent'
+export const AREA_UNITS: AreaUnit[] = ['acre', 'cent']
 
 export interface Pen {
   id: string
   farmId: string
   name: string
   notes?: string
+  /** 'plot' for a field or grove (item 15); missing = 'pen'. */
+  kind?: PenKind
+  /** Plot only: its area, in `areaUnit`. */
+  area?: number
+  areaUnit?: AreaUnit
   /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
   updatedAt?: string
   /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
@@ -111,7 +138,25 @@ export interface Batch {
   deletedAt?: string
   /** Auth user id that first pushed the row; workers may only edit rows they created. */
   createdBy?: string
+  /**
+   * 'crop' marks a crop lot (item 15): a season of one crop type on a plot. Its species is
+   * 'crop', entryDate is the planting date, initialCount the plants (1 when the lot is counted
+   * by area), purchasePrice the seed or planting cost, and penId the plot. Missing = a flock.
+   */
+  kind?: BatchKind
+  /** Crop lot only: the crop type (crop_types row) it is a season of. */
+  cropTypeId?: string
+  /** Crop lot only: area planted, in `areaUnit`. */
+  areaPlanted?: number
+  areaUnit?: AreaUnit
+  /** Crop lot only: date each named stage of the crop type was reached, by stage name. Not indexed. */
+  stageDates?: Record<string, string>
 }
+
+export type BatchKind = 'flock' | 'crop'
+
+/** A batch is a crop lot when it says so (item 15); every batch from before is a flock. */
+export const isCropLot = (b: Pick<Batch, 'kind'>): boolean => b.kind === 'crop'
 
 export interface BatchCountEvent {
   id: string
@@ -131,8 +176,17 @@ export interface BatchCountEvent {
   createdBy?: string
 }
 
-/** 'bucket' and 'mug' are the trough units of a ration (see below); plain items use kg, bundle or litre. */
-export type FeedUnit = 'kg' | 'bundle' | 'litre' | 'bucket' | 'mug'
+/** 'bucket' and 'mug' are the trough units of a ration (see below); plain items use kg, bundle, litre, bag or nos. */
+export type FeedUnit = 'kg' | 'bundle' | 'litre' | 'bucket' | 'mug' | 'bag' | 'nos'
+
+/**
+ * What a feed item is for (item 15). Feed is what animals eat; the rest are crop inputs that
+ * are bought, stocked and applied to a plot or a lot exactly the way feed is logged. Missing =
+ * 'feed'.
+ */
+export type InputCategory = 'feed' | 'fertilizer' | 'manure' | 'pesticide' | 'seed' | 'fuel' | 'water'
+export const INPUT_CATEGORIES: InputCategory[] = ['feed', 'fertilizer', 'manure', 'pesticide', 'seed', 'fuel', 'water']
+export const categoryOf = (item: Pick<FeedItem, 'category'>): InputCategory => item.category ?? 'feed'
 
 /** One dry ingredient of a ration: an existing kg feed item and the dry kg of it in one prepared batch. */
 export interface RationIngredient {
@@ -163,6 +217,8 @@ export interface FeedItem {
   deletedAt?: string
   /** Auth user id that first pushed the row; workers may only edit rows they created. */
   createdBy?: string
+  /** Feed, or a crop input (item 15). Missing = 'feed'. */
+  category?: InputCategory
 }
 
 export interface FeedPurchase {
@@ -216,8 +272,19 @@ export interface WeightLog {
   createdBy?: string
 }
 
-export type OutputType = 'milk' | 'eggs' | 'manure' | 'other'
-export type OutputUnit = 'litre' | 'count' | 'kg'
+/** 'harvest' (item 15) is a crop lot's produce, in the crop type's unit. */
+export type OutputType = 'milk' | 'eggs' | 'manure' | 'other' | 'harvest'
+/**
+ * The unit of an output log. Milk, eggs and manure use OUTPUT_UNITS; a harvest (item 15)
+ * carries its crop type's unit, which is a HARVEST_UNITS entry or a name the farmer typed, so
+ * this is an open string rather than a picklist. src/lib/units.ts turns one into a label.
+ */
+export type OutputUnit = string
+/** The units milk, eggs and manure are logged in. */
+export const OUTPUT_UNITS = ['litre', 'count', 'kg'] as const
+/** Units a crop type can pick for its harvest; anything else is a name the farmer typed. */
+export const HARVEST_UNITS = ['kg', 'nos', 'bag', 'bundle', 'bunch', 'litre', 'tonne', 'quintal'] as const
+export type HarvestUnit = (typeof HARVEST_UNITS)[number]
 export type Disposition = 'sold' | 'home' | 'fed_back'
 
 export interface OutputLog {
@@ -319,6 +386,54 @@ export interface PenMove {
   createdBy?: string
 }
 
+/**
+ * The shape of a crop (item 15): the arithmetic it gets. A Season crop is a broiler batch
+ * (planted, costs, harvested, closed); a Standing crop is a dairy cow (item 16); a Fodder
+ * crop is a cow whose milk you keep (item 17). The farmer picks the shape and invents the crop.
+ */
+export type CropShape = 'season' | 'standing' | 'fodder'
+export const CROP_SHAPES: CropShape[] = ['season', 'standing', 'fodder']
+
+/**
+ * One line of a crop type's calendar, on the first-due / repeat engine of the health schedules:
+ * "manure every 90 days from planting", "harvest every 50". An 'apply' row is closed by a feed
+ * log of an item in its category on the lot or its plot; a 'harvest' row by a harvest log.
+ */
+export interface CropScheduleRow {
+  id: string
+  kind: 'apply' | 'harvest'
+  /** 'apply' rows only: the input category that closes the row. */
+  category?: InputCategory
+  name: string
+  /** Days after planting when it is first due. */
+  firstDueDays: number
+  /** Repeat interval after the last matching log; missing or 0 = once only. */
+  repeatDays?: number
+}
+
+/** A crop the farm grows, user-defined like a feed item (item 15). Built-ins are seeded rows, editable and deletable. */
+export interface CropType {
+  id: string
+  farmId: string
+  name: string
+  /** The name in Tamil, shown when the app is in Tamil. */
+  nameTa?: string
+  shape: CropShape
+  /** Harvest unit: one of HARVEST_UNITS or a name the farmer typed. */
+  unit: string
+  /** Optional named stages (sown, transplanted, flowering, harvest); a lot records a date for each. Not indexed. */
+  stages?: string[]
+  /** The crop's calendar (see CropScheduleRow). Not indexed. */
+  schedules?: CropScheduleRow[]
+  notes?: string
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
+}
+
 /** Typical gestation length in days, used to suggest an expected birth date. */
 export const GESTATION_DAYS: Record<string, number> = { goat: 150, sheep: 147, cow: 283, buffalo: 310, other: 150 }
 
@@ -336,6 +451,7 @@ export const DEFAULT_SPECIES_WEIGHTS: Record<string, number> = {
 }
 
 export const ANIMAL_SPECIES: AnimalSpecies[] = ['goat', 'sheep', 'cow', 'buffalo', 'other']
+/** The species a flock can be: what the batch form and the schedule form offer. A crop lot is 'crop' and never picked there. */
 export const BATCH_SPECIES: BatchSpecies[] = ['chicken', 'duck', 'quail', 'other']
 
 /** One row of a reference growth curve: expected values at a given age in days. */

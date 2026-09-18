@@ -11,6 +11,7 @@ import { canDeleteLog, canEditLog, deleteLog, type LogEntry } from '../db/logs'
 import type { Role } from '../db/types'
 import { useToast } from '../hooks/useToast'
 import { dateShort, num } from '../lib/format'
+import { unitLabel } from '../lib/units'
 import { getEngine } from '../sync'
 import { authorOf, ensureMembers, useMembers, type Author } from '../sync/members'
 import { useRole } from '../sync/role'
@@ -46,7 +47,7 @@ export function entryText(s: Snapshot, e: LogEntry, t: TFunction): { target: str
     case 'output':
       return {
         target: targetName(e.row.targetType, e.row.targetId) ?? '?',
-        what: `${t(`log.${e.row.type}`)} ${num(e.row.qty)} ${t(`units.${e.row.unit}`)} · ${t(`log.${e.row.disposition === 'fed_back' ? 'fedBack' : e.row.disposition}`)}`,
+        what: `${t(`log.${e.row.type}`)} ${num(e.row.qty)} ${unitLabel(t, e.row.unit)} · ${t(`log.${e.row.disposition === 'fed_back' ? 'fedBack' : e.row.disposition}`)}`,
         session: e.row.session ? t(`session.${e.row.session}`) : undefined,
       }
     case 'health':

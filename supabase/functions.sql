@@ -25,7 +25,8 @@
 create or replace function public.sync_tables() returns text[]
 language sql immutable set search_path = public as $$
   select array['farms', 'pens', 'animals', 'batches', 'batch_events', 'feed_items', 'feed_purchases',
-               'feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'expenses', 'breedings', 'pen_moves']
+               'feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'expenses', 'breedings', 'pen_moves',
+               'crop_types']
 $$;
 
 -- Tables a worker may insert into and update (own rows only).
@@ -159,7 +160,7 @@ begin
     raise exception 'create_farm: farm % already exists', v_id using errcode = 'unique_violation';
   end if;
 
-  insert into public.farms (id, name, currency, language, species_weights, growth_curves, market_rates, health_schedules, created_at, created_by)
+  insert into public.farms (id, name, currency, language, species_weights, growth_curves, market_rates, health_schedules, keeps, created_at, created_by)
   values (
     v_id,
     coalesce(nullif(p_farm->>'name', ''), 'My farm'),
@@ -169,6 +170,7 @@ begin
     nullif(p_farm->'growth_curves', 'null'::jsonb),
     nullif(p_farm->'market_rates', 'null'::jsonb),
     nullif(p_farm->'health_schedules', 'null'::jsonb),
+    nullif(p_farm->>'keeps', ''),
     coalesce((p_farm->>'created_at')::timestamptz, now()),
     v_uid);
   insert into public.farm_members (farm_id, user_id, role) values (v_id, v_uid, 'owner');

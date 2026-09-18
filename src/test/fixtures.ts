@@ -40,6 +40,7 @@ export function snapshot(over: Partial<Snapshot> = {}): Snapshot {
     expenses: [],
     breedings: [],
     penMoves: [],
+    cropTypes: [],
     today: TODAY,
     ...over,
   }

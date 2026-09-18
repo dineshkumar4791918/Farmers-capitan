@@ -68,6 +68,7 @@ const snapshotOf = (db: FarmDB): Promise<Snapshot> =>
       expenses: [],
       breedings: [],
       penMoves: live(penMoves),
+      cropTypes: [],
       today: '2026-09-16',
     }
   })()

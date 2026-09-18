@@ -9,6 +9,7 @@ import { Chips, Money, PageHead, RowBody, Tile } from '../components/ui'
 import { PairedBars } from '../components/charts'
 import { feedUsage, lastMonths, monthlyCashFlow, outputTotals, periodFrom } from '../calc/reports'
 import { money, num } from '../lib/format'
+import { unitLabel } from '../lib/units'
 import { rupees, toCsv, type CsvRow } from '../lib/csv'
 import { shareOrDownload } from '../lib/share'
 import { useToast } from '../hooks/useToast'
@@ -314,7 +315,7 @@ function ReportsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
             {outputs.map((o) => (
               <li key={o.type + o.unit}>
                 <span className="d">
-                  {num(o.qty)} {t(`units.${o.unit}`)}
+                  {num(o.qty)} {unitLabel(t, o.unit)}
                 </span>
                 <span>{t(`log.${o.type}`)}</span>
                 <span className="right">{money(o.revenue)}</span>

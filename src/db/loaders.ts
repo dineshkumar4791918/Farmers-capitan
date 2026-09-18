@@ -8,7 +8,7 @@
 // The tables split in two by how they grow.
 //
 //   Core     farm, pens, animals, batches, batch events, feed items, feed purchases, expenses,
-//            breedings, pen moves. These grow with the herd and with things that happen to it:
+//            breedings, pen moves, crop types. These grow with the herd and with things that happen to it:
 //            a few hundred rows after years. Always loaded whole, because almost every screen
 //            needs to name an animal or price a feed item.
 //
@@ -43,6 +43,7 @@ export const CORE_TABLES = [
   'expenses',
   'breedings',
   'penMoves',
+  'cropTypes',
 ] as const satisfies readonly TableName[]
 
 /** Tables loaded by a window: one row per logged event, for ever. */
@@ -155,8 +156,19 @@ export async function readFeedTotals(
 
 /** The core tables, whole. */
 export async function readCore(db: FarmDB = appDb) {
-  const [farms, pens, animals, batches, batchEvents, feedItems, feedPurchases, expenses, breedings, penMoves] =
-    await Promise.all(CORE_TABLES.map((t) => db.table(t).toArray()))
+  const [
+    farms,
+    pens,
+    animals,
+    batches,
+    batchEvents,
+    feedItems,
+    feedPurchases,
+    expenses,
+    breedings,
+    penMoves,
+    cropTypes,
+  ] = await Promise.all(CORE_TABLES.map((t) => db.table(t).toArray()))
   return {
     farms: live(farms),
     pens: live(pens),
@@ -168,5 +180,6 @@ export async function readCore(db: FarmDB = appDb) {
     expenses: live(expenses),
     breedings: live(breedings),
     penMoves: live(penMoves),
+    cropTypes: live(cropTypes),
   }
 }

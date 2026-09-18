@@ -67,6 +67,7 @@ function snap(over: Partial<Snapshot> = {}, rate?: { perKgLive: number; enteredO
     expenses: [],
     breedings: [],
     penMoves: [],
+    cropTypes: [],
     today: TODAY,
     ...over,
   }

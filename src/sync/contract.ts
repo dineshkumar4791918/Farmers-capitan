@@ -27,6 +27,7 @@ export const SYNC_TABLES = [
   'expenses',
   'breedings',
   'pen_moves',
+  'crop_types',
 ] as const
 export type SyncTable = (typeof SYNC_TABLES)[number]
 

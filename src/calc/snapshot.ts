@@ -3,6 +3,7 @@ import type {
   Batch,
   BatchCountEvent,
   Breeding,
+  CropType,
   Expense,
   Farm,
   FeedItem,
@@ -44,6 +45,7 @@ export interface Snapshot {
   expenses: Expense[]
   breedings: Breeding[]
   penMoves: PenMove[]
+  cropTypes: CropType[]
   today: string
 }
 

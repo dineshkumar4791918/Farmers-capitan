@@ -7,6 +7,7 @@ import {
   type Batch,
   type BatchCountEvent,
   type Breeding,
+  type CropType,
   type Expense,
   type Farm,
   type FeedItem,
@@ -92,6 +93,7 @@ export interface DemoData {
   expenses: Expense[]
   breedings: Breeding[]
   penMoves: PenMove[]
+  cropTypes: CropType[]
 }
 
 /** Builds the demo farm. Ids are deterministic (prefixed `demo-`) and every date is relative to `today`. */
@@ -417,6 +419,7 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
     expenses,
     breedings,
     penMoves: [],
+    cropTypes: [],
   }
 }
 

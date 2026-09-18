@@ -15,6 +15,7 @@ import type {
   Batch,
   BatchCountEvent,
   Breeding,
+  CropType,
   Expense,
   Farm,
   FeedItem,
@@ -53,8 +54,10 @@ const syncFields = {
 }
 
 const animalSpecies = v.picklist(['goat', 'sheep', 'cow', 'buffalo', 'other'])
-const batchSpecies = v.picklist(['chicken', 'duck', 'quail', 'other'])
-const species = v.picklist(['goat', 'sheep', 'cow', 'buffalo', 'chicken', 'duck', 'quail', 'other'])
+const batchSpecies = v.picklist(['chicken', 'duck', 'quail', 'other', 'crop'])
+const species = v.picklist(['goat', 'sheep', 'cow', 'buffalo', 'chicken', 'duck', 'quail', 'other', 'crop'])
+const areaUnit = v.picklist(['acre', 'cent'])
+const inputCategory = v.picklist(['feed', 'fertilizer', 'manure', 'pesticide', 'seed', 'fuel', 'water'])
 const targetType = v.picklist(['animal', 'batch', 'pen'])
 const animalOrBatch = v.picklist(['animal', 'batch'])
 const session = v.picklist(['morning', 'noon', 'evening'])
@@ -71,6 +74,14 @@ const healthScheduleRow = v.object({
   repeatDays: opt(num),
 })
 const rationIngredient = v.object({ feedItemId: id, dryKg: num })
+const cropScheduleRow = v.object({
+  id,
+  kind: v.picklist(['apply', 'harvest']),
+  category: opt(inputCategory),
+  name: text,
+  firstDueDays: num,
+  repeatDays: opt(num),
+})
 
 // --- one schema per table ----------------------------------------------------
 
@@ -86,9 +97,19 @@ export const FarmSchema = v.object({
   demo: opt(v.boolean()),
   ...syncFields,
   healthSchedules: opt(v.array(healthScheduleRow)),
+  keeps: opt(v.picklist(['animals', 'crops', 'both'])),
 })
 
-export const PenSchema = v.object({ id, farmId: id, name: text, notes: opt(text), ...syncFields })
+export const PenSchema = v.object({
+  id,
+  farmId: id,
+  name: text,
+  notes: opt(text),
+  kind: opt(v.picklist(['pen', 'plot'])),
+  area: opt(num),
+  areaUnit: opt(areaUnit),
+  ...syncFields,
+})
 
 export const AnimalSchema = v.object({
   id,
@@ -133,6 +154,11 @@ export const BatchSchema = v.object({
   ageAtArrivalDays: opt(num),
   growthCurveId: opt(text),
   ...syncFields,
+  kind: opt(v.picklist(['flock', 'crop'])),
+  cropTypeId: opt(text),
+  areaPlanted: opt(num),
+  areaUnit: opt(areaUnit),
+  stageDates: opt(v.record(text, text)),
 })
 
 export const BatchCountEventSchema = v.object({
@@ -152,12 +178,13 @@ export const FeedItemSchema = v.object({
   id,
   farmId: id,
   name: text,
-  unit: v.picklist(['kg', 'bundle', 'litre', 'bucket', 'mug']),
+  unit: v.picklist(['kg', 'bundle', 'litre', 'bucket', 'mug', 'bag', 'nos']),
   kind: opt(v.literal('ration')),
   recipe: opt(v.array(rationIngredient)),
   yieldWetKg: opt(num),
   unitWetKg: opt(num),
   ...syncFields,
+  category: opt(inputCategory),
 })
 
 export const FeedPurchaseSchema = v.object({
@@ -202,9 +229,10 @@ export const OutputLogSchema = v.object({
   session: opt(v.picklist(['morning', 'evening'])),
   targetType: animalOrBatch,
   targetId: id,
-  type: v.picklist(['milk', 'eggs', 'manure', 'other']),
+  type: v.picklist(['milk', 'eggs', 'manure', 'other', 'harvest']),
   qty: num,
-  unit: v.picklist(['litre', 'count', 'kg']),
+  // A harvest carries its crop type's unit, which may be a name the farmer typed (types.ts OutputUnit).
+  unit: v.pipe(text, v.minLength(1)),
   pricePerUnit: opt(num),
   disposition: v.picklist(['sold', 'home', 'fed_back']),
   ...syncFields,
@@ -264,6 +292,19 @@ export const PenMoveSchema = v.object({
   ...syncFields,
 })
 
+export const CropTypeSchema = v.object({
+  id,
+  farmId: id,
+  name: text,
+  nameTa: opt(text),
+  shape: v.picklist(['season', 'standing', 'fodder']),
+  unit: v.pipe(text, v.minLength(1)),
+  stages: opt(v.array(text)),
+  schedules: opt(v.array(cropScheduleRow)),
+  notes: opt(text),
+  ...syncFields,
+})
+
 /** The row schema of every local table (src/db/db.ts TABLE_NAMES). */
 export const TABLE_SCHEMAS = {
   farms: FarmSchema,
@@ -280,6 +321,7 @@ export const TABLE_SCHEMAS = {
   expenses: ExpenseSchema,
   breedings: BreedingSchema,
   penMoves: PenMoveSchema,
+  cropTypes: CropTypeSchema,
 } as const satisfies Record<TableName, v.GenericSchema>
 
 // --- the backup file ---------------------------------------------------------
@@ -357,4 +399,5 @@ export type _SchemasMatchTypes = [
   Assert<Equal<Out<typeof ExpenseSchema>, OnPhone<Expense, 'amount'>>>,
   Assert<Equal<Out<typeof BreedingSchema>, Flat<Breeding>>>,
   Assert<Equal<Out<typeof PenMoveSchema>, Flat<PenMove>>>,
+  Assert<Equal<Out<typeof CropTypeSchema>, Flat<CropType>>>,
 ]

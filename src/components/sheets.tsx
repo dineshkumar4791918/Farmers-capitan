@@ -14,6 +14,7 @@ import {
   type WeightLog,
 } from '../db/types'
 import { fromPaise, num } from '../lib/format'
+import { unitLabel } from '../lib/units'
 import { DateField, Field, NumberInput, Select, Sheet } from './ui'
 import { useHealthLogForm, type HealthPrefill } from './HealthFields'
 import { toPaise } from '../lib/format'
@@ -231,6 +232,7 @@ const OUTPUT_DEFAULT_UNIT: Record<OutputType, OutputUnit> = {
   eggs: 'count',
   manure: 'kg',
   other: 'count',
+  harvest: 'kg', // a harvest carries its crop type's unit; the HarvestSheet passes it in
 }
 
 export function OutputSheet({
@@ -336,7 +338,7 @@ export function OutputSheet({
         </Field>
       </div>
       <div className="field-row">
-        <Field label={`${t('log.outputQty')} (${t(`units.${unit}`)})`}>
+        <Field label={`${t('log.outputQty')} (${unitLabel(t, unit)})`}>
           <NumberInput
             value={qty}
             onChange={(e) => {
@@ -385,7 +387,7 @@ export function OutputSheet({
       {dup ? (
         <DuplicatePrompt
           text={t('logs.duplicateOutput', {
-            what: `${t(`log.${dup.type}`)} ${num(dup.qty)} ${t(`units.${dup.unit}`)}`,
+            what: `${t(`log.${dup.type}`)} ${num(dup.qty)} ${unitLabel(t, dup.unit)}`,
           })}
           busy={busy}
           onReplace={() => write(dup.id)}

@@ -4,6 +4,7 @@ import type {
   Batch,
   BatchCountEvent,
   Breeding,
+  CropType,
   Expense,
   Farm,
   FeedItem,
@@ -33,6 +34,7 @@ export const TABLE_NAMES = [
   'expenses',
   'breedings',
   'penMoves',
+  'cropTypes',
 ] as const
 export type TableName = (typeof TABLE_NAMES)[number]
 
@@ -79,6 +81,7 @@ export class FarmDB extends Dexie {
   expenses!: EntityTable<Expense, 'id'>
   breedings!: EntityTable<Breeding, 'id'>
   penMoves!: EntityTable<PenMove, 'id'>
+  cropTypes!: EntityTable<CropType, 'id'>
   syncState!: EntityTable<SyncState, 'farmId'>
 
   /** Role of this phone in its farm; 'owner' until a cloud farm is linked. Kept in step with syncState by src/sync/role.ts. */
@@ -123,6 +126,10 @@ export class FarmDB extends Dexie {
             })
         }
       })
+
+    // Crops (item 15): the crop types the farm grows. The new columns on farms, pens, batches,
+    // feed items and output logs are not indexed, so they need no store change.
+    this.version(4).stores({ cropTypes: 'id, farmId' })
 
     // Arrow functions: the hooks never use Dexie's hook context (`this.onsuccess`), so `this` stays the database.
     for (const t of TABLE_NAMES) {

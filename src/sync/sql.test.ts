@@ -15,6 +15,7 @@ import healthSchedulesMigrationSql from '../../supabase/migrations/0003_health_s
 import deleteWinsMigrationSql from '../../supabase/migrations/0004_delete_wins.sql?raw'
 import pingMigrationSql from '../../supabase/migrations/0005_ping.sql?raw'
 import targetWeightMigrationSql from '../../supabase/migrations/0007_animal_target_weight.sql?raw'
+import cropsMigrationSql from '../../supabase/migrations/0011_crops.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, SYNC_TABLES, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -416,6 +417,7 @@ describe('owner push and pull', () => {
       'batch_events',
       'batches',
       'breedings',
+      'crop_types',
       'expenses',
       'farms',
       'feed_items',
@@ -713,12 +715,7 @@ describe('columns added by migrations 0002 and 0003 (rations, health schedules)'
       Object.fromEntries(
         Object.entries(MONEY_COLUMNS)
           .map(([t, c]) => [t, [...c!]])
-          .concat(
-            ['pens', 'feed_items', 'feed_purchases', 'weight_logs', 'expenses', 'breedings', 'pen_moves'].map((t) => [
-              t,
-              [],
-            ]),
-          ),
+          .concat(SYNC_TABLES.filter((t) => !(t in MONEY_COLUMNS)).map((t) => [t, []])),
       ),
     )
     await signIn(WORKER)
@@ -1331,4 +1328,193 @@ describe('migrations are the single source of truth for the cloud schema (item 1
       await fromSnapshot.close()
     }
   }, 120_000)
+})
+
+/**
+ * Its own farm, because the describe above deletes FARM: this block runs last and starts from
+ * a farm of its own with the same owner and worker, so its order in the file does not matter.
+ */
+describe('crops (migration 0011)', () => {
+  const CROP_FARM = 'farm-crop'
+  const LOT = 'crop-lot-1'
+  const PLOT = 'plot-1'
+  const CROP = 'crop-groundnut'
+
+  beforeAll(async () => {
+    await signIn(OWNER)
+    await db.query('select public.create_farm($1::jsonb) as id', [
+      asJson({ id: CROP_FARM, name: 'Crop farm', keeps: 'both' }),
+    ])
+    await db.query(`insert into public.farm_members (farm_id, user_id, role) values ($1, $2, 'worker')`, [
+      CROP_FARM,
+      WORKER.id,
+    ])
+  })
+
+  it('crop_types is a synced table a worker reads but cannot write', async () => {
+    await signIn(OWNER)
+    expect(
+      (
+        await push(CROP_FARM, {
+          crop_types: [
+            {
+              id: CROP,
+              client_updated_at: iso(HOUR),
+              name: 'Groundnut',
+              name_ta: 'நிலக்கடலை',
+              shape: 'season',
+              unit: 'kg',
+              stages: ['sown', 'flowering'],
+              schedules: [{ id: 'r1', kind: 'apply', category: 'fertilizer', name: 'Top dressing', firstDueDays: 25 }],
+            },
+          ],
+        })
+      ).rejected,
+    ).toEqual([])
+    const mine = (await pull(CROP_FARM)).tables.crop_types![0]
+    expect(mine).toMatchObject({ id: CROP, name: 'Groundnut', name_ta: 'நிலக்கடலை', shape: 'season', unit: 'kg' })
+    expect(mine.stages).toEqual(['sown', 'flowering'])
+
+    // A worker sees the crop (they log its harvest) but may not define one: crop_types is not
+    // worker-writable, so the whole push is refused before any row is applied.
+    await signIn(WORKER)
+    expect((await pull(CROP_FARM)).tables.crop_types![0]).toMatchObject({ id: CROP, unit: 'kg' })
+    await expect(
+      push(CROP_FARM, { crop_types: [{ id: 'crop-sneak', client_updated_at: iso(HOUR), name: 'Sneak', unit: 'kg' }] }),
+    ).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await signIn(OWNER)
+    expect((await pull(CROP_FARM)).tables.crop_types!.map((c) => c.id)).toEqual([CROP])
+  })
+
+  it('a plot, a crop lot and a harvest carry their new columns; the worker gets the harvest and never its price', async () => {
+    await signIn(OWNER)
+    expect(
+      (
+        await push(CROP_FARM, {
+          farms: [{ id: CROP_FARM, client_updated_at: iso(6 * HOUR), keeps: 'both' }],
+          pens: [
+            { id: PLOT, client_updated_at: iso(HOUR), name: 'North field', kind: 'plot', area: 2, area_unit: 'acre' },
+          ],
+          batches: [
+            {
+              id: LOT,
+              client_updated_at: iso(HOUR),
+              name: 'Groundnut 2026',
+              species: 'crop',
+              entry_date: '2026-06-01',
+              initial_count: 1,
+              purchase_price: 350000,
+              pen_id: PLOT,
+              status: 'active',
+              kind: 'crop',
+              crop_type_id: CROP,
+              area_planted: 2,
+              area_unit: 'acre',
+              stage_dates: { sown: '2026-06-01' },
+            },
+          ],
+          output_logs: [
+            {
+              id: 'harvest-1',
+              client_updated_at: iso(HOUR),
+              date: '2026-09-18',
+              target_type: 'batch',
+              target_id: LOT,
+              type: 'harvest',
+              qty: 800,
+              unit: 'kg',
+              price_per_unit: 6000,
+              disposition: 'sold',
+            },
+          ],
+        })
+      ).rejected,
+    ).toEqual([])
+
+    const owner = await pull(CROP_FARM)
+    expect(owner.tables.farms![0].keeps).toBe('both')
+    expect(owner.tables.pens!.find((p) => p.id === PLOT)).toMatchObject({ kind: 'plot', area: 2, area_unit: 'acre' })
+    const lot = owner.tables.batches!.find((b) => b.id === LOT)!
+    expect(lot).toMatchObject({ kind: 'crop', crop_type_id: CROP, area_planted: 2, purchase_price: 350000 })
+    expect(lot.stage_dates).toEqual({ sown: '2026-06-01' })
+    expect(owner.tables.output_logs!.find((o) => o.id === 'harvest-1')).toMatchObject({
+      type: 'harvest',
+      unit: 'kg',
+      qty: 800,
+      price_per_unit: 6000,
+    })
+
+    // The worker: every crop column except the money that was already money.
+    await signIn(WORKER)
+    const asWorker = await pull(CROP_FARM)
+    expect(asWorker.tables.farms![0].keeps).toBe('both')
+    expect(asWorker.tables.pens!.find((p) => p.id === PLOT)).toMatchObject({ kind: 'plot', area: 2 })
+    const workerLot = asWorker.tables.batches!.find((b) => b.id === LOT)!
+    expect(workerLot).toMatchObject({ kind: 'crop', crop_type_id: CROP, area_planted: 2 })
+    expect(workerLot).not.toHaveProperty('purchase_price')
+    const workerHarvest = asWorker.tables.output_logs!.find((o) => o.id === 'harvest-1')!
+    expect(workerHarvest).toMatchObject({ type: 'harvest', qty: 800, unit: 'kg' })
+    expect(workerHarvest).not.toHaveProperty('price_per_unit')
+
+    // A worker logs a harvest of their own, and may not price it.
+    expect(
+      (
+        await push(CROP_FARM, {
+          output_logs: [
+            {
+              id: 'harvest-worker',
+              client_updated_at: iso(2 * HOUR),
+              date: '2026-09-19',
+              target_type: 'batch',
+              target_id: LOT,
+              type: 'harvest',
+              qty: 120,
+              unit: 'kg',
+              disposition: 'home',
+            },
+          ],
+        })
+      ).rejected,
+    ).toEqual([])
+    await expect(
+      push(CROP_FARM, {
+        output_logs: [
+          {
+            id: 'harvest-worker',
+            client_updated_at: iso(3 * HOUR),
+            date: '2026-09-19',
+            target_type: 'batch',
+            target_id: LOT,
+            type: 'harvest',
+            qty: 120,
+            unit: 'kg',
+            price_per_unit: 6000,
+            disposition: 'sold',
+          },
+        ],
+      }),
+    ).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await signIn(OWNER)
+    expect(
+      (await pull(CROP_FARM)).tables.output_logs!.find((o) => o.id === 'harvest-worker')!.price_per_unit,
+    ).toBeNull()
+  })
+
+  it('create_farm carries what the farm keeps, and migration 0011 is idempotent', async () => {
+    await signIn(OWNER)
+    expect(
+      (
+        await db.query<{ id: string }>('select public.create_farm($1::jsonb) as id', [
+          asJson({ id: 'farm-crops', name: 'Crop farm', keeps: 'crops' }),
+        ])
+      ).rows[0].id,
+    ).toBe('farm-crops')
+    expect((await pull('farm-crops')).tables.farms![0].keeps).toBe('crops')
+    await db.query('select public.delete_farm($1)', ['farm-crops'])
+    // A farm made before item 15 says nothing, which the app reads as 'animals'.
+    expect((await pull(CROP_FARM)).tables.farms![0]).toHaveProperty('keeps')
+    await db.exec(cropsMigrationSql)
+    await db.exec(cropsMigrationSql)
+    expect((await pull(CROP_FARM)).tables.crop_types!.map((c) => c.id)).toEqual([CROP])
+  })
 })
