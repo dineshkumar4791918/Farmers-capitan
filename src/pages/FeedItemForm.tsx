@@ -6,17 +6,19 @@ import { db } from '../db/db'
 import { saveFeedItem } from '../db/feedItems'
 import { saveFeedPurchase } from '../db/purchases'
 import { isRation } from '../calc/ration'
-import type { FeedUnit } from '../db/types'
+import { INPUT_CATEGORIES, keepsCrops, type FeedUnit, type InputCategory } from '../db/types'
 import { useBusy } from '../hooks/useBusy'
 import { useToast } from '../hooks/useToast'
 import { money, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
 import { DateField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 
-const UNITS: FeedUnit[] = ['kg', 'bundle', 'litre']
+const UNITS: FeedUnit[] = ['kg', 'bundle', 'litre', 'bag', 'nos']
 
 /**
- * Add or correct a feed item (item 12: a page, not a sheet). A new item can carry its first
+ * Add or correct a feed item, or a crop input (item 15: a sack of urea is bought, stocked and
+ * applied exactly as a sack of feed is, so it is the same row with a category on it). A page,
+ * not a sheet (item 12). A new item can carry its first
  * purchase — quantity, total paid and the date — so a farmer who has just come back from the
  * shop records the sack and its stock in one go. Both halves go through their own write path
  * (`saveFeedItem`, then `saveFeedPurchase` with the id it returns); if the purchase is left
@@ -30,6 +32,8 @@ export default function FeedItemForm({ s }: PageProps) {
   const existing = id ? s.feedItems.find((f) => f.id === id && !isRation(f)) : undefined
   const [name, setName] = useState(existing?.name ?? '')
   const [unit, setUnit] = useState<FeedUnit>(existing?.unit ?? 'kg')
+  const crops = keepsCrops(s.farm)
+  const [category, setCategory] = useState<InputCategory>(existing?.category ?? (crops ? 'fertilizer' : 'feed'))
   const [date, setDate] = useState(s.today)
   const [qty, setQty] = useState('')
   const [cost, setCost] = useState('')
@@ -42,7 +46,12 @@ export default function FeedItemForm({ s }: PageProps) {
 
   const save = () =>
     run(async () => {
-      const r = await saveFeedItem(db, { farmId: s.farm.id, name, unit }, { replaceId: existing?.id })
+      const r = await saveFeedItem(
+        db,
+        // 'feed' is the absent value, so a farm of goats stores nothing new (db/types.ts).
+        { farmId: s.farm.id, name, unit, category: crops && category !== 'feed' ? category : undefined },
+        { replaceId: existing?.id },
+      )
       if (!r.ok) {
         setErr(r.reason === 'duplicate' ? t('animals.tagExists') : t('common.required'))
         return
@@ -63,8 +72,8 @@ export default function FeedItemForm({ s }: PageProps) {
 
   return (
     <div className="page form-page">
-      <PageHead title={existing ? t('feed.editItem') : t('feed.addItem')} back />
-      <Field label={t('feed.itemName')} error={err}>
+      <PageHead title={existing ? t('feed.editItem') : crops ? t('feed.addInput') : t('feed.addItem')} back />
+      <Field label={crops ? t('feed.inputName') : t('feed.itemName')} error={err}>
         <Input
           value={name}
           onChange={(e) => {
@@ -75,13 +84,24 @@ export default function FeedItemForm({ s }: PageProps) {
           placeholder="Concentrate, Green fodder, Broiler starter"
         />
       </Field>
-      <Field label={t('feed.unit')}>
-        <Select
-          value={unit}
-          onChange={(e) => setUnit(e.target.value as FeedUnit)}
-          options={UNITS.map((u) => ({ value: u, label: t(`units.${u}`) }))}
-        />
-      </Field>
+      <div className={crops ? 'field-row' : undefined}>
+        <Field label={t('feed.unit')}>
+          <Select
+            value={unit}
+            onChange={(e) => setUnit(e.target.value as FeedUnit)}
+            options={UNITS.map((u) => ({ value: u, label: t(`units.${u}`) }))}
+          />
+        </Field>
+        {crops && (
+          <Field label={t('feed.category')}>
+            <Select
+              value={category}
+              onChange={(e) => setCategory(e.target.value as InputCategory)}
+              options={INPUT_CATEGORIES.map((c) => ({ value: c, label: t(`crops.${c}`) }))}
+            />
+          </Field>
+        )}
+      </div>
       {!existing && (
         <OwnerOnly>
           <h2 className="form-section">{t('feed.firstPurchase')}</h2>

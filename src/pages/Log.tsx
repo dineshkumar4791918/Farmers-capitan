@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { Empty, PageHead, RowBody, Seg } from '../components/ui'
 import { OutputSheet } from '../components/sheets'
+import { HarvestSheet } from '../components/HarvestSheet'
 import { healthLogPath } from '../components/HealthFields'
 import { defaultSession, FeedForm, type FeedTarget } from '../components/FeedForm'
 import { entryText, LogEditor, useLogAuthor } from '../components/LogEditor'
@@ -13,6 +14,8 @@ import { addDays } from '../calc/dates'
 import { dateShort } from '../lib/format'
 import { headsNow, targetsInPenNow } from '../calc/headcount'
 import { allTargets } from '../calc/snapshot'
+import { cropTypeName } from '../calc/crop'
+import { isCropLot, keepsAnimals, keepsCrops } from '../db/types'
 import { useToast } from '../hooks/useToast'
 import { useSyncStatus } from '../sync/useSync'
 
@@ -21,11 +24,16 @@ type Mode = 'feed' | 'output' | 'health' | 'today'
 
 export default function Log({ s }: PageProps) {
   const { t } = useTranslation()
+  const animals = keepsAnimals(s.farm)
+  const crops = keepsCrops(s.farm)
   const toast = useToast()
   const [params, setParams] = useSearchParams()
   const m = params.get('mode')
   const mode: Mode = m === 'output' || m === 'health' || m === 'today' ? m : 'feed'
   const nav = useNavigate()
+  // The crop calendar and a lot's page send the farmer here already knowing what they are
+  // logging against: /log?target=batch:<id> opens the form on it (item 15).
+  const wanted = params.get('target')
   const [target, setTarget] = useState<Pick | null>(null)
   // Who can be fed today: an animal exited (or a batch closed) today has already gone, even
   // though the costing head count still counts it for the exit day (src/calc/headcount.ts).
@@ -41,7 +49,19 @@ export default function Log({ s }: PageProps) {
           out.push({ type: 'pen', id: p.id, name: p.name, sub: `${t('common.pen')} · ${heads} ${t('common.count')}` })
       }
     for (const x of targets) {
-      if (x.type === 'batch')
+      if (x.type === 'batch' && isCropLot(x.row))
+        // A crop lot is fed inputs, not feed, and its sub-line says what it is rather than how
+        // many plants stand in it (item 15).
+        out.push({
+          type: 'batch',
+          id: x.row.id,
+          name: x.row.name,
+          sub: cropTypeName(
+            s.cropTypes.find((c) => c.id === x.row.cropTypeId),
+            s.farm.language,
+          ),
+        })
+      else if (x.type === 'batch')
         out.push({
           type: 'batch',
           id: x.row.id,
@@ -79,12 +99,20 @@ export default function Log({ s }: PageProps) {
   // Health is six fields, so the tab does not open a sheet on the target: it goes to the
   // full-screen health page (item 12), which comes back here when it is saved or cancelled.
   const pick = (p: Pick) => (mode === 'health' ? nav(healthLogPath({ type: p.type, id: p.id })) : setTarget(p))
+  /** Leaving the form also drops the ?target= that opened it, so Back lands on the list. */
+  const clearTarget = (p: Pick | null) => {
+    setTarget(p)
+    if (!p && wanted) setParams({}, { replace: true })
+  }
 
+  // Resolved from the picks so the name and sub-line are the ones the list would have shown.
+  const chosen = target ?? (wanted ? (picks.find((p) => `${p.type}:${p.id}` === wanted) ?? null) : null)
+  const cropLot = chosen?.type === 'batch' ? (s.batches.find((b) => b.id === chosen.id && isCropLot(b)) ?? null) : null
   const sess = defaultSession()
   const [day, setDay] = useState(s.today) // the day the Today tab shows (item 7)
   const dayCount = useMemo(() => entriesOn(s, day).length, [s, day])
   const dayLabel = day === s.today ? t('logs.today') : dateShort(day)
-  const idx = target ? picks.findIndex((p) => p.type === target.type && p.id === target.id) : -1
+  const idx = chosen ? picks.findIndex((p) => p.type === chosen.type && p.id === chosen.id) : -1
   const next = idx >= 0 && idx < picks.length - 1 ? picks[idx + 1] : undefined
 
   return (
@@ -98,8 +126,8 @@ export default function Log({ s }: PageProps) {
           setParams(m === 'feed' ? {} : { mode: m })
         }}
         options={[
-          { value: 'feed', label: t('detail.feed') },
-          { value: 'output', label: t('log.output') },
+          { value: 'feed', label: animals ? t('detail.feed') : t('crops.inputs') },
+          { value: 'output', label: animals ? t('log.output') : t('crops.harvest') },
           { value: 'health', label: t('health.title') },
           { value: 'today', label: dayCount ? `${dayLabel} (${dayCount})` : dayLabel },
         ]}
@@ -108,10 +136,10 @@ export default function Log({ s }: PageProps) {
 
       {mode === 'today' && <TodayList s={s} day={day} onDay={setDay} />}
 
-      {mode !== 'today' && !target && (
+      {mode !== 'today' && !chosen && (
         <>
-          <h2>{mode === 'feed' ? t('log.pickTarget') : t('log.whichOne')}</h2>
-          {picks.length === 0 && <Empty text={t('log.noTargets')} />}
+          <h2>{mode === 'feed' ? (animals ? t('log.pickTarget') : t('log.pickPlot')) : t('log.whichOne')}</h2>
+          {picks.length === 0 && <Empty text={animals ? t('log.noTargets') : t('log.noCrops')} />}
           {/* "Recent" used to be a card of rows repeating the pens the full list shows right
               below it. As chips it costs one line, and the animals start a card sooner. */}
           {recent.length > 0 && (
@@ -145,20 +173,24 @@ export default function Log({ s }: PageProps) {
         </>
       )}
 
-      {target && mode === 'feed' && (
+      {chosen && mode === 'feed' && (
         <FeedForm
           s={s}
-          target={target}
+          target={chosen}
           next={next}
           onDone={(goNext) => {
             toast(t('log.feedDone'))
-            setTarget(goNext ? (next ?? null) : null)
+            clearTarget(goNext ? (next ?? null) : null)
           }}
-          onCancel={() => setTarget(null)}
+          onCancel={() => clearTarget(null)}
         />
       )}
-      {target && mode === 'output' && target.type !== 'pen' && (
-        <OutputSheet s={s} target={{ type: target.type, id: target.id }} open onClose={() => setTarget(null)} />
+      {/* What comes off a crop is a harvest in that crop's unit, not milk in litres (item 15). */}
+      {chosen && mode === 'output' && crops && cropLot && (
+        <HarvestSheet s={s} lot={cropLot} open onClose={() => clearTarget(null)} />
+      )}
+      {chosen && mode === 'output' && !cropLot && chosen.type !== 'pen' && (
+        <OutputSheet s={s} target={{ type: chosen.type, id: chosen.id }} open onClose={() => clearTarget(null)} />
       )}
     </div>
   )

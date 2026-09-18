@@ -27,7 +27,9 @@ export function DeathsCard({ s }: { s: Snapshot }) {
   // One pass over batchEvents, which the snapshot already holds: cheap enough to do on every render.
   const rows = useMemo(() => {
     const since = addDays(s.today, -1)
-    const open = new Map(s.batches.filter((b) => b.status === 'active').map((b) => [b.id, b]))
+    // Plants lost are counted the same way, but they are not a death overnight: the crop screen
+    // shows them, and this card stays what it is (item 15).
+    const open = new Map(s.batches.filter((b) => b.status === 'active' && b.kind !== 'crop').map((b) => [b.id, b]))
     const byBatch = new Map<string, number>()
     for (const e of s.batchEvents) {
       if (e.type !== 'died' || e.date < since || e.date > s.today || !open.has(e.batchId)) continue

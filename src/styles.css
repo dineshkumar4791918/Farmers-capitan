@@ -1715,3 +1715,28 @@ textarea.chip {
   top: calc(var(--sp-3) + env(safe-area-inset-top, 0px));
   bottom: auto;
 }
+
+/* Crops (item 15). The cards borrow the health schedule's and the health plan's shapes, because
+   they are the same shapes: a list of rows with an action, and a calendar of what is due. */
+.crop-types-card .list li .meta {
+  --lines: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+/* One calendar row of the crop type editor: four fields and a Remove, stacked and separated so
+   a row of a long calendar is readable as one thing at 360 px. */
+.crop-row {
+  border-top: 1px solid var(--line);
+  padding-top: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+.crop-row:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+.crop-row > .btn.ghost {
+  min-height: 36px;
+  padding: 0;
+}

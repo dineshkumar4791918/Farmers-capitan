@@ -40,6 +40,10 @@ const Privacy = lazy(() => import('./pages/Privacy'))
 // The big forms (item 12) are pages, not sheets, and load the same way: their code is only
 // downloaded when a farmer actually opens one.
 const RationForm = lazy(() => import('./pages/RationForm'))
+const Crops = lazy(() => import('./pages/Crops'))
+const CropLotForm = lazy(() => import('./pages/CropLotForm'))
+const CropLotDetail = lazy(() => import('./pages/CropLotDetail'))
+const CropTypeForm = lazy(() => import('./pages/CropTypeForm'))
 const FeedItemForm = lazy(() => import('./pages/FeedItemForm'))
 const ExpenseForm = lazy(() => import('./pages/ExpenseForm'))
 const ScheduleForm = lazy(() => import('./pages/ScheduleForm'))
@@ -131,8 +135,8 @@ export default function App() {
   const p: PageProps = { s }
   // A full-screen form owns the whole screen: no tab bar under its sticky Save bar.
   const hideTabs =
-    /^\/(animals|batches)\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
-    /^\/(feed\/(ration|item)|more\/expenses|more\/settings\/schedule)\/[^/]+$/.test(loc.pathname) ||
+    /^\/(animals|batches|crops)\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
+    /^\/(feed\/(ration|item)|more\/expenses|more\/settings\/(schedule|crop))\/[^/]+$/.test(loc.pathname) ||
     /^\/health\/[^/]+\/[^/]+$/.test(loc.pathname)
   return (
     <div className="shell">
@@ -148,6 +152,44 @@ export default function App() {
             <Route path="/batches/new" element={<BatchForm {...p} />} />
             <Route path="/batches/:id/edit" element={<BatchForm {...p} />} />
             <Route path="/batches/:id" element={<BatchDetail {...p} />} />
+            {/* Crops (item 15). Lazy like the other screens a farm may never open: a goat farm
+                never downloads a line of this. */}
+            <Route
+              path="/crops"
+              element={
+                <Suspense fallback={null}>
+                  <Crops {...p} />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/crops/new"
+              element={
+                <OwnerOnly fallback={<Navigate to="/crops" replace />}>
+                  <Suspense fallback={null}>
+                    <CropLotForm {...p} />
+                  </Suspense>
+                </OwnerOnly>
+              }
+            />
+            <Route
+              path="/crops/:id/edit"
+              element={
+                <OwnerOnly fallback={<Navigate to="/crops" replace />}>
+                  <Suspense fallback={null}>
+                    <CropLotForm {...p} />
+                  </Suspense>
+                </OwnerOnly>
+              }
+            />
+            <Route
+              path="/crops/:id"
+              element={
+                <Suspense fallback={null}>
+                  <CropLotDetail {...p} />
+                </Suspense>
+              }
+            />
             <Route path="/log" element={<Log {...p} />} />
             {/* Logging a treatment is six fields, so it is a page (item 12). Lazy like the other
                 form pages, and inside the same ErrorBoundary. */}
@@ -227,6 +269,16 @@ export default function App() {
               }
             />
             <Route
+              path="/more/settings/crop/:id"
+              element={
+                <OwnerOnly fallback={<Navigate to="/more/settings" replace />}>
+                  <Suspense fallback={null}>
+                    <CropTypeForm {...p} />
+                  </Suspense>
+                </OwnerOnly>
+              }
+            />
+            <Route
               path="/more/backup"
               element={
                 <Suspense fallback={null}>
@@ -264,8 +316,9 @@ export default function App() {
           </Routes>
         </ErrorBoundary>
       </main>
-      {!hideTabs && <TabBar />}
-      <WalkthroughHost />
+      {!hideTabs && <TabBar keeps={s.farm.keeps} />}
+      {/* A farm of crops is not taught to put goats in pens (item 15). */}
+      <WalkthroughHost track={s.farm.keeps === 'crops' ? 'c' : 's'} />
     </div>
   )
 }

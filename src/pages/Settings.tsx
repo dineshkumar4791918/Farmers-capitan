@@ -3,11 +3,21 @@ import { useTranslation } from 'react-i18next'
 import type { PageProps } from '../App'
 import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { db } from '../db/db'
-import { DEFAULT_SPECIES_WEIGHTS, type Language, type Species } from '../db/types'
+import {
+  DEFAULT_SPECIES_WEIGHTS,
+  KEEPS,
+  keepsAnimals,
+  keepsCrops,
+  type Keeps,
+  type Language,
+  type Species,
+} from '../db/types'
 import { setLanguage } from '../i18n'
 import { useToast } from '../hooks/useToast'
 import { GrowthCurvesCard } from '../components/GrowthCurves'
 import { HealthSchedulesCard } from '../components/HealthSchedules'
+import { CropTypesCard } from '../components/CropTypes'
+import { seedCropTypes } from '../db/cropTypes'
 import { isRateStale, marketRateFor, rateAge, SELL_SPECIES } from '../calc/sellSignal'
 import { dateShort, fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
@@ -23,6 +33,7 @@ export default function Settings({ s }: PageProps) {
   const [name, setName] = useState(s.farm.name)
   const [currency, setCurrency] = useState(s.farm.currency)
   const [language, setLang] = useState<Language>(s.farm.language)
+  const [keeps, setKeeps] = useState<Keeps>(s.farm.keeps ?? 'animals')
   const [weights, setWeights] = useState<Record<string, string>>(
     Object.fromEntries(SPECIES.map((k) => [k, String(s.farm.speciesWeights[k] ?? DEFAULT_SPECIES_WEIGHTS[k])])),
   )
@@ -48,9 +59,13 @@ export default function Settings({ s }: PageProps) {
       language,
       speciesWeights,
       marketRates,
+      keeps,
     })
+    // Switching crops on for the first time puts the built-in crops on the farm, so the planting
+    // form has something to offer. It happens once: a crop deleted stays deleted (db/cropTypes.ts).
+    const seeded = role === 'owner' && keepsCrops({ keeps }) ? await seedCropTypes(db, s.farm.id) : 0
     setLanguage(language)
-    toast(t('settings.saved'))
+    toast(seeded > 0 ? t('settings.keepsSaved') : t('settings.saved'))
   }
   return (
     <div className="page stack">
@@ -88,48 +103,63 @@ export default function Settings({ s }: PageProps) {
         </OwnerOnly>
       </div>
       <OwnerOnly>
-        <div className="card">
-          <h2>{t('settings.weights')}</h2>
-          <p className="muted small" style={{ marginTop: 0 }}>
-            {t('settings.weightsHint')}
-          </p>
-          <div className="field-row">
-            {SPECIES.map((k) => (
-              <Field key={k} label={t(`species.${k}`)}>
-                <NumberInput value={weights[k]} onChange={(e) => setWeights({ ...weights, [k]: e.target.value })} />
-              </Field>
-            ))}
-          </div>
-        </div>
-        <div className="card">
-          <h2>{t('sell.settingsTitle')}</h2>
-          <p className="muted small" style={{ marginTop: 0 }}>
-            {t('sell.settingsHint')}
-          </p>
-          <div className="field-row">
-            {SELL_SPECIES.map((k) => {
-              const r = marketRateFor(s.farm, k)
-              const hint = r
-                ? `${t('sell.entered')} ${dateShort(r.enteredOn)} · ${rateAge(r, s.today)} ${t('sell.daysOld')}${isRateStale(r, s.today) ? ` · ${t('sell.stale')}` : ''}`
-                : t('sell.notSet')
-              return (
-                <Field key={k} label={`${t(`species.${k}`)} (${currency}/kg)`} hint={hint}>
-                  <NumberInput value={rates[k]} onChange={(e) => setRates({ ...rates, [k]: e.target.value })} />
+        <Field label={t('crops.keeps')} hint={t('crops.keepsHint')}>
+          <Select
+            value={keeps}
+            onChange={(e) => setKeeps(e.target.value as Keeps)}
+            options={KEEPS.map((k) => ({
+              value: k,
+              label: t(k === 'animals' ? 'crops.keepsAnimals' : k === 'crops' ? 'crops.keepsCrops' : 'crops.keepsBoth'),
+            }))}
+          />
+        </Field>
+      </OwnerOnly>
+      <OwnerOnly>
+        {keepsAnimals(s.farm) && (
+          <div className="card">
+            <h2>{t('settings.weights')}</h2>
+            <p className="muted small" style={{ marginTop: 0 }}>
+              {t('settings.weightsHint')}
+            </p>
+            <div className="field-row">
+              {SPECIES.map((k) => (
+                <Field key={k} label={t(`species.${k}`)}>
+                  <NumberInput value={weights[k]} onChange={(e) => setWeights({ ...weights, [k]: e.target.value })} />
                 </Field>
-              )
-            })}
+              ))}
+            </div>
           </div>
-        </div>
+        )}
+      </OwnerOnly>
+      <OwnerOnly>
+        {keepsAnimals(s.farm) && (
+          <div className="card">
+            <h2>{t('sell.settingsTitle')}</h2>
+            <p className="muted small" style={{ marginTop: 0 }}>
+              {t('sell.settingsHint')}
+            </p>
+            <div className="field-row">
+              {SELL_SPECIES.map((k) => {
+                const r = marketRateFor(s.farm, k)
+                const hint = r
+                  ? `${t('sell.entered')} ${dateShort(r.enteredOn)} · ${rateAge(r, s.today)} ${t('sell.daysOld')}${isRateStale(r, s.today) ? ` · ${t('sell.stale')}` : ''}`
+                  : t('sell.notSet')
+                return (
+                  <Field key={k} label={`${t(`species.${k}`)} (${currency}/kg)`} hint={hint}>
+                    <NumberInput value={rates[k]} onChange={(e) => setRates({ ...rates, [k]: e.target.value })} />
+                  </Field>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </OwnerOnly>
       <button className="btn primary block" onClick={save}>
         {t('common.save')}
       </button>
-      <OwnerOnly>
-        <GrowthCurvesCard s={s} />
-      </OwnerOnly>
-      <OwnerOnly>
-        <HealthSchedulesCard s={s} />
-      </OwnerOnly>
+      <OwnerOnly>{keepsAnimals(s.farm) && <GrowthCurvesCard s={s} />}</OwnerOnly>
+      <OwnerOnly>{keepsAnimals(s.farm) && <HealthSchedulesCard s={s} />}</OwnerOnly>
+      <OwnerOnly>{keepsCrops(s.farm) && <CropTypesCard s={s} />}</OwnerOnly>
     </div>
   )
 }

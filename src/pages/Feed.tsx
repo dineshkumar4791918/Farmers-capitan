@@ -6,7 +6,7 @@ import { DateField, Empty, Field, NumberInput, PageHead, Pill, Sheet } from '../
 import { onActivate } from '../lib/a11y'
 import { db } from '../db/db'
 import { saveFeedPurchase } from '../db/purchases'
-import type { FeedItem } from '../db/types'
+import { categoryOf, keepsAnimals, keepsCrops, type FeedItem } from '../db/types'
 import { feedStocksFrom } from '../calc/feed'
 import { dryPerUnit, isRation } from '../calc/ration'
 import { dateShort, money, num, toPaise } from '../lib/format'
@@ -21,6 +21,9 @@ export default function Feed({ s }: PageProps) {
   const nav = useNavigate()
   const toast = useToast()
   const isOwner = useIsOwner()
+  // A farm of crops buys urea, not feed: the same screen, named for what is on it (item 15).
+  const crops = keepsCrops(s.farm)
+  const animals = keepsAnimals(s.farm)
   // Stock is everything ever bought minus everything ever fed, which no window of recent logs
   // can answer. The totals are streamed off the feed indexes instead (src/db/loaders.ts), so
   // this screen stays right without holding a lifetime of feed logs. Empty until they arrive.
@@ -54,19 +57,26 @@ export default function Feed({ s }: PageProps) {
   return (
     <div className="page stack">
       <PageHead
-        title={t('feed.title')}
+        title={crops && !animals ? t('feed.inputsTitle') : t('feed.title')}
         // Icon actions, not two text buttons: at 360 px the two labels pushed the title onto a
         // second line. Each label becomes the button's aria-label, so the names are unchanged.
         actions={
           isOwner
             ? [
-                { icon: 'list', label: t('ration.add'), onClick: () => nav('/feed/ration/new') },
-                { icon: 'add', label: t('feed.addItem'), onClick: () => nav('/feed/item/new'), primary: true },
+                ...(animals
+                  ? [{ icon: 'list' as const, label: t('ration.add'), onClick: () => nav('/feed/ration/new') }]
+                  : []),
+                {
+                  icon: 'add',
+                  label: crops && !animals ? t('feed.addInput') : t('feed.addItem'),
+                  onClick: () => nav('/feed/item/new'),
+                  primary: true,
+                },
               ]
             : undefined
         }
       />
-      {stocks.length === 0 && <Empty text={t('feed.noItems')} />}
+      {stocks.length === 0 && <Empty text={crops && !animals ? t('feed.noInputs') : t('feed.noItems')} />}
       {stocks.map((st) => {
         if (isRation(st.item)) {
           // A ration is made to order: no stock or purchases, just what one trough unit is worth. Owners tap to edit.
@@ -113,6 +123,7 @@ export default function Feed({ s }: PageProps) {
                 <div style={{ fontWeight: 700 }}>
                   {st.item.name} {low && <Pill tone="bad">{t('feed.low')}</Pill>}
                 </div>
+                {crops && <div className="muted small">{t(`crops.${categoryOf(st.item)}`)}</div>}
                 {isOwner ? (
                   // Three facts, two lines (item 12): the quantity on hand leads, the price and
                   // the days of cover follow. On one 360 px line the days left fell off the end.

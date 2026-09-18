@@ -5,11 +5,12 @@ import type { PageProps } from '../App'
 import { addDays } from '../calc/dates'
 import { db } from '../db/db'
 import { deleteExpense, saveExpense } from '../db/expenses'
-import type { Expense, ExpenseCategory } from '../db/types'
+import { isCropLot, type Expense, type ExpenseCategory } from '../db/types'
 import { useBusy } from '../hooks/useBusy'
 import { useToast } from '../hooks/useToast'
 import { fromPaise, toPaise } from '../lib/format'
 import { DateField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
+import { isPlot } from '../calc/plots'
 
 export const CATS: ExpenseCategory[] = ['labour', 'electricity', 'rent', 'water', 'other']
 
@@ -39,10 +40,18 @@ export default function ExpenseForm({ s }: PageProps) {
 
   const chargeOptions = [
     { value: 'farm', label: t('expenses.wholeFarm') },
-    ...s.pens.map((p) => ({ value: `pen:${p.id}`, label: `${t('common.pen')}: ${p.name}` })),
+    ...s.pens.map((p) => ({
+      value: `pen:${p.id}`,
+      label: `${isPlot(p) ? t('pens.plot') : t('common.pen')}: ${p.name}`,
+    })),
+    // A crop lot is a batch underneath, but the farmer charging ploughing to their groundnut
+    // should read "Crop", not "Batch" (item 15).
     ...s.batches
       .filter((b) => b.status === 'active')
-      .map((b) => ({ value: `batch:${b.id}`, label: `${t('common.batch')}: ${b.name}` })),
+      .map((b) => ({
+        value: `batch:${b.id}`,
+        label: `${isCropLot(b) ? t('crops.cropType') : t('common.batch')}: ${b.name}`,
+      })),
     ...s.animals
       .filter((a) => a.status === 'active')
       .map((a) => ({ value: `animal:${a.id}`, label: `${t('common.animal')}: ${a.tagNo}` })),

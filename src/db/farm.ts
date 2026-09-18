@@ -14,6 +14,7 @@ import {
   type Farm,
   type GrowthCurve,
   type HealthScheduleRow,
+  type Keeps,
   type Language,
   type Role,
 } from './types'
@@ -22,7 +23,10 @@ import { schedulesFor } from '../calc/healthSchedule'
 import { keyOf, singleFlight, type SaveResult } from './writePath'
 
 export type FarmSettingsChanges = Partial<
-  Pick<Farm, 'name' | 'currency' | 'language' | 'speciesWeights' | 'marketRates' | 'growthCurves' | 'healthSchedules'>
+  Pick<
+    Farm,
+    'name' | 'currency' | 'language' | 'speciesWeights' | 'marketRates' | 'growthCurves' | 'healthSchedules' | 'keeps'
+  >
 >
 
 /** The settings a worker may change. */
@@ -43,10 +47,10 @@ export type FarmSettingsReason = 'required' | 'forbidden'
 /** Creates the farm (Setup screen) with the default species weights. The name is trimmed. */
 export function createFarm(
   db: FarmDB,
-  input: { name: string; currency: string; language: Language },
+  input: { name: string; currency: string; language: Language; keeps?: Keeps },
 ): Promise<SaveResult<FarmCreateReason>> {
   const name = input.name.trim()
-  return singleFlight(keyOf('farm', undefined, [name, input.currency, input.language]), async () => {
+  return singleFlight(keyOf('farm', undefined, [name, input.currency, input.language, input.keeps]), async () => {
     if (!name) return { ok: false, reason: 'required' }
     const id = newId()
     await db.farms.add({
@@ -56,6 +60,8 @@ export function createFarm(
       language: input.language,
       speciesWeights: { ...DEFAULT_SPECIES_WEIGHTS },
       createdAt: new Date().toISOString(),
+      // Absent means animals (item 15), so a farm of goats stores nothing new.
+      ...(input.keeps && input.keeps !== 'animals' ? { keeps: input.keeps } : {}),
     })
     return { ok: true, id }
   })

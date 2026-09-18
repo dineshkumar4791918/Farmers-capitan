@@ -14,13 +14,16 @@ import { INSTALL_HINT_KEY, installHint, readInstallEnv, useInstallPrompt } from 
 import { useMemo } from 'react'
 import { CollapsingBanner } from '../components/CollapsingBanner'
 import { DeathsCard, HealthDueCard } from '../components/DueToday'
+import { CropDueCard } from '../components/CropPlan'
 import { FeedLowCard } from '../components/FeedLowCard'
 import { WorthALook } from '../components/WorthALook'
 import { MoneyToggle, useMoneyHidden } from '../components/MoneyToggle'
 import { activeCounts, feedLoggedToday } from '../calc/summary'
+import { plotsOf } from '../calc/plots'
 import { feedStocksFrom } from '../calc/feed'
 import { useFeedTotals } from '../hooks/useSnapshot'
 import { HomeMoneyTile } from '../components/HomeMoneyTile'
+import { keepsAnimals, keepsCrops } from '../db/types'
 
 /**
  * The morning screen (item 13). It answers, in this order, the four things a goat and broiler
@@ -37,9 +40,13 @@ import { HomeMoneyTile } from '../components/HomeMoneyTile'
 export default function Home({ s }: PageProps) {
   const { t } = useTranslation()
   const nav = useNavigate()
-  const hasAny = s.animals.length + s.batches.length > 0
+  const animals = keepsAnimals(s.farm)
+  const crops = keepsCrops(s.farm)
+  const counts0 = useMemo(() => activeCounts(s), [s])
+  // "Anything on the farm at all": on a crop farm that is a season planted, not a goat bought.
+  const hasAny = animals ? s.animals.length + s.batches.length > 0 : counts0.activeCrops > 0
   // The counts and today's sessions come off the window: both read the herd and today alone.
-  const counts = useMemo(() => activeCounts(s), [s])
+  const counts = counts0
   const loggedToday = useMemo(() => feedLoggedToday(s), [s])
   // Days of feed left is everything bought minus everything fed, which the window cannot hold.
   // Streamed off the feed indexes instead, so answer 3 is right without loading the logs behind it.
@@ -72,20 +79,24 @@ export default function Home({ s }: PageProps) {
           <div className="muted small" style={{ marginBottom: 6 }}>
             {t('home.todayTitle')}
           </div>
-          <div className="today-sessions">
-            {sessions.map((sess) => (
-              <span key={sess} className={'pill ' + (loggedToday[sess] ? 'ok' : 'warn')}>
-                <span className="who">{t(`session.${sess}`)}</span>
-                {loggedToday[sess] ? t('home.logged') : t('home.notLogged')}
-              </span>
-            ))}
-          </div>
+          {/* Morning and evening are a feed round. A crop is not fed twice a day, so a farm
+              without animals gets the two buttons and none of the pills (item 15). */}
+          {animals && (
+            <div className="today-sessions">
+              {sessions.map((sess) => (
+                <span key={sess} className={'pill ' + (loggedToday[sess] ? 'ok' : 'warn')}>
+                  <span className="who">{t(`session.${sess}`)}</span>
+                  {loggedToday[sess] ? t('home.logged') : t('home.notLogged')}
+                </span>
+              ))}
+            </div>
+          )}
           <div className="btn-row">
             <button className="btn primary big" onClick={() => nav('/log')}>
-              {t('home.logFeed')}
+              {animals ? t('home.logFeed') : t('home.logInput')}
             </button>
-            <button className="btn big" onClick={() => nav('/log?mode=output')}>
-              {t('home.logOutput')}
+            <button className="btn big" onClick={() => nav(animals ? '/log?mode=output' : '/crops')}>
+              {animals ? t('home.logOutput') : t('home.logHarvest')}
             </button>
           </div>
         </div>
@@ -94,15 +105,24 @@ export default function Home({ s }: PageProps) {
       {!hasAny && (
         <div className="card">
           <p className="muted" style={{ margin: '0 0 12px' }}>
-            {t('home.noAnimals')}
+            {animals ? t('home.noAnimals') : t('home.noCrops')}
           </p>
           <div className="btn-row">
-            <Link to="/animals/new" className="btn primary">
-              {t('animals.addAnimal')}
-            </Link>
-            <Link to="/batches/new" className="btn">
-              {t('animals.addBatch')}
-            </Link>
+            {animals && (
+              <>
+                <Link to="/animals/new" className="btn primary">
+                  {t('animals.addAnimal')}
+                </Link>
+                <Link to="/batches/new" className="btn">
+                  {t('animals.addBatch')}
+                </Link>
+              </>
+            )}
+            {crops && (
+              <Link to="/crops/new" className={'btn' + (animals ? '' : ' primary')}>
+                {t('crops.addLot')}
+              </Link>
+            )}
           </div>
         </div>
       )}
@@ -110,6 +130,7 @@ export default function Home({ s }: PageProps) {
       {/* 2. Anything wrong or due today. */}
       <DeathsCard s={s} />
       <HealthDueCard s={s} />
+      {crops && <CropDueCard s={s} />}
 
       {births.length > 0 && (
         <div className="card pad0">
@@ -140,17 +161,24 @@ export default function Home({ s }: PageProps) {
       <FeedLowCard stocks={stocks} />
 
       {/* 4. Anything to decide. */}
-      <WorthALook hidden={hidden} />
+      {animals && <WorthALook hidden={hidden} />}
 
       {/* Then the numbers. The money tile keeps its shape when the figures are hidden, so
           toggling does not move anything below it. */}
       <div className="tiles home-tiles">
-        <Tile label={t('home.headcount')} value={counts.activeAnimals} sub={t('home.animals')} />
-        <Tile
-          label={t('animals.batches')}
-          value={counts.activeBatches}
-          sub={`${counts.activeBirds} ${t('home.birds')}`}
-        />
+        {animals && (
+          <>
+            <Tile label={t('home.headcount')} value={counts.activeAnimals} sub={t('home.animals')} />
+            <Tile
+              label={t('animals.batches')}
+              value={counts.activeBatches}
+              sub={`${counts.activeBirds} ${t('home.birds')}`}
+            />
+          </>
+        )}
+        {crops && (
+          <Tile label={t('crops.title')} value={counts.activeCrops} sub={`${plotsOf(s).length} ${t('home.plots')}`} />
+        )}
         <OwnerOnly>
           <HomeMoneyTile hidden={hidden} />
         </OwnerOnly>
@@ -158,7 +186,7 @@ export default function Home({ s }: PageProps) {
 
       {/* Banners last. Each keeps its action after it is hidden, as one line. */}
       <SyncStatusLine />
-      <OwnerOnly>{hasAny && <SellRatePrompt s={s} />}</OwnerOnly>
+      <OwnerOnly>{hasAny && animals && <SellRatePrompt s={s} />}</OwnerOnly>
       <CollapsingBanner id="demo" label={t('home.hiddenDemo')} when={!!s.farm.demo}>
         <DemoBanner s={s} />
       </CollapsingBanner>

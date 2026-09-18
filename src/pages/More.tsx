@@ -4,13 +4,24 @@ import type { PageProps } from '../App'
 import { PageHead } from '../components/ui'
 import { MoreExtras } from '../components/MoreExtras'
 import { useIsOwner } from '../sync/role'
+import { keepsAnimals, keepsCrops } from '../db/types'
+import { plotsOf } from '../calc/plots'
 
 export default function More({ s }: PageProps) {
   const { t } = useTranslation()
   const isOwner = useIsOwner()
+  const animals = keepsAnimals(s.farm)
+  const crops = keepsCrops(s.farm)
   const items = [
     { to: '/more/reports', label: t('reports.title'), sub: '', ownerOnly: true },
-    { to: '/more/pens', label: t('more.pens'), sub: `${s.pens.length}` },
+    // Feed gives up its tab on a farm that keeps both (src/components/ui.tsx tabsFor), so it is
+    // here instead: stock-keeping, beside the rest of it.
+    ...(animals && crops ? [{ to: '/feed', label: t('feed.title'), sub: `${s.feedItems.length}` }] : []),
+    {
+      to: '/more/pens',
+      label: crops ? (animals ? t('more.pensAndPlots') : t('more.plots')) : t('more.pens'),
+      sub: crops && !animals ? `${plotsOf(s).length}` : `${s.pens.length}`,
+    },
     { to: '/more/expenses', label: t('more.expenses'), sub: `${s.expenses.length}`, ownerOnly: true },
     { to: '/more/settings', label: t('more.settings'), sub: s.farm.name },
     { to: '/more/backup', label: t('more.backup'), sub: '' },

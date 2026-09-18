@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { db } from '../db/db'
 import { createFarm } from '../db/farm'
-import type { Language } from '../db/types'
+import { seedCropTypes } from '../db/cropTypes'
+import { KEEPS, type Keeps, type Language } from '../db/types'
 import { Field, Input, Select } from '../components/ui'
 import { savedLanguage, setLanguage } from '../i18n'
 import { markWalkthroughPending } from '../components/Walkthrough'
@@ -17,12 +18,18 @@ import { isCloudConfigured } from '../cloud/config'
  * tapped the wrong script on that dialog needs a way back that is on the path they are already
  * walking, not buried in Settings behind a screen they cannot read.
  *
+ * The third question is what the farm keeps (item 15). It is here rather than in Settings
+ * because it decides which tabs the app opens with, and a farmer who grows groundnut should not
+ * have to find a goat app first and correct it afterwards. Choosing crops seeds the built-in
+ * crop types, which is what puts a crop on the planting form the moment they need one.
+ *
  * `onBack` returns to the welcome. Nothing is written until Start, so leaving costs nothing.
  */
 export default function Setup({ onBack }: { onBack: () => void }) {
   const { t } = useTranslation()
   const [name, setName] = useState('')
   const [currency, setCurrency] = useState('INR')
+  const [keeps, setKeeps] = useState<Keeps>('animals')
   // Pre-set from the first-run chooser (or a language chosen earlier), so this field and the
   // language the screen is written in never disagree.
   const [language, setLang] = useState<Language>(savedLanguage)
@@ -32,7 +39,8 @@ export default function Setup({ onBack }: { onBack: () => void }) {
     if (!name.trim()) return
     setBusy(true)
     markWalkthroughPending()
-    await createFarm(db, { name, currency, language })
+    const r = await createFarm(db, { name, currency, language, keeps })
+    if (r.ok && keeps !== 'animals') await seedCropTypes(db, r.id)
   }
 
   return (
@@ -60,6 +68,16 @@ export default function Setup({ onBack }: { onBack: () => void }) {
               { value: 'en', label: t('settings.english') },
               { value: 'ta', label: t('settings.tamil') },
             ]}
+          />
+        </Field>
+        <Field label={t('crops.keeps')} hint={t('crops.keepsHint')}>
+          <Select
+            value={keeps}
+            onChange={(e) => setKeeps(e.target.value as Keeps)}
+            options={KEEPS.map((k) => ({
+              value: k,
+              label: t(k === 'animals' ? 'crops.keepsAnimals' : k === 'crops' ? 'crops.keepsCrops' : 'crops.keepsBoth'),
+            }))}
           />
         </Field>
         <Field label={t('setup.currency')}>

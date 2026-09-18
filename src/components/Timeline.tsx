@@ -4,6 +4,8 @@ import type { Snapshot } from '../calc/snapshot'
 import { dateShort, money, num } from '../lib/format'
 import { Empty, RowBody } from './ui'
 import { feedCoster } from '../calc/feed'
+import { isCropLot } from '../db/types'
+import { unitLabel } from '../lib/units'
 import { useIsOwner } from '../sync/role'
 import type { LogEntry } from '../db/logs'
 import { entryText, LogEditor, useLogAuthor } from './LogEditor'
@@ -86,7 +88,15 @@ export function Timeline({ s, type, id }: { s: Snapshot; type: 'animal' | 'batch
   }
   if (type === 'batch') {
     const b = s.batches.find((x) => x.id === id)
-    if (b)
+    // A crop lot's first row is the day it went in, measured in land, not a lot of birds bought.
+    if (b && isCropLot(b))
+      ev.push({
+        key: 'entry',
+        date: b.entryDate,
+        text: `${t('crops.planted')}${b.areaPlanted ? ` · ${num(b.areaPlanted)} ${unitLabel(t, b.areaUnit ?? 'acre')}` : ''}`,
+        amt: b.purchasePrice ? money(-b.purchasePrice) : undefined,
+      })
+    else if (b)
       ev.push({
         key: 'entry',
         date: b.entryDate,

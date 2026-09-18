@@ -119,19 +119,96 @@ export async function chooseLanguage(page: Page, lang: 'en' | 'ta' = 'en'): Prom
  */
 export async function startMyFarm(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Farmers Captain' })).toBeVisible()
-  await page.getByRole('button', { name: 'Start my farm' }).click()
+  await page.getByRole('button', { name: /^(Start my farm|என் பண்ணையைத் தொடங்கு)$/ }).click()
 }
 
-/** Creates a farm through the two-step welcome and lands on Home with the walkthrough dismissed. */
-export async function setupFarm(page: Page, name = 'Hill farm'): Promise<void> {
+/**
+ * Creates a farm through the two-step welcome and lands on Home with the walkthrough dismissed.
+ * `keeps` is the third question of the setup form (item 15): animals, crops, or both.
+ */
+export async function setupFarm(
+  page: Page,
+  name = 'Hill farm',
+  opts: { keeps?: 'animals' | 'crops' | 'both'; lang?: 'en' | 'ta' } = {},
+): Promise<void> {
   await page.goto('/')
-  await chooseLanguage(page, 'en') // first run asks for a language before the welcome
+  await chooseLanguage(page, opts.lang ?? 'en') // first run asks for a language before the welcome
   await startMyFarm(page) // the welcome asks for nothing; the form is a tap away
-  await expect(page.getByRole('heading', { name: 'Set up your farm' })).toBeVisible()
-  await page.getByLabel('Farm name').fill(name)
-  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /Set up your farm|உங்கள் பண்ணையை/ })).toBeVisible()
+  await page.getByLabel(/Farm name|பண்ணை பெயர்/).fill(name)
+  if (opts.keeps && opts.keeps !== 'animals') await select(page, /What do you keep|என்ன வளர்க்/, opts.keeps)
+  await page.getByRole('button', { name: /^(Start|தொடங்கு)$/, exact: true }).click()
   await expect(page.locator('h1', { hasText: name })).toBeVisible()
   await dismissWalkthrough(page)
+}
+
+// ---- crops (item 15) ----
+
+/** Adds a plot on the Pens screen: a name and, optionally, its area in acres. */
+export async function addPlot(page: Page, name: string, acres?: string): Promise<void> {
+  if (!page.url().endsWith('/more/pens')) await page.goto('/more/pens')
+  await page.getByRole('button', { name: /^Add (plot|pen)$/ }).click()
+  await fill(sheet(page), /Plot name|Pen name/, name)
+  const kind = sheet(page).locator('label.field', { hasText: 'Kind' })
+  if (await kind.count()) await kind.locator('select').selectOption('plot')
+  if (acres) await fill(sheet(page), 'Area', acres)
+  await saveButton(sheet(page)).click()
+  await expect(sheet(page)).toHaveCount(0)
+  await expect(page.locator('.list li', { hasText: name })).toBeVisible()
+}
+
+export interface CropOpts {
+  crop: string
+  planted?: string
+  area?: string
+  plants?: string
+  cost?: string
+  plot?: string
+}
+
+/** Plants a crop and returns its page path (/crops/<id>). */
+export async function addCrop(page: Page, name: string, opts: CropOpts): Promise<string> {
+  await page.goto('/crops/new')
+  await page.getByLabel('Name', { exact: true }).fill(name)
+  await select(page, 'Crop', { label: opts.crop })
+  if (opts.planted) await fill(page, 'Planted on', opts.planted)
+  if (opts.area) await fill(page, 'Area planted', opts.area)
+  if (opts.plants) await fill(page, 'Number of plants', opts.plants)
+  if (opts.cost) await fill(page, /Seed and planting cost/, opts.cost)
+  if (opts.plot) await select(page, 'Plot', { label: opts.plot })
+  await saveButton(page).click()
+  await page.waitForURL(/\/crops\/(?!new)[^/]+$/)
+  await expect(page.locator('h1', { hasText: name })).toBeVisible()
+  return new URL(page.url()).pathname
+}
+
+/** On a crop's page: opens Log harvest, fills the sheet and saves it. */
+export async function logHarvest(
+  page: Page,
+  qty: string,
+  opts: { disposition?: 'stored' | 'sold' | 'home'; price?: string; date?: string } = {},
+): Promise<void> {
+  await page.getByRole('button', { name: 'Log harvest' }).click()
+  const sh = sheet(page)
+  if (opts.date) await fill(sh, 'Date', opts.date)
+  await fill(sh, /Harvested \(/, qty)
+  if (opts.disposition) await select(sh, 'What happened to it', opts.disposition)
+  if (opts.price) await fill(sh, /Price per unit/, opts.price)
+  await saveButton(sh).click()
+  await expect(sh).toHaveCount(0)
+}
+
+/** Adds a crop input (a feed item with a category) on the Feed screen. */
+export async function addInput(page: Page, name: string, category: string, unit = 'kg'): Promise<void> {
+  await page.goto('/feed')
+  await page.getByRole('button', { name: /^Add (input|feed item)$/ }).click()
+  await page.waitForURL(/\/feed\/item\/new$/)
+  await fill(page, /Input name|Feed name/, name)
+  await select(page, 'Unit', unit)
+  await select(page, 'Category', category)
+  await saveButton(page).click()
+  await page.waitForURL(/\/feed$/)
+  await expect(page.locator('.card', { hasText: name })).toBeVisible()
 }
 
 // ---- data entry ----

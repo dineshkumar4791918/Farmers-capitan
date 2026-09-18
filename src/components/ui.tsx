@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { dateDisplay, money } from '../lib/format'
+import type { Keeps } from '../db/types'
 import { sheetGeometry, type SheetGeometry } from '../lib/viewport'
 
 /**
@@ -516,6 +517,19 @@ const icons = {
       <path d="M8 7V4h8v3" />
     </svg>
   ),
+  crops: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="M12 21V9" />
+      <path d="M12 12C12 8 9 5 5 5c0 4 3 7 7 7z" />
+      <path d="M12 14c0-4 3-7 7-7 0 4-3 7-7 7z" />
+    </svg>
+  ),
+  inputs: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M6 8h12l-1 12H7z" />
+      <path d="M9 8V5a3 3 0 0 1 6 0v3" />
+    </svg>
+  ),
   more: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <circle cx="5" cy="12" r="1.5" />
@@ -525,18 +539,29 @@ const icons = {
   ),
 }
 
-export function TabBar() {
+/**
+ * The five tabs, which are what the farm keeps (item 15).
+ *
+ * A farm of goats is the app as it was. A farm of only crops has no herd and no feed session,
+ * so Animals becomes Crops and Feed becomes Inputs — the same two screens, named for what is on
+ * them. A farm that keeps both needs a place for each, and five slots is five slots: the daily
+ * work is on Log either way, so Feed gives up its tab and stays one tap away under More, where
+ * the rest of the stock-keeping already lives.
+ */
+export function tabsFor(keeps: Keeps | undefined): { to: string; key: keyof typeof icons }[] {
+  const home = { to: '/', key: 'home' as const }
+  const log = { to: '/log', key: 'log' as const }
+  const more = { to: '/more', key: 'more' as const }
+  if (keeps === 'crops') return [home, { to: '/crops', key: 'crops' }, log, { to: '/feed', key: 'inputs' }, more]
+  if (keeps === 'both') return [home, { to: '/animals', key: 'animals' }, { to: '/crops', key: 'crops' }, log, more]
+  return [home, { to: '/animals', key: 'animals' }, log, { to: '/feed', key: 'feed' }, more]
+}
+
+export function TabBar({ keeps }: { keeps?: Keeps }) {
   const { t } = useTranslation()
-  const tabs: { to: string; key: keyof typeof icons }[] = [
-    { to: '/', key: 'home' },
-    { to: '/animals', key: 'animals' },
-    { to: '/log', key: 'log' },
-    { to: '/feed', key: 'feed' },
-    { to: '/more', key: 'more' },
-  ]
   return (
     <nav className="tabbar">
-      {tabs.map((tab) => (
+      {tabsFor(keeps).map((tab) => (
         <NavLink key={tab.key} to={tab.to} end={tab.to === '/'} className={({ isActive }) => (isActive ? 'on' : '')}>
           {icons[tab.key]}
           <span>{t(`tabs.${tab.key}`)}</span>

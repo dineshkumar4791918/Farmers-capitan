@@ -1,0 +1,210 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate, useParams } from 'react-router-dom'
+import type { PageProps } from '../App'
+import { db, newId } from '../db/db'
+import { deleteCropType, saveCropType } from '../db/cropTypes'
+import {
+  CROP_SHAPES,
+  HARVEST_UNITS,
+  INPUT_CATEGORIES,
+  type CropScheduleRow,
+  type CropShape,
+  type InputCategory,
+} from '../db/types'
+import { unitLabel } from '../lib/units'
+import { useBusy } from '../hooks/useBusy'
+import { useToast } from '../hooks/useToast'
+import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
+
+const OTHER = '__other'
+
+/**
+ * A crop the farm grows (item 15): its name in both languages, its shape, the unit its harvest
+ * is measured in, its stages, and the calendar that puts work on the morning screen. A page, not
+ * a sheet (item 12), because it is far more than six fields once the calendar is open.
+ *
+ * The unit is a picklist of the eight a Tamil Nadu farmer measures in, plus "Other…" for a word
+ * of their own — betel is sold by the kottai and no list will ever have that in it.
+ */
+export default function CropTypeForm({ s }: PageProps) {
+  const { t } = useTranslation()
+  const nav = useNavigate()
+  const toast = useToast()
+  const { id } = useParams()
+  const existing = id ? s.cropTypes.find((c) => c.id === id) : undefined
+  const [name, setName] = useState(existing?.name ?? '')
+  const [nameTa, setNameTa] = useState(existing?.nameTa ?? '')
+  const [shape, setShape] = useState<CropShape>(existing?.shape ?? 'season')
+  const known = existing ? (HARVEST_UNITS as readonly string[]).includes(existing.unit) : true
+  const [unitPick, setUnitPick] = useState(existing ? (known ? existing.unit : OTHER) : 'kg')
+  const [unitFree, setUnitFree] = useState(existing && !known ? existing.unit : '')
+  const [stages, setStages] = useState((existing?.stages ?? []).join(', '))
+  const [rows, setRows] = useState<CropScheduleRow[]>(existing?.schedules ?? [])
+  const [err, setErr] = useState<string>()
+  const [busy, run] = useBusy()
+  const unit = unitPick === OTHER ? unitFree : unitPick
+  const close = () => nav('/more/settings')
+
+  const setRow = (i: number, patch: Partial<CropScheduleRow>) =>
+    setRows((list) => list.map((r, k) => (k === i ? { ...r, ...patch } : r)))
+  const addRow = () =>
+    setRows((list) => [...list, { id: newId(), kind: 'apply', category: 'fertilizer', name: '', firstDueDays: 30 }])
+
+  const save = () =>
+    run(async () => {
+      const r = await saveCropType(
+        db,
+        {
+          farmId: s.farm.id,
+          name,
+          nameTa,
+          shape,
+          unit,
+          stages: stages
+            .split(',')
+            .map((x) => x.trim())
+            .filter(Boolean),
+          schedules: rows,
+          notes: existing?.notes,
+        },
+        { replaceId: existing?.id },
+      )
+      if (!r.ok) {
+        setErr(r.reason === 'duplicate' ? t('animals.tagExists') : t('crops.needName'))
+        return
+      }
+      toast(t('settings.saved'))
+      close()
+    })
+  const remove = () =>
+    run(async () => {
+      if (!existing || !confirm(t('common.confirm'))) return
+      const r = await deleteCropType(db, existing.id)
+      if (!r.ok) {
+        setErr(t('crops.typeInUse'))
+        return
+      }
+      toast(t('settings.saved'))
+      close()
+    })
+
+  return (
+    <div className="page form-page">
+      <PageHead title={existing ? t('crops.editType') : t('crops.addType')} back />
+      <div className="field-row">
+        <Field label={t('crops.typeName')} error={err}>
+          <Input
+            value={name}
+            onChange={(e) => {
+              setErr(undefined)
+              setName(e.target.value)
+            }}
+            autoFocus
+          />
+        </Field>
+        <Field label={t('crops.typeNameTa')}>
+          <Input value={nameTa} onChange={(e) => setNameTa(e.target.value)} />
+        </Field>
+      </div>
+      <div className="field-row">
+        <Field label={t('crops.shape')} hint={shape === 'season' ? undefined : t('crops.shapeHint')}>
+          <Select
+            value={shape}
+            onChange={(e) => setShape(e.target.value as CropShape)}
+            options={CROP_SHAPES.map((x) => ({ value: x, label: t(`crops.${x}`) }))}
+          />
+        </Field>
+        <Field label={t('crops.unit')}>
+          <Select
+            value={unitPick}
+            onChange={(e) => setUnitPick(e.target.value)}
+            options={[
+              ...HARVEST_UNITS.map((u) => ({ value: u as string, label: unitLabel(t, u) })),
+              { value: OTHER, label: t('crops.otherUnit') },
+            ]}
+          />
+        </Field>
+      </div>
+      {unitPick === OTHER && (
+        <Field label={t('crops.unitName')}>
+          <Input value={unitFree} onChange={(e) => setUnitFree(e.target.value)} />
+        </Field>
+      )}
+      <Field label={t('crops.stages')} hint={t('crops.stagesHint')}>
+        <Input value={stages} onChange={(e) => setStages(e.target.value)} />
+      </Field>
+
+      <h2 className="form-section">{t('crops.calendar')}</h2>
+      <p className="muted small" style={{ margin: '0 0 12px' }}>
+        {t('crops.calendarHint')}
+      </p>
+      {rows.map((r, i) => (
+        <div key={r.id} className="crop-row">
+          <div className="field-row">
+            <Field label={t('crops.rowWhat')}>
+              <Select
+                value={r.kind === 'harvest' ? 'harvest' : (r.category ?? 'fertilizer')}
+                onChange={(e) =>
+                  setRow(
+                    i,
+                    e.target.value === 'harvest'
+                      ? { kind: 'harvest', category: undefined }
+                      : { kind: 'apply', category: e.target.value as InputCategory },
+                  )
+                }
+                options={[
+                  { value: 'harvest', label: t('crops.harvest') },
+                  ...INPUT_CATEGORIES.map((c) => ({ value: c as string, label: t(`crops.${c}`) })),
+                ]}
+              />
+            </Field>
+            <Field label={t('common.name')}>
+              <Input value={r.name} onChange={(e) => setRow(i, { name: e.target.value })} />
+            </Field>
+          </div>
+          <div className="field-row">
+            <Field label={t('crops.firstDue')}>
+              <NumberInput
+                value={String(r.firstDueDays)}
+                onChange={(e) => setRow(i, { firstDueDays: parseFloat(e.target.value) })}
+              />
+            </Field>
+            <Field
+              label={t('crops.repeat')}
+              hint={!(r.repeatDays && r.repeatDays > 0) ? t('schedule.once') : undefined}
+            >
+              <NumberInput
+                value={r.repeatDays ? String(r.repeatDays) : ''}
+                placeholder="0"
+                onChange={(e) => setRow(i, { repeatDays: parseFloat(e.target.value) })}
+              />
+            </Field>
+          </div>
+          <button className="btn ghost" onClick={() => setRows((list) => list.filter((_, k) => k !== i))}>
+            {t('crops.removeRow')}
+          </button>
+        </div>
+      ))}
+      <button className="btn block" style={{ marginBottom: 12 }} onClick={addRow}>
+        {t('crops.addRow')}
+      </button>
+
+      {existing && (
+        <button className="btn block danger" style={{ marginBottom: 12 }} disabled={busy} onClick={remove}>
+          {t('crops.deleteType')}
+        </button>
+      )}
+      <div className="form-bar">
+        <div className="btn-row">
+          <button className="btn" onClick={close}>
+            {t('common.cancel')}
+          </button>
+          <button className="btn primary" disabled={busy || !name.trim() || !unit.trim()} onClick={save}>
+            {t('common.save')}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

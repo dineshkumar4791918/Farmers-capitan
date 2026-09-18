@@ -145,7 +145,9 @@ export function useWatchBatches(s: Snapshot | undefined, f: FarmSummary | undefi
       !s || !f
         ? []
         : s.batches
-            .filter((b) => b.status === 'active')
+            // A crop lot is a batch underneath (item 15) but has no growth curve to be on track
+            // against: its own card is the crop calendar.
+            .filter((b) => b.status === 'active' && b.kind !== 'crop')
             .map((b) => ({ b, r: checkBatch(s, b, f.targets.get(`batch:${b.id}`)) }))
             .filter((x): x is { b: Batch; r: OnTrack } => x.r !== undefined)
             // A batch with no weight is "no weight yet" even when its deaths are on target: the pill

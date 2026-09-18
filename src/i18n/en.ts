@@ -606,6 +606,15 @@ export const en = {
       'Weight = birds × last average weight ({{kg}} kg). Enter a rate in the sale calculator to pre-fill the price too.',
   },
   onboard: {
+    c1Title: 'Put crops on plots',
+    c1Body:
+      'A plot is a field or a grove. Log fertilizer or water for the whole plot in one go and the app shares the cost between the crops growing on it, by the land each one takes. Start with one plot.',
+    c2Title: 'One season at a time',
+    c2Body:
+      'Each planting is a crop: the crop, the day it went in and how much land. Everything you spend on it and everything that comes off it belongs to that season, so you see what the season earned.',
+    c3Title: 'Log inputs and harvests',
+    c3Body:
+      'Spread a sack or pick a load, open Log and tap the plot or the crop. That is what makes cost per kilo and the break-even price right, so you know the lowest price you can take.',
     skip: 'Skip',
     next: 'Next',
     start: 'Start',
@@ -831,6 +840,7 @@ export const en = {
     ingredientsLine: 'Per batch: {{list}} · yields {{wet}} kg wet',
   },
   crops: {
+    areaUnit: 'Unit',
     title: 'Crops',
     addLot: 'Add crop',
     editLot: 'Edit crop',

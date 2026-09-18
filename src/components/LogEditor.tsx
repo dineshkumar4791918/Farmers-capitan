@@ -8,7 +8,7 @@ import type { TFunction } from 'i18next'
 import type { Snapshot } from '../calc/snapshot'
 import { db } from '../db/db'
 import { canDeleteLog, canEditLog, deleteLog, type LogEntry } from '../db/logs'
-import type { Role } from '../db/types'
+import { isCropLot, type Role } from '../db/types'
 import { useToast } from '../hooks/useToast'
 import { dateShort, num } from '../lib/format'
 import { unitLabel } from '../lib/units'
@@ -19,6 +19,7 @@ import { useSyncState } from '../sync/useSync'
 import { BatchEventSheet } from './BatchEventSheet'
 import { FeedForm } from './FeedForm'
 import { HealthSheet, MovePenSheet, OutputSheet, WeightSheet } from './sheets'
+import { HarvestSheet } from './HarvestSheet'
 import { Sheet } from './ui'
 
 /** Plain words for an entry: the target's name, what was logged, and the session when there is one. */
@@ -155,10 +156,15 @@ export function LogEditor({ s, entry, onClose }: { s: Snapshot; entry: LogEntry;
       return (
         <WeightSheet {...common} target={{ type: entry.row.targetType, id: entry.row.targetId }} existing={entry.row} />
       )
-    case 'output':
+    case 'output': {
+      // A harvest is corrected in the crop's own unit and dispositions, not in litres of milk.
+      const lot =
+        entry.row.type === 'harvest' ? s.batches.find((b) => b.id === entry.row.targetId && isCropLot(b)) : undefined
+      if (lot) return <HarvestSheet {...common} lot={lot} existing={entry.row} />
       return (
         <OutputSheet {...common} target={{ type: entry.row.targetType, id: entry.row.targetId }} existing={entry.row} />
       )
+    }
     case 'health':
       return (
         <HealthSheet {...common} target={{ type: entry.row.targetType, id: entry.row.targetId }} existing={entry.row} />

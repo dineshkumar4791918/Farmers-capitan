@@ -10,6 +10,7 @@ import { FullPage } from '../components/FullPage'
 import type { AnimalStatus } from '../db/types'
 import { Chips, Empty, Money, PageHead, RowBody, Seg } from '../components/ui'
 import { targetKey } from '../calc/snapshot'
+import { flocks } from '../calc/crop'
 import { money, num } from '../lib/format'
 import { useIsOwner } from '../sync/role'
 
@@ -45,7 +46,7 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
               (pen === 'all' || a.penId === pen) &&
               (!q || a.tagNo.toLowerCase().includes(q.toLowerCase())),
           )
-        : s.batches.filter(
+        : flocks(s).filter(
             (b) =>
               (showExited || b.status === 'active') &&
               (pen === 'all' || b.penId === pen) &&
