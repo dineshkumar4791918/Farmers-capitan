@@ -16,6 +16,7 @@ import deleteWinsMigrationSql from '../../supabase/migrations/0004_delete_wins.s
 import pingMigrationSql from '../../supabase/migrations/0005_ping.sql?raw'
 import targetWeightMigrationSql from '../../supabase/migrations/0007_animal_target_weight.sql?raw'
 import cropsMigrationSql from '../../supabase/migrations/0011_crops.sql?raw'
+import standingMigrationSql from '../../supabase/migrations/0012_standing_crops.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, SYNC_TABLES, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -1516,5 +1517,212 @@ describe('crops (migration 0011)', () => {
     await db.exec(cropsMigrationSql)
     await db.exec(cropsMigrationSql)
     expect((await pull(CROP_FARM)).tables.crop_types!.map((c) => c.id)).toEqual([CROP])
+  })
+})
+
+/**
+ * Standing crops (migration 0012). The columns are few; what matters is that a palm reaches a
+ * worker's phone whole — they climb it and count what comes down — and that the price does not.
+ */
+describe('standing crops (migration 0012)', () => {
+  const STAND_FARM = 'farm-grove'
+  const COCONUT = 'crop-coconut'
+  const GROVE = 'grove-1'
+  const PALM = 'palm-1'
+  const PLOT = 'plot-grove'
+
+  beforeAll(async () => {
+    await signIn(OWNER)
+    await db.query('select public.create_farm($1::jsonb) as id', [
+      asJson({ id: STAND_FARM, name: 'Grove farm', keeps: 'crops' }),
+    ])
+    await db.query(`insert into public.farm_members (farm_id, user_id, role) values ($1, $2, 'worker')`, [
+      STAND_FARM,
+      WORKER.id,
+    ])
+  })
+
+  it('a crop type carries its sale grades, and a grove and a tagged palm carry their bearing date', async () => {
+    await signIn(OWNER)
+    const grades = [
+      { id: 'g-nut', name: 'Nuts', nameTa: 'தேங்காய்', unit: 'nos' },
+      { id: 'g-tender', name: 'Tender nuts', nameTa: 'இளநீர்', unit: 'nos' },
+      { id: 'g-copra', name: 'Copra', nameTa: 'கொப்பரை', unit: 'kg' },
+    ]
+    expect(
+      (
+        await push(STAND_FARM, {
+          crop_types: [
+            {
+              id: COCONUT,
+              client_updated_at: iso(HOUR),
+              name: 'Coconut',
+              name_ta: 'தென்னை',
+              shape: 'standing',
+              unit: 'nos',
+              grades,
+            },
+          ],
+          pens: [{ id: PLOT, client_updated_at: iso(HOUR), name: 'Thottam', kind: 'plot', area: 1, area_unit: 'acre' }],
+          batches: [
+            {
+              id: GROVE,
+              client_updated_at: iso(HOUR),
+              name: 'North grove',
+              species: 'crop',
+              entry_date: '2018-06-01',
+              initial_count: 60,
+              purchase_price: 4500000,
+              pen_id: PLOT,
+              status: 'active',
+              kind: 'grove',
+              crop_type_id: COCONUT,
+              bearing_from: '2024-06-01',
+            },
+          ],
+          animals: [
+            {
+              id: PALM,
+              client_updated_at: iso(HOUR),
+              tag_no: 'P-01',
+              species: 'tree',
+              sex: 'female',
+              entry_date: '2018-06-01',
+              entry_type: 'purchased',
+              purchase_price: 75000,
+              pen_id: PLOT,
+              status: 'active',
+              kind: 'tree',
+              crop_type_id: COCONUT,
+              bearing_from: '2024-06-01',
+              breed: 'Chowghat Orange Dwarf',
+            },
+          ],
+        })
+      ).rejected,
+    ).toEqual([])
+
+    const owner = await pull(STAND_FARM)
+    expect(owner.tables.crop_types![0]).toMatchObject({ shape: 'standing', unit: 'nos' })
+    expect(owner.tables.crop_types![0].grades).toEqual(grades)
+    expect(owner.tables.batches![0]).toMatchObject({ kind: 'grove', bearing_from: '2024-06-01', initial_count: 60 })
+    expect(owner.tables.animals![0]).toMatchObject({
+      kind: 'tree',
+      species: 'tree',
+      crop_type_id: COCONUT,
+      bearing_from: '2024-06-01',
+      purchase_price: 75000,
+    })
+  })
+
+  it('a worker climbs the palm: they get every column of it except what it cost', async () => {
+    await signIn(WORKER)
+    const res = await pull(STAND_FARM)
+    const palm = res.tables.animals![0]
+    expect(palm).toMatchObject({ kind: 'tree', crop_type_id: COCONUT, bearing_from: '2024-06-01' })
+    expect(palm).not.toHaveProperty('purchase_price')
+    const grove = res.tables.batches![0]
+    expect(grove).toMatchObject({ kind: 'grove', bearing_from: '2024-06-01' })
+    expect(grove).not.toHaveProperty('purchase_price')
+    // The grades reach them too: a worker records that the round was tender nuts, not what it fetched.
+    expect(res.tables.crop_types![0].grades).toHaveLength(3)
+  })
+
+  it('a harvest round carries its grade, and a worker may not price it', async () => {
+    await signIn(WORKER)
+    expect(
+      (
+        await push(STAND_FARM, {
+          output_logs: [
+            {
+              id: 'round-1',
+              client_updated_at: iso(HOUR),
+              date: '2026-09-10',
+              target_type: 'batch',
+              target_id: GROVE,
+              type: 'harvest',
+              qty: 1800,
+              unit: 'nos',
+              grade: 'g-nut',
+              disposition: 'stored',
+            },
+            {
+              id: 'round-palm',
+              client_updated_at: iso(HOUR),
+              date: '2026-09-10',
+              target_type: 'animal',
+              target_id: PALM,
+              type: 'harvest',
+              qty: 42,
+              unit: 'nos',
+              grade: 'g-nut',
+              disposition: 'stored',
+            },
+          ],
+        })
+      ).rejected,
+    ).toEqual([])
+    await expect(
+      push(STAND_FARM, {
+        output_logs: [
+          {
+            id: 'round-2',
+            client_updated_at: iso(2 * HOUR),
+            date: '2026-09-11',
+            target_type: 'batch',
+            target_id: GROVE,
+            type: 'harvest',
+            qty: 90,
+            unit: 'kg',
+            grade: 'g-copra',
+            price_per_unit: 13000,
+            disposition: 'sold',
+          },
+        ],
+      }),
+    ).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+
+    // The owner prices the copra, in its own unit, on the same grove.
+    await signIn(OWNER)
+    expect(
+      (
+        await push(STAND_FARM, {
+          output_logs: [
+            {
+              id: 'round-2',
+              client_updated_at: iso(3 * HOUR),
+              date: '2026-09-11',
+              target_type: 'batch',
+              target_id: GROVE,
+              type: 'harvest',
+              qty: 90,
+              unit: 'kg',
+              grade: 'g-copra',
+              price_per_unit: 13000,
+              disposition: 'sold',
+            },
+          ],
+        })
+      ).rejected,
+    ).toEqual([])
+    const rounds = (await pull(STAND_FARM)).tables.output_logs!
+    expect(rounds.find((o) => o.id === 'round-1')).toMatchObject({ grade: 'g-nut', unit: 'nos', qty: 1800 })
+    expect(rounds.find((o) => o.id === 'round-palm')).toMatchObject({ target_type: 'animal', grade: 'g-nut' })
+    expect(rounds.find((o) => o.id === 'round-2')).toMatchObject({
+      grade: 'g-copra',
+      unit: 'kg',
+      price_per_unit: 13000,
+    })
+    await signIn(WORKER)
+    expect((await pull(STAND_FARM)).tables.output_logs!.find((o) => o.id === 'round-2')).not.toHaveProperty(
+      'price_per_unit',
+    )
+    await signIn(OWNER)
+  })
+
+  it('migration 0012 is idempotent', async () => {
+    await db.exec(standingMigrationSql)
+    await db.exec(standingMigrationSql)
+    expect((await pull(STAND_FARM)).tables.batches![0]).toMatchObject({ kind: 'grove' })
   })
 })

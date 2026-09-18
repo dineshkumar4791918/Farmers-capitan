@@ -53,6 +53,7 @@ export const ta: Translation = {
     daysShort: 'நா',
   },
   species: {
+    tree: 'மரம்',
     crop: 'பயிர்',
     goat: 'ஆடு',
     sheep: 'செம்மறி',

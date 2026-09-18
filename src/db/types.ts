@@ -6,7 +6,8 @@
 // (purchase prices, sale prices, costs, market rates) are never present: the
 // server strips them and the Dexie hooks drop them from local writes.
 
-export type AnimalSpecies = 'goat' | 'sheep' | 'cow' | 'buffalo' | 'other'
+/** 'tree' is a palm or a fruit tree tagged on its own (item 16): an animal that is rooted. */
+export type AnimalSpecies = 'goat' | 'sheep' | 'cow' | 'buffalo' | 'other' | 'tree'
 /** 'crop' is the species of a crop lot (item 15): a batch whose "birds" are plants on a plot. */
 export type BatchSpecies = 'chicken' | 'duck' | 'quail' | 'other' | 'crop'
 export type Species = AnimalSpecies | BatchSpecies
@@ -114,7 +115,26 @@ export interface Animal {
    * towards it and the date it is reached at the current daily gain. Not money: workers see it.
    */
   targetWeightKg?: number
+  /**
+   * 'tree' marks a palm or a fruit tree the farmer tags to watch on its own (item 16). Its
+   * species is 'tree', `entryDate` is the day it was planted, `breed` is the variety, `penId`
+   * the grove it stands in, and exiting it is felling it. Missing = an animal.
+   */
+  kind?: AnimalKind
+  /** Tagged tree only: which standing crop it is (crop_types row), so its harvest reads in that crop's unit. */
+  cropTypeId?: string
+  /**
+   * Tagged tree only: the day it started bearing. A coconut planted today yields nothing for
+   * six years, and counting it among the bearing palms would halve the grove's yield per palm
+   * for no reason. Missing means it has not started.
+   */
+  bearingFrom?: string
 }
+
+export type AnimalKind = 'animal' | 'tree'
+
+/** An animal row that is a tagged tree rather than a beast (item 16). */
+export const isTree = (a: Pick<Animal, 'kind'>): boolean => a.kind === 'tree'
 
 export interface Batch {
   id: string
@@ -151,12 +171,29 @@ export interface Batch {
   areaUnit?: AreaUnit
   /** Crop lot only: date each named stage of the crop type was reached, by stage name. Not indexed. */
   stageDates?: Record<string, string>
+  /**
+   * Grove only: the day its trees started bearing (item 16). A grove planted six years ago and
+   * entered today usually bears already, so the form defaults it to the planting date; a newly
+   * planted grove carries the day it is expected to start, or nothing until it does.
+   */
+  bearingFrom?: string
 }
 
-export type BatchKind = 'flock' | 'crop'
+/**
+ * 'crop' is a season of a crop that ends (item 15); 'grove' is a stand of trees that does not
+ * (item 16) — planted once, bearing for decades, harvested in rounds. Both are crops on a plot;
+ * what separates them is that a season's arithmetic is a total and a grove's is a year.
+ */
+export type BatchKind = 'flock' | 'crop' | 'grove'
 
-/** A batch is a crop lot when it says so (item 15); every batch from before is a flock. */
+/** A batch is a season of a crop when it says so (item 15); every batch from before is a flock. */
 export const isCropLot = (b: Pick<Batch, 'kind'>): boolean => b.kind === 'crop'
+
+/** A batch is a grove of trees counted as a whole (item 16). */
+export const isGrove = (b: Pick<Batch, 'kind'>): boolean => b.kind === 'grove'
+
+/** Either kind of crop: a season on a plot, or a stand of trees on one. */
+export const isCropBatch = (b: Pick<Batch, 'kind'>): boolean => isCropLot(b) || isGrove(b)
 
 export interface BatchCountEvent {
   id: string
@@ -303,6 +340,8 @@ export interface OutputLog {
   qty: number
   unit: OutputUnit
   pricePerUnit?: number
+  /** Harvest only: which sale grade of the crop this was (item 16), by CropGrade id. */
+  grade?: string
   disposition: Disposition
   /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
   updatedAt?: string
@@ -416,6 +455,21 @@ export interface CropScheduleRow {
   repeatDays?: number
 }
 
+/**
+ * One way a crop is sold, when a crop has more than one (item 16). A coconut leaves the farm as
+ * a nut, a tender nut (இளநீர்) or as copra (கொப்பரை), and the three fetch different prices in
+ * different units, so a harvest carries which one it was. The crop type's own `unit` is the
+ * grade the yield is counted in; the others are recorded and priced but not added to it, because
+ * nuts and kilos of copra do not sum. Converting between them is out of scope.
+ */
+export interface CropGrade {
+  id: string
+  name: string
+  nameTa?: string
+  /** The unit this grade is measured in; often the crop type's own, sometimes not (copra is kg). */
+  unit: string
+}
+
 /** A crop the farm grows, user-defined like a feed item (item 15). Built-ins are seeded rows, editable and deletable. */
 export interface CropType {
   id: string
@@ -430,6 +484,8 @@ export interface CropType {
   stages?: string[]
   /** The crop's calendar (see CropScheduleRow). Not indexed. */
   schedules?: CropScheduleRow[]
+  /** The ways this crop is sold (item 16); empty or missing means it is sold one way, in `unit`. */
+  grades?: CropGrade[]
   notes?: string
   /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
   updatedAt?: string

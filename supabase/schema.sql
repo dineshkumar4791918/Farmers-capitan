@@ -107,6 +107,11 @@ create table if not exists public.animals (
   exit_price        bigint,                     -- money
   exit_notes        text,
   target_weight_kg  double precision,
+  -- Tagged trees (migration 0012): kind 'tree' or null (= an animal), which standing crop it is,
+  -- and the day it started bearing. Not money.
+  kind              text,
+  crop_type_id      text,
+  bearing_from      text,
   created_by        uuid references auth.users (id) on delete set null,
   updated_at        timestamptz not null default now(),
   deleted_at        timestamptz,
@@ -137,6 +142,8 @@ create table if not exists public.batches (
   area_planted        double precision,
   area_unit           text,
   stage_dates         jsonb,
+  -- Groves (migration 0012): the day the stand started bearing.
+  bearing_from        text,
   primary key (farm_id, id)
 );
 
@@ -231,6 +238,8 @@ create table if not exists public.output_logs (
   qty            double precision not null default 0,
   unit           text not null default 'count',
   price_per_unit bigint,                        -- money
+  -- Which sale grade of the crop a harvest was (migration 0012): nuts, tender nuts, copra.
+  grade          text,
   disposition    text not null default 'home',
   created_by     uuid references auth.users (id) on delete set null,
   updated_at     timestamptz not null default now(),
@@ -317,6 +326,8 @@ create table if not exists public.crop_types (
   unit       text not null default 'kg',
   stages     jsonb,
   schedules  jsonb,
+  -- Sale grades (migration 0012): [{id, name, nameTa, unit}] — nuts, tender nuts, copra.
+  grades     jsonb,
   notes      text,
   created_by uuid references auth.users (id) on delete set null,
   updated_at timestamptz not null default now(),

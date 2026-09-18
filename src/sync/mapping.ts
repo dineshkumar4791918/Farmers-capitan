@@ -69,6 +69,9 @@ const ANIMALS: Columns<Animal> = {
   exitPrice: 'exit_price',
   exitNotes: 'exit_notes',
   targetWeightKg: 'target_weight_kg',
+  kind: 'kind',
+  cropTypeId: 'crop_type_id',
+  bearingFrom: 'bearing_from',
 }
 const BATCHES: Columns<Batch> = {
   id: 'id',
@@ -88,6 +91,7 @@ const BATCHES: Columns<Batch> = {
   areaPlanted: 'area_planted',
   areaUnit: 'area_unit',
   stageDates: 'stage_dates',
+  bearingFrom: 'bearing_from',
 }
 const BATCH_EVENTS: Columns<BatchCountEvent> = {
   id: 'id',
@@ -145,6 +149,7 @@ const OUTPUT_LOGS: Columns<OutputLog> = {
   qty: 'qty',
   unit: 'unit',
   pricePerUnit: 'price_per_unit',
+  grade: 'grade',
   disposition: 'disposition',
 }
 const HEALTH_LOGS: Columns<HealthLog> = {
@@ -197,6 +202,7 @@ const CROP_TYPES: Columns<CropType> = {
   unit: 'unit',
   stages: 'stages',
   schedules: 'schedules',
+  grades: 'grades',
   notes: 'notes',
 }
 

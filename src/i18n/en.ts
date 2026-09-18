@@ -43,6 +43,7 @@ export const en = {
     daysShort: 'd',
   },
   species: {
+    tree: 'Tree',
     crop: 'Crop',
     goat: 'Goat',
     sheep: 'Sheep',

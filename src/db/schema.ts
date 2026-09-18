@@ -53,9 +53,9 @@ const syncFields = {
   createdBy: opt(text),
 }
 
-const animalSpecies = v.picklist(['goat', 'sheep', 'cow', 'buffalo', 'other'])
+const animalSpecies = v.picklist(['goat', 'sheep', 'cow', 'buffalo', 'other', 'tree'])
 const batchSpecies = v.picklist(['chicken', 'duck', 'quail', 'other', 'crop'])
-const species = v.picklist(['goat', 'sheep', 'cow', 'buffalo', 'chicken', 'duck', 'quail', 'other', 'crop'])
+const species = v.picklist(['goat', 'sheep', 'cow', 'buffalo', 'chicken', 'duck', 'quail', 'other', 'crop', 'tree'])
 const areaUnit = v.picklist(['acre', 'cent'])
 const inputCategory = v.picklist(['feed', 'fertilizer', 'manure', 'pesticide', 'seed', 'fuel', 'water'])
 const targetType = v.picklist(['animal', 'batch', 'pen'])
@@ -74,6 +74,7 @@ const healthScheduleRow = v.object({
   repeatDays: opt(num),
 })
 const rationIngredient = v.object({ feedItemId: id, dryKg: num })
+const cropGrade = v.object({ id, name: text, nameTa: opt(text), unit: v.pipe(text, v.minLength(1)) })
 const cropScheduleRow = v.object({
   id,
   kind: v.picklist(['apply', 'harvest']),
@@ -137,6 +138,9 @@ export const AnimalSchema = v.object({
   exitNotes: opt(text),
   ...syncFields,
   targetWeightKg: opt(num),
+  kind: opt(v.picklist(['animal', 'tree'])),
+  cropTypeId: opt(text),
+  bearingFrom: opt(date),
 })
 
 export const BatchSchema = v.object({
@@ -154,11 +158,12 @@ export const BatchSchema = v.object({
   ageAtArrivalDays: opt(num),
   growthCurveId: opt(text),
   ...syncFields,
-  kind: opt(v.picklist(['flock', 'crop'])),
+  kind: opt(v.picklist(['flock', 'crop', 'grove'])),
   cropTypeId: opt(text),
   areaPlanted: opt(num),
   areaUnit: opt(areaUnit),
   stageDates: opt(v.record(text, text)),
+  bearingFrom: opt(date),
 })
 
 export const BatchCountEventSchema = v.object({
@@ -234,6 +239,7 @@ export const OutputLogSchema = v.object({
   // A harvest carries its crop type's unit, which may be a name the farmer typed (types.ts OutputUnit).
   unit: v.pipe(text, v.minLength(1)),
   pricePerUnit: opt(num),
+  grade: opt(text),
   disposition: v.picklist(['sold', 'home', 'fed_back', 'stored']),
   ...syncFields,
 })
@@ -301,6 +307,7 @@ export const CropTypeSchema = v.object({
   unit: v.pipe(text, v.minLength(1)),
   stages: opt(v.array(text)),
   schedules: opt(v.array(cropScheduleRow)),
+  grades: opt(v.array(cropGrade)),
   notes: opt(text),
   ...syncFields,
 })
