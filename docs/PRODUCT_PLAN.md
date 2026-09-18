@@ -459,6 +459,170 @@ screenshots they came from.
   exited today no longer counts in its pen, with a unit test; and the browser
   and wrap suites stay green in both languages.
 
+### 15. Crops: types, plots, and a season on a plot — planned
+
+Reason: the owner grows coconut (தென்னை), fodder and other crops beside the
+goats and broilers, and none of it is in the ledger. The app's one idea — a
+thing arrives, costs money every day, produces something, leaves, and you want
+to know what it earned — is not about animals. A season of groundnut on a plot
+is a batch; the cost-per-kilo maths of item 2 already answers what a paddy
+farmer asks. Decided 2026-09-18: crops are user-defined, the farm chooses
+whether it keeps them at all, and everything is loggable but nothing is
+required.
+
+Custom crops, fixed shapes. The user defines the crop: its name in both
+languages, its harvest unit, its schedules. What the user picks rather than
+invents is the **shape**, because the shape decides the arithmetic — exactly as
+today a farmer cannot invent a species, but goat, sheep and cow are one shape
+and chicken, duck and quail are another.
+
+| Shape    | Behaves like              | For                          | Answers                                                    |
+| -------- | ------------------------- | ---------------------------- | ---------------------------------------------------------- |
+| Season   | a broiler batch           | paddy, groundnut, vegetables | cost per kg produced, break-even price, profit this season |
+| Standing | a dairy cow               | coconut, mango, areca        | yield per tree per year, cost per nut, which trees earn    |
+| Fodder   | a cow whose milk you keep | CO-4, sorghum, azolla        | cost per kg cut, carried into the animals' feed cost       |
+
+This item is the type system, plots, and the Season shape. Standing crops are
+item 16, fodder and the loop item 17: one branch each, per the working
+agreement.
+
+- **What the farm keeps.** Setup and Settings ask: animals, crops, or both. A
+  goat farm never sees a Plots tab or a harvest button; a crop farm never sees
+  pens or feed sessions. The demo farm, the walkthrough and Home follow the
+  choice. Stored on the farm row (`keeps: 'animals' | 'crops' | 'both'`), so it
+  syncs and a worker's phone shows the same tabs as the owner's.
+- **Crop type** (new table `crop_types`, user-defined like a feed item): name
+  and Tamil name, shape, harvest unit, optional named stages (sown,
+  transplanted, flowering, harvest), and schedule rows with the same first-due
+  and repeat-interval engine as item 8's health schedules ("manure every 90
+  days", "harvest every 50"). Built-in starting points ship the way the
+  health schedules do — editable, deletable, in Tamil:
+
+  | Crop       | Tamil        | Shape    | Unit    |
+  | ---------- | ------------ | -------- | ------- |
+  | Coconut    | தென்னை       | Standing | nuts    |
+  | Banana     | வாழை         | Season   | bunches |
+  | Paddy      | நெல்         | Season   | bags    |
+  | Groundnut  | நிலக்கடலை    | Season   | kg      |
+  | Maize      | மக்காச்சோளம் | Season   | kg      |
+  | Sugarcane  | கரும்பு      | Season   | tonnes  |
+  | Brinjal    | கத்தரிக்காய் | Season   | kg      |
+  | Tomato     | தக்காளி      | Season   | kg      |
+  | Mango      | மா           | Standing | kg      |
+  | CO-4 grass | CO-4 புல்    | Fodder   | kg      |
+  | Sorghum    | சோளம்        | Fodder   | kg      |
+  | Azolla     | அசோலா        | Fodder   | kg      |
+
+  Units are a picklist (kg, nos, bags, bundles, bunches, litres, tonnes,
+  quintal) plus a free name; one harvest unit per crop type in this item.
+
+- **Plot** is a pen with an area (acres or cents). Same table, a `kind`
+  column, same cost-sharing by whoever is on it. A grove, a field and a shed
+  are the one thing: a place with costs.
+- **Crop lot** (Season shape) is a batch with `kind: 'crop'`, a crop type, a
+  planted date, a plant count or area, optional stage dates, and a status.
+  Batch events carry over unchanged: `died` is plants lost, `added` is a
+  second planting, `sold` is a sale of harvest. `closeBatch` ends the season.
+- **Inputs** are feed items with a `category`: feed, fertilizer, manure,
+  pesticide, seed, fuel, water. Purchases, weighted-average cost, stock and
+  days-left already work; an application is a feed log against a plot or a
+  lot, with "same as last time" and "save and next" as today. Rations become
+  mixes with no change of maths.
+- **Harvest** is an output log with the crop type's unit, against a lot. Milk
+  and eggs already are this; the unit becomes a column rather than a kind.
+- **Sale** is what it is: quantity × price to a buyer, money, worker-blind.
+- **Home** gains the same answers it gives for animals: inputs and harvests due
+  today per plot, a lot whose cost per kg has crossed its break-even, and the
+  work of the day in one list. No new screen: the Today tab lists harvests and
+  applications beside feed and weights.
+- **Workers** log applications and harvests; the server strips price and
+  purchase cost as it does for feed; `crop_types` and the new columns join the
+  worker-writable and money lists in contract.ts and functions.sql, proved in
+  PGlite.
+- **Sync**: one idempotent migration (crop_types, `farms.keeps`, `pens.kind`,
+  `pens.area`, `batches.kind`, `batches.crop_type_id`, stage dates,
+  `feed_items.category`, `output_logs.unit`), schema.sql, contract.ts, mapping,
+  the fake server and the PGlite tests, as item 4 laid down.
+- Not in scope: unit conversions (nuts to copra kg, bags to kg); intercropping;
+  per-plant tracking of a Season crop; reports beyond the cash-flow and profit
+  ranking, which generalise as they are.
+- Done when: a farm set to "crops" shows no pen, feed session or animal
+  control anywhere and a farm set to "animals" shows nothing of this item; a
+  farmer adds a crop type with a Tamil name and a unit and it appears on the
+  planting form; a groundnut lot on a 2-acre plot with seed, two fertilizer
+  applications, ploughing labour and 800 kg harvested sold at ₹60 shows the
+  right cost per kg, break-even price and profit, with a unit test on the
+  numbers and a browser test on the screens in both languages; a worker's pull
+  carries the harvest and never the price; the load-test farm gains three
+  seasons and `scale.test.ts` still holds the window.
+
+### 16. Standing crops: coconut — planned
+
+Reason: தென்னை is the owner's main crop, and a palm is not a batch. It is
+planted once, bears for forty years, is harvested in rounds every 45–60 days,
+costs climbing labour per tree per round, and is eventually felled. That is a
+dairy cow: an asset with recurring input and recurring output, and the
+question a coconut farmer asks — which palms are poor bearers and should be
+replaced — is the goat question "which doe is not earning her feed" (item 3).
+
+- **The choice the app already offers.** Tag palms individually when you want
+  to watch them (an animal with `kind: 'tree'`: planted date, variety,
+  bearing-from date), or count the grove as a whole (a batch with
+  `kind: 'grove'`). Both in one grove, as goats and a broiler lot share a pen
+  today. Per-tree is opt-in; logging 200 palms one by one is real work and the
+  grove total is what most farmers keep.
+- **Harvest rounds.** A harvest is an output log in nuts against the grove or
+  the palm; the crop type's schedule puts the next round on Home. Yield per
+  palm per year is the grove's nuts over the trailing twelve months divided by
+  bearing palms, the way ADG is computed over the weight log.
+- **Costs per palm-year.** Manure, fertilizer, irrigation and climbing labour
+  are applications and expenses against the grove, split by palm-days exactly
+  as pen costs split by head-days. Cost per nut follows. A felled palm is an
+  exit; a new planting is an entry.
+- **Worth a look**: the grove's yield per palm against its own trailing year
+  and, when palms are tagged, the palms in the bottom quarter — the coconut
+  version of the sell signal, with "replace" rather than "sell" as the verdict.
+- **Sale types.** Nuts, tender nuts (இளநீர்) and copra (கொப்பரை) sell at
+  different prices; a sale carries which. Conversion between them stays out
+  of scope; a copra sale is recorded in kg with its own price.
+- Not in scope: intercropping under the palms (banana, fodder, cocoa sharing
+  the grove's water and labour) — the pen-sharing split fits it and it is the
+  first thing after this item; disease and pest records beyond a health log
+  against the grove (rhinoceros beetle, red palm weevil are treatments like
+  any other).
+- Done when: a grove of 60 palms with three harvest rounds, a manure
+  application, six months of irrigation cost and two climbing bills shows
+  nuts per palm per year, cost per nut and profit, with unit tests; tagging
+  four palms and logging their rounds separately ranks them and puts the
+  weakest on Home; a browser test plants, harvests and sells in Tamil; the
+  standing shape reuses the animal and batch tables with no new target type
+  in the calc engine.
+
+### 17. Fodder and the loop — planned
+
+Reason: the owner grows feed for the goats, and today that grass is free and
+the plot's costs vanish into farm expenses. Neither a crop app nor a livestock
+app can say whether growing your own beats buying, because neither holds both
+halves of the ledger. This one does.
+
+- A Fodder lot is a Season or Standing crop whose harvest is not sold but
+  **fed**: a harvest of CO-4 in kg creates a feed purchase of the matching
+  feed item at the lot's running cost per kg (inputs and expenses to date ÷ kg
+  cut to date). From then on it is ordinary feed: it goes into stock, gets
+  logged to a pen, and lands in every goat's feed cost, FCR and sell signal at
+  what it actually cost to grow.
+- The Feed screen shows grown and bought side by side per item, with cost per
+  kg for each, which is the number that decides whether to plant more.
+- Cut-and-carry perennials (CO-4 is cut every 45 days for years) are Standing
+  with a harvest schedule; annual sorghum is a Season.
+- Not in scope: fodder sold off the farm (it is a Season crop sold as any
+  other); silage and hay as separate stock states.
+- Done when: 2 acres of CO-4 with seed, water and labour and 40 cuttings over a
+  year prices the grass per kg; a goat fed that grass shows the cost in its
+  feed cost and its FCR moves accordingly, with a unit test that the price
+  flows through end to end; the Feed screen shows grown against bought for the
+  item; a worker logging a cutting on their phone never sees the cost.
+
 ### Hardening pass (2026-09-16) — merged to main
 
 Three reviews ran against items 1–9 after the backlog emptied. What they fixed:
@@ -498,10 +662,10 @@ Three reviews ran against items 1–9 after the backlog emptied. What they fixed
   a tap, and it is the next thing to watch.
 - **Ration preparation batches and spoilage** (follow-on to item 9).
 - Cull / buy-again ranking by source and breed.
+- Layer and dairy shapes for the animals that already exist (eggs per hen-day, milk per cow, lactation): the crop items 15–17 generalise batch and animal into shapes, and these are the two livestock shapes still missing after that.
 - Ration comparison: gain per rupee across pens.
 - Monthly money alerts (feed price creep, mortality losses).
 - Photos in backups and cloud.
-- Layer and dairy specific screens.
 
 ### Production review (2026-09-17)
 
