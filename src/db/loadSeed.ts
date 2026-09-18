@@ -9,6 +9,7 @@
 //   8 feed items (2 rations) · 30 purchases · 6 months of feed logs twice a day per pen
 //   weekly goat weights · monthly pen health · 40 expenses · 20 pen moves · a market rate
 //   2 plots · 3 crop types · 3 seasons (two harvested and sold, one growing) with inputs (item 15)
+//   1 coconut grove of 60 palms with a year of rounds, 4 of them tagged and ranked (item 16)
 
 import { db, TABLE_NAMES } from './db'
 import { addDays, todayISO } from '../calc/dates'
@@ -426,6 +427,19 @@ export function buildLoadFarm(today: string = todayISO()): DemoData {
       schedules: [{ id: 'load-cs-mz-harvest', kind: 'harvest', name: 'Harvest', firstDueDays: 100 }],
     },
   ]
+  cropTypes.push({
+    id: 'load-crop-coconut',
+    farmId: F,
+    name: 'Coconut',
+    nameTa: 'தென்னை',
+    shape: 'standing',
+    unit: 'nos',
+    grades: [
+      { id: 'load-grade-nut', name: 'Nuts', nameTa: 'தேங்காய்', unit: 'nos' },
+      { id: 'load-grade-copra', name: 'Copra', nameTa: 'கொப்பரை', unit: 'kg' },
+    ],
+    schedules: [{ id: 'load-cs-cn-pick', kind: 'harvest', name: 'Pick nuts', firstDueDays: 45, repeatDays: 45 }],
+  })
   const urea: FeedItem = { id: 'load-in-urea', farmId: F, name: 'Urea', unit: 'kg', category: 'fertilizer' }
   const dap: FeedItem = { id: 'load-in-dap', farmId: F, name: 'DAP', unit: 'bag', category: 'fertilizer' }
   feedItems.push(urea, dap)
@@ -540,6 +554,98 @@ export function buildLoadFarm(today: string = todayISO()): DemoData {
         disposition: 'sold',
       })
   }
+
+  // A coconut grove (item 16): planted eight years ago, bearing for two, picked every 45 days.
+  // Four palms are tagged, one of them a poor bearer, so the ranking has something to rank.
+  const grovePlot = plots[1]
+  batches.push({
+    id: 'load-grove',
+    farmId: F,
+    name: 'Thennai thottam',
+    species: 'crop',
+    kind: 'grove',
+    cropTypeId: 'load-crop-coconut',
+    entryDate: d(8 * 365),
+    bearingFrom: d(2 * 365),
+    initialCount: 60,
+    purchasePrice: rs(45000),
+    penId: grovePlot.id,
+    status: 'active',
+  })
+  // Eight rounds over the year, 45 days apart, around 1,800 nuts each.
+  for (let k = 0; k < 8; k++) {
+    outputLogs.push({
+      id: `load-round-${k}`,
+      farmId: F,
+      date: d(20 + k * 45),
+      targetType: 'batch',
+      targetId: 'load-grove',
+      type: 'harvest',
+      qty: Math.round(between(1650, 1950)),
+      unit: 'nos',
+      grade: 'load-grade-nut',
+      pricePerUnit: rs(12),
+      disposition: 'sold',
+    })
+  }
+  // One copra sale, weighed rather than counted, so the two are never added together.
+  outputLogs.push({
+    id: 'load-round-copra',
+    farmId: F,
+    date: d(60),
+    targetType: 'batch',
+    targetId: 'load-grove',
+    type: 'harvest',
+    qty: 120,
+    unit: 'kg',
+    grade: 'load-grade-copra',
+    pricePerUnit: rs(130),
+    disposition: 'sold',
+  })
+  const palmYield = [118, 96, 88, 34]
+  palmYield.forEach((nuts, k) => {
+    const id = `load-palm-${k + 1}`
+    animals.push({
+      id,
+      farmId: F,
+      tagNo: `P-0${k + 1}`,
+      species: 'tree',
+      kind: 'tree',
+      cropTypeId: 'load-crop-coconut',
+      breed: 'Chowghat Orange Dwarf',
+      sex: 'female',
+      entryDate: d(8 * 365),
+      bearingFrom: d(2 * 365),
+      entryType: 'purchased',
+      purchasePrice: 0,
+      penId: grovePlot.id,
+      status: 'active',
+    })
+    outputLogs.push({
+      id: `load-round-${id}`,
+      farmId: F,
+      date: d(20),
+      targetType: 'animal',
+      targetId: id,
+      type: 'harvest',
+      qty: nuts,
+      unit: 'nos',
+      grade: 'load-grade-nut',
+      pricePerUnit: rs(12),
+      disposition: 'sold',
+    })
+  })
+  expenses.push({
+    id: 'load-e-climbing',
+    farmId: F,
+    targetType: 'batch',
+    targetId: 'load-grove',
+    category: 'labour',
+    amount: rs(9000),
+    periodStart: d(360),
+    periodEnd: d(20),
+    notes: 'Climbing',
+  })
 
   // Four farm-wide bills a month for six months, ten shed repairs, six medicines for single goats.
   const bills: [Expense['category'], number][] = [

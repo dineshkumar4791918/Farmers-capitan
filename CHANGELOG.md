@@ -31,8 +31,24 @@ moves the Unreleased section under a new version and tags it.
   picked, which is what the break-even price is asked about.
 - Workers log applications and harvests and never see a price, as with feed.
   Defining a crop is the owner's.
-- Cloud: migration `0011_crops.sql` adds the `crop_types` table and the new
-  columns. Apply it before this version reaches a phone that syncs.
+- **Coconut, mango and every other tree that bears for years.** A grove is a
+  stand of trees on a plot: how many, when they were planted and when they
+  started bearing. Its page shows nuts per tree a year against last year's,
+  what came off it this year, what a nut cost to grow and what it has earned.
+- Tag the trees you want to watch and the grove ranks them, weakest first,
+  marking the bottom quarter to replace; the morning screen says so too. It is
+  the goat sell signal with one word changed. Tagging is optional, and a grove
+  counted as a whole is what most farms will keep.
+- Cost per nut counts what the grove has drawn since you started recording it
+  and not what the trees cost to plant, because they bear for decades. The
+  planting cost is still in the profit.
+- A crop can now be sold more than one way. Coconut ships as nuts, tender nuts
+  (இளநீர்) and copra (கொப்பரை), at their own prices and in their own units;
+  copra is weighed, so it is counted beside the nuts and never inside them. Add
+  or change the ways any crop is sold in Settings.
+- Cloud: migrations `0011_crops.sql` and `0012_standing_crops.sql` add the
+  `crop_types` table and the new columns. Apply them before this version
+  reaches a phone that syncs.
 
 ## 0.2.0 - 2026-09-17
 

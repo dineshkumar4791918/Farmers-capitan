@@ -94,30 +94,30 @@ one idea: a place whose costs belong to whoever is standing on it.
 
 ### Animal
 
-| field           | type                                                 | notes                                                            |
-| --------------- | ---------------------------------------------------- | ---------------------------------------------------------------- |
-| id              | string                                               |                                                                  |
-| tagNo           | string                                               | unique within farm                                               |
-| species         | `'goat' \| 'sheep' \| 'cow' \| 'buffalo' \| 'other'` |                                                                  |
-| breed           | string?                                              |                                                                  |
-| sex             | `'male' \| 'female'`                                 |                                                                  |
-| dob             | date?                                                |                                                                  |
-| entryDate       | date                                                 |                                                                  |
-| entryType       | `'purchased' \| 'born' \| 'transferred'`             |                                                                  |
-| purchasePrice   | int                                                  | 0 when born on farm                                              |
-| source          | string?                                              | seller / market                                                  |
-| motherId        | string?                                              | Animal.id                                                        |
-| penId           | string?                                              |                                                                  |
-| photo           | blob?                                                | small, resized on device                                         |
-| notes           | string?                                              |                                                                  |
-| status          | `'active' \| 'sold' \| 'dead' \| 'transferred'`      |                                                                  |
-| exitDate        | date?                                                |                                                                  |
-| exitType        | `'live' \| 'meat' \| 'dead' \| 'transferred'`        |                                                                  |
-| exitWeightKg    | number?                                              | live or carcass                                                  |
-| exitWeightBasis | `'live' \| 'carcass'`?                               |                                                                  |
-| exitRatePerKg   | int?                                                 |                                                                  |
-| exitPrice       | int?                                                 | total received; computed from weight × rate when given, editable |
-| exitNotes       | string?                                              |                                                                  |
+| field           | type                                                           | notes                                                            |
+| --------------- | -------------------------------------------------------------- | ---------------------------------------------------------------- |
+| id              | string                                                         |                                                                  |
+| tagNo           | string                                                         | unique within farm                                               |
+| species         | `'goat' \| 'sheep' \| 'cow' \| 'buffalo' \| 'other' \| 'tree'` | `tree` is a palm or fruit tree tagged on its own (item 16)       |
+| breed           | string?                                                        |                                                                  |
+| sex             | `'male' \| 'female'`                                           |                                                                  |
+| dob             | date?                                                          |                                                                  |
+| entryDate       | date                                                           |                                                                  |
+| entryType       | `'purchased' \| 'born' \| 'transferred'`                       |                                                                  |
+| purchasePrice   | int                                                            | 0 when born on farm                                              |
+| source          | string?                                                        | seller / market                                                  |
+| motherId        | string?                                                        | Animal.id                                                        |
+| penId           | string?                                                        |                                                                  |
+| photo           | blob?                                                          | small, resized on device                                         |
+| notes           | string?                                                        |                                                                  |
+| status          | `'active' \| 'sold' \| 'dead' \| 'transferred'`                |                                                                  |
+| exitDate        | date?                                                          |                                                                  |
+| exitType        | `'live' \| 'meat' \| 'dead' \| 'transferred'`                  |                                                                  |
+| exitWeightKg    | number?                                                        | live or carcass                                                  |
+| exitWeightBasis | `'live' \| 'carcass'`?                                         |                                                                  |
+| exitRatePerKg   | int?                                                           |                                                                  |
+| exitPrice       | int?                                                           | total received; computed from weight × rate when given, editable |
+| exitNotes       | string?                                                        |                                                                  |
 
 ### Batch
 
@@ -143,6 +143,14 @@ one idea: a place whose costs belong to whoever is standing on it.
 
 Current count is derived: `initialCount + Σ added − Σ died − Σ sold`.
 Batch age on a date = `date − entryDate + ageAtArrivalDays`.
+
+A grove reuses it the same way, and the two figures it is read by are deliberately measured over
+different spans: **yield per tree a year** is the trailing twelve months divided by the trees that
+bear, because a tree's output is seasonal; **cost per nut** is everything the grove has drawn since
+the farm started recording it, divided by everything harvested in that time, and leaves out what
+the trees cost to plant, because a stand bearing for forty years must not load its establishment
+onto this year's nuts. That planting cost stays in profit. `calc/standing.ts` holds both, and ranks
+tagged trees weakest first — the sell signal of item 3 with "replace" for "sell".
 
 A crop lot reuses the batch machinery whole: `died` is plants lost, `added` a
 second planting, closing the batch ends the season. What it earned is the same
@@ -372,6 +380,11 @@ thousand groundnut plants and two hundred brinjal on one field are not in a
 hundred to one relationship; their areas are. A lot planted without an area
 counts as one, so two such lots on a plot split its costs evenly rather than
 not at all.
+
+A grove and a tagged tree share a plot by **palm-days**: a grove's head count is its trees and a
+tagged tree's is one, so they fall through to the same rule the animals use and needed no code of
+their own. That is what a farmer means when two groves stand on one plot and the water bill
+arrives.
 
 A **farm-wide** expense goes to the animals, and to the crops only when there
 are no animals to carry it: a goat's head-days and a groundnut's acres are not

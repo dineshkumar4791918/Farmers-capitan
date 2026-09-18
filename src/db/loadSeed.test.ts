@@ -4,6 +4,7 @@ import { db, TABLE_NAMES } from './db'
 import { buildLoadFarm, LOAD_FARM_ID, seedLoadFarm } from './loadSeed'
 import { computeFarm } from '../calc/summary'
 import { cropSeasons } from '../calc/crop'
+import { rankPalms } from '../calc/standing'
 import { computeSellSignals } from '../calc/sellSignal'
 import { allHealthDue } from '../calc/healthSchedule'
 import { feedStocks } from '../calc/feed'
@@ -35,18 +36,25 @@ describe('load-test farm seed', () => {
     const a = buildLoadFarm(TODAY)
     expect(a.pens).toHaveLength(8) // six for the animals, two plots (item 15)
     expect(a.pens.filter((p) => p.kind === 'plot')).toHaveLength(2)
-    expect(a.animals).toHaveLength(80)
+    expect(a.animals.filter((x) => x.kind !== 'tree')).toHaveLength(80)
     expect(a.animals.filter((x) => x.status === 'sold')).toHaveLength(25)
     expect(a.animals.filter((x) => x.status === 'sold').every((x) => x.exitWeightKg! > 0 && x.exitPrice! > 0)).toBe(
       true,
     )
-    // Three broiler lots and three seasons of a crop, which are batches of a different kind.
-    expect(a.batches.filter((b) => b.kind !== 'crop')).toHaveLength(3)
-    expect(a.batches.filter((b) => b.kind !== 'crop' && b.status === 'closed')).toHaveLength(2)
+    // Three broiler lots, three seasons of a crop and a grove: batches of three kinds.
+    const flockRows = a.batches.filter((b) => !b.kind)
+    expect(flockRows).toHaveLength(3)
+    expect(flockRows.filter((b) => b.status === 'closed')).toHaveLength(2)
     expect(a.batches.filter((b) => b.kind === 'crop')).toHaveLength(3)
     expect(a.batches.filter((b) => b.kind === 'crop' && b.status === 'active')).toHaveLength(1)
-    expect(a.cropTypes).toHaveLength(3)
-    expect(a.outputLogs.filter((o) => o.type === 'harvest')).toHaveLength(2)
+    expect(a.batches.filter((b) => b.kind === 'grove')).toHaveLength(1)
+    expect(a.cropTypes).toHaveLength(4) // three seasons and the coconut (item 16)
+    // The grove: 60 palms, eight rounds of nuts, one copra sale and four tagged trees.
+    expect(a.batches.find((b) => b.kind === 'grove')!.initialCount).toBe(60)
+    expect(a.animals.filter((x) => x.kind === 'tree')).toHaveLength(4)
+    expect(a.outputLogs.filter((o) => o.targetId === 'load-grove')).toHaveLength(9)
+    // Two season harvests, nine rounds off the grove and one off each tagged palm.
+    expect(a.outputLogs.filter((o) => o.type === 'harvest')).toHaveLength(15)
     expect(a.feedItems).toHaveLength(10) // eight feeds and two crop inputs
     expect(a.feedItems.filter((f) => f.kind === 'ration')).toHaveLength(2)
     expect(a.feedItems.filter((f) => f.category === 'fertilizer')).toHaveLength(2)
@@ -56,7 +64,7 @@ describe('load-test farm seed', () => {
     expect(a.weightLogs.length).toBeGreaterThan(1800)
     expect(a.weightLogs.length).toBeLessThan(2400)
     expect(a.healthLogs.length).toBeGreaterThanOrEqual(36)
-    expect(a.expenses).toHaveLength(43) // forty, plus ploughing for each season
+    expect(a.expenses).toHaveLength(44) // forty, ploughing for each season, climbing for the grove
     expect(a.penMoves).toHaveLength(20)
     expect(a.farms[0].marketRates?.goat?.perKgLive).toBe(48000)
     // Deterministic, every row on the load farm, every id unique.
@@ -83,7 +91,11 @@ describe('load-test farm seed', () => {
     expect(f.unallocatedFeedCost).toBe(0)
     // The crops (item 15): three seasons, one still growing, and the two that were sold each
     // priced per unit off their own inputs. The animals still carry the farm-wide bills alone.
-    expect(f.activeCrops).toBe(1)
+    expect(f.activeCrops).toBe(2) // the maize still growing and the coconut grove
+    expect(f.activePalms).toBe(64) // sixty in the grove and four tagged
+    const ranked = rankPalms(s, f.targets)
+    expect(ranked.map((r) => r.year.name)).toEqual(['P-04', 'P-03', 'P-02', 'P-01'])
+    expect(ranked.filter((r) => r.weak).map((r) => r.year.name)).toEqual(['P-04'])
     const seasons = cropSeasons(s, f.targets)
     expect(seasons).toHaveLength(3)
     const groundnut = seasons.find((c) => c.lot.id === 'load-lot-groundnut')!

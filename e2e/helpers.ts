@@ -144,15 +144,17 @@ export async function setupFarm(
 
 // ---- crops (item 15) ----
 
-/** Adds a plot on the Pens screen: a name and, optionally, its area in acres. */
+/** Adds a plot on the Pens screen: a name and, optionally, its area in acres. Works in either language. */
 export async function addPlot(page: Page, name: string, acres?: string): Promise<void> {
   if (!page.url().endsWith('/more/pens')) await page.goto('/more/pens')
-  await page.getByRole('button', { name: /^Add (plot|pen)$/ }).click()
-  await fill(sheet(page), /Plot name|Pen name/, name)
-  const kind = sheet(page).locator('label.field', { hasText: 'Kind' })
+  await page.getByRole('button', { name: /^(Add (plot|pen)|(நிலம்|கொட்டகை) சேர்)$/ }).click()
+  await fill(sheet(page), /Plot name|Pen name|நிலத்தின் பெயர்|கொட்டகை பெயர்/, name)
+  const kind = sheet(page).locator('label.field', { hasText: /Kind|வகை/ })
   if (await kind.count()) await kind.locator('select').selectOption('plot')
-  if (acres) await fill(sheet(page), 'Area', acres)
-  await saveButton(sheet(page)).click()
+  if (acres) await fill(sheet(page), /^(Area|பரப்பு)$/, acres)
+  await sheet(page)
+    .getByRole('button', { name: /^(Save|சேமி)$/, exact: true })
+    .click()
   await expect(sheet(page)).toHaveCount(0)
   await expect(page.locator('.list li', { hasText: name })).toBeVisible()
 }

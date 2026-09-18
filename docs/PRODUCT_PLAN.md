@@ -583,7 +583,7 @@ Also built beyond the sketch: the guide has a crops track (plots, a season,
 logging inputs) so a crop farm is not taught to put goats in pens, and the
 load-test farm gained two plots, three crop types and three seasons.
 
-### 16. Standing crops: coconut — planned
+### 16. Standing crops: coconut — built, on the feature branch
 
 Reason: தென்னை is the owner's main crop, and a palm is not a batch. It is
 planted once, bears for forty years, is harvested in rounds every 45–60 days,
@@ -624,6 +624,36 @@ replaced — is the goat question "which doe is not earning her feed" (item 3).
   weakest on Home; a browser test plants, harvests and sells in Tamil; the
   standing shape reuses the animal and batch tables with no new target type
   in the calc engine.
+
+**Built.** All of it, and the last clause turned out to be the easy one: the
+standing shape needed no new target type and, for cost sharing, no new code at
+all. A season shares a plot by area because its plant count is arbitrary; a
+grove and a tagged palm fall through to the head count, which is palms, which
+is what a farmer means when two groves stand on one plot and the water bill
+arrives. Migration 0012 is five columns.
+
+Three decisions worth recording.
+
+1. **Cost per nut leaves out what the palms cost to plant.** A stand that bears
+   for forty years must not load its establishment onto this year's nuts, so
+   the per-unit figure counts only what the grove has drawn since the farm
+   started recording it. The planting price stays in profit, where it belongs,
+   and is its own bar in the cost breakdown.
+2. **A grove is a planting cohort.** Its palms went in together and bear
+   together, so one bearing date answers for all of them and a stand planted
+   later is its own grove — which is how a farmer already speaks of "the new
+   block". That avoided a "how many of the sixty are bearing" column that
+   nobody could keep accurate.
+3. **A standing crop's calendar is a cycle, not a countdown.** A grove bearing
+   since 2024 and entered into the app today has picked hundreds of rounds
+   nobody recorded; reporting the first round as 1,400 days late would be
+   arithmetic rather than information, so an unlogged row on a standing crop
+   reads as due now and follows its repeat from the first round logged.
+
+Sale grades are general rather than coconut-specific: a crop type carries the
+ways it is sold, each with its own unit, and the harvest sheet asks which and
+relabels its quantity field. That is also how a farm that seeded its crops
+before this item gives its coconut the three grades it should have.
 
 ### 17. Fodder and the loop — planned
 

@@ -178,6 +178,13 @@ all of it; `crop_types` is not worker-writable, because a worker logs a harvest 
 define a crop. Apply it before a phone running this version syncs, or its crop rows are
 rejected with `unknown columns`.
 
+**Standing crops** (`supabase/migrations/0012_standing_crops.sql`, proved in
+`src/sync/sql.test.ts`). Five columns and no new table: a tagged tree is an animal
+(`animals.kind`, `crop_type_id`, `bearing_from`), a grove is a batch
+(`batches.bearing_from`), and a crop that sells more than one way carries its grades
+(`crop_types.grades`) which a harvest names (`output_logs.grade`). None of it is money, so a
+worker receives all of it and logs a harvest round as they always have.
+
 **Crash reports** (`supabase/migrations/0009_error_reports.sql`). Off until a
 farmer switches them on in More → Privacy. `report_error()` is the only way in:
 members only, every field truncated, 20 entries a call and 100 a day per user.

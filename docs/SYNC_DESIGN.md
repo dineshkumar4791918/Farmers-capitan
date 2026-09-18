@@ -257,6 +257,11 @@ and why:
   define a crop. `create_farm` carries `keeps`, so a farm opened on a second phone shows the same
   tabs. The pull and push functions read the column list from `information_schema`, so the new
   columns needed nothing beyond being added.
+- **Standing crops** (backlog item 16) add five columns and no table, by
+  `supabase/migrations/0012_standing_crops.sql`: `animals.kind` / `crop_type_id` / `bearing_from`
+  for a tagged tree, `batches.bearing_from` for a grove, `crop_types.grades` for the ways a crop
+  is sold and `output_logs.grade` for which one a harvest was. None is money, so a worker
+  receives every one of them; a worker logs a round and still may not price it.
 - **Validation at the boundaries** (backlog item 11). `src/db/schema.ts` holds one valibot
   schema per table, asserted at the type level to match `src/db/types.ts` with the money
   fields optional (a worker's phone never has them), plus the backup file. Two places check
