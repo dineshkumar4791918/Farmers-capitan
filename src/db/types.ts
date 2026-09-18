@@ -285,7 +285,12 @@ export const OUTPUT_UNITS = ['litre', 'count', 'kg'] as const
 /** Units a crop type can pick for its harvest; anything else is a name the farmer typed. */
 export const HARVEST_UNITS = ['kg', 'nos', 'bag', 'bundle', 'bunch', 'litre', 'tonne', 'quintal'] as const
 export type HarvestUnit = (typeof HARVEST_UNITS)[number]
-export type Disposition = 'sold' | 'home' | 'fed_back'
+/**
+ * Where an output went. 'stored' is harvest in the barn (item 15): picked and counted, not yet
+ * sold, which is what the break-even price of a season is asked about. Milk and eggs never use
+ * it — they are sold, used at home or fed back the day they are logged.
+ */
+export type Disposition = 'sold' | 'home' | 'fed_back' | 'stored'
 
 export interface OutputLog {
   id: string

@@ -189,6 +189,7 @@ export const en = {
     avgWeight: 'Average weight',
   },
   log: {
+    stored: 'In store',
     harvest: 'Harvest',
     harvestQty: 'Harvested',
     inputItem: 'Input',

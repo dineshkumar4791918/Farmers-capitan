@@ -69,6 +69,36 @@ export function reopenBatch(db: FarmDB, id: string): Promise<SaveResult<BatchSta
   })
 }
 
+/**
+ * What the crop form saves (item 15): a season of one crop type on a plot. It goes through
+ * `saveBatch`, because a crop lot is a batch — the species is 'crop', the entry date is the
+ * planting date, the pen is the plot, and the purchase price is the seed and the planting. A
+ * lot counted by area rather than by plant carries a count of one, so the day it was planted
+ * still counts it as standing on the plot.
+ */
+export type CropLotInput = Omit<BatchInput, 'species' | 'kind' | 'initialCount'> & {
+  initialCount?: number
+  cropTypeId: string
+}
+
+export function saveCropLot(
+  db: FarmDB,
+  input: CropLotInput,
+  opts: SaveOptions = {},
+): Promise<SaveResult<BatchSaveReason>> {
+  if (!input.cropTypeId) return Promise.resolve({ ok: false, reason: 'required' })
+  return saveBatch(
+    db,
+    {
+      ...input,
+      species: 'crop',
+      kind: 'crop',
+      initialCount: input.initialCount && input.initialCount > 0 ? input.initialCount : 1,
+    },
+    opts,
+  )
+}
+
 /** Soft-deletes the batch. */
 export function deleteBatch(db: FarmDB, id: string): Promise<DeleteResult<never>> {
   return singleFlight(keyOf('batch-delete', id, []), async () => {

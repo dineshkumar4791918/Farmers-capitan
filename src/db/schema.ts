@@ -234,7 +234,7 @@ export const OutputLogSchema = v.object({
   // A harvest carries its crop type's unit, which may be a name the farmer typed (types.ts OutputUnit).
   unit: v.pipe(text, v.minLength(1)),
   pricePerUnit: opt(num),
-  disposition: v.picklist(['sold', 'home', 'fed_back']),
+  disposition: v.picklist(['sold', 'home', 'fed_back', 'stored']),
   ...syncFields,
 })
 

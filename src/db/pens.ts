@@ -1,6 +1,9 @@
 // The write path of the pens table (backlog item 11). Rules: a pen needs a name, the name is
 // unique within the farm (case-insensitive), and a pen with animals or batches in it cannot be
 // deleted.
+//
+// A plot (item 15) is a pen with `kind: 'plot'` and an area: a field or a grove is the same
+// thing as a shed, a place whose costs are shared by whoever is standing on it.
 
 import type { FarmDB } from './db'
 import { newId } from './db'
@@ -26,19 +29,28 @@ export function findDuplicatePen(pens: Pen[], name: string, excludeId?: string):
   return live(pens).find((p) => p.id !== excludeId && sameName(p.name, name))
 }
 
-/** Create a pen, or rename one when `replaceId` is given. The name is trimmed here. */
+/** Create a pen or a plot, or rewrite one when `replaceId` is given. The name is trimmed here. */
 export function savePen(db: FarmDB, input: PenInput, opts: SaveOptions = {}): Promise<SaveResult<PenSaveReason>> {
   const name = input.name.trim()
-  return singleFlight(keyOf('pen', opts.replaceId, [input.farmId, name]), async () => {
+  return singleFlight(keyOf('pen', opts.replaceId, [input.farmId, name, input.kind, input.area]), async () => {
     if (!name) return { ok: false, reason: 'required' }
     const pens = await db.pens.where('farmId').equals(input.farmId).toArray()
     if (findDuplicatePen(pens, name, opts.replaceId)) return { ok: false, reason: 'duplicate' }
+    // An area belongs to a plot; a pen that is edited back into a shed drops the one it had.
+    const plot = input.kind === 'plot'
+    const fields = {
+      name,
+      notes: input.notes?.trim() || undefined,
+      kind: input.kind,
+      area: plot && input.area && input.area > 0 ? input.area : undefined,
+      areaUnit: plot && input.area && input.area > 0 ? (input.areaUnit ?? 'acre') : undefined,
+    }
     if (opts.replaceId) {
-      await db.pens.update(opts.replaceId, { name })
+      await db.pens.update(opts.replaceId, fields)
       return { ok: true, id: opts.replaceId }
     }
     const id = newId()
-    await db.pens.add({ id, ...input, name })
+    await db.pens.add({ id, farmId: input.farmId, ...fields })
     return { ok: true, id }
   })
 }

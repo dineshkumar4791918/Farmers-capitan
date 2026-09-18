@@ -200,6 +200,7 @@ export const ta: Translation = {
     avgWeight: 'சராசரி எடை',
   },
   log: {
+    stored: 'சேமிப்பில்',
     harvest: 'அறுவடை',
     harvestQty: 'அறுவடை',
     inputItem: 'இடுபொருள்',

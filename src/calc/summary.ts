@@ -2,14 +2,16 @@ import type { Snapshot, Target } from './snapshot'
 import { allTargets, targetKey } from './snapshot'
 import {
   batchEventsOf,
-  countOn,
+  costShareOn,
   currentCount,
   daysOnFarm,
   headDays,
+  isCropTarget,
   targetsInPenOn,
   weightedHeadDays,
   weightedHeadDaysInPen,
 } from './headcount'
+import { isCropLot } from '../db/types'
 import type { FeedLog, OutputLog, Session, WeightLog } from '../db/types'
 import { feedCoster } from './feed'
 import { feedLogDryKg } from './ration'
@@ -59,6 +61,8 @@ export interface FarmSummary {
   activeAnimals: number
   activeBatches: number
   activeBirds: number
+  /** Seasons still growing (item 15); crop lots are never counted among the batches or the birds. */
+  activeCrops: number
   totalRevenue: number
   totalCost: number
   totalProfit: number
@@ -111,7 +115,9 @@ export function allocateFeed(
       let pd = penDay.get(k)
       if (pd === undefined && !penDay.has(k)) {
         const members = targetsInPenOn(s, log.targetId, log.date, targets)
-        const counts = members.map((m) => countOn(s, m, log.date))
+        // Head count in a pen, acres on a plot (src/calc/headcount.ts costShareOn): a sack of
+        // fertiliser spread over a field is drawn on by the crops in proportion to their area.
+        const counts = members.map((m) => costShareOn(s, m, log.date))
         const total = counts.reduce((a, b) => a + b, 0)
         pd =
           total === 0
@@ -147,17 +153,29 @@ export function allocateFeed(
  * windowed snapshot holds whole (src/db/loaders.ts), so the morning screen can show the counts
  * without loading a lifetime of logs to get them.
  */
-export function activeCounts(s: Snapshot): { activeAnimals: number; activeBatches: number; activeBirds: number } {
+export function activeCounts(s: Snapshot): {
+  activeAnimals: number
+  activeBatches: number
+  activeBirds: number
+  activeCrops: number
+} {
   let activeAnimals = 0
   let activeBatches = 0
   let activeBirds = 0
+  let activeCrops = 0
   for (const a of s.animals) if (a.status === 'active') activeAnimals += 1
   for (const b of s.batches) {
     if (b.status !== 'active') continue
+    // A season of a crop is a batch underneath (item 15), but it is not a flock and its plants
+    // are not birds: it is counted on its own so the morning screen's tiles stay true.
+    if (isCropLot(b)) {
+      activeCrops += 1
+      continue
+    }
     activeBatches += 1
     activeBirds += currentCount(s, { type: 'batch', row: b })
   }
-  return { activeAnimals, activeBatches, activeBirds }
+  return { activeAnimals, activeBatches, activeBirds, activeCrops }
 }
 
 /** Which of today's sessions have feed against them. Today's logs are in every window. */
@@ -189,7 +207,7 @@ export function computeFarm(s: Snapshot): FarmSummary {
   for (const h of s.healthLogs) {
     if (h.targetType === 'pen') {
       const members = targetsInPenOn(s, h.targetId, h.date, targets)
-      const counts = members.map((m) => countOn(s, m, h.date))
+      const counts = members.map((m) => costShareOn(s, m, h.date))
       const total = counts.reduce((a, b) => a + b, 0)
       if (total === 0) {
         unallocatedExpense += h.cost ?? 0
@@ -213,13 +231,27 @@ export function computeFarm(s: Snapshot): FarmSummary {
       else unallocatedExpense += e.amount
       continue
     }
-    const pool = targets
-    const weights = pool.map((t) =>
-      e.targetType === 'pen'
-        ? weightedHeadDaysInPen(s, t, e.targetId ?? '', e.periodStart, e.periodEnd)
-        : weightedHeadDays(s, t, e.periodStart, e.periodEnd),
-    )
-    const total = weights.reduce((a, b) => a + b, 0)
+    const inPen = e.targetType === 'pen'
+    const weigh = (pool: Target[]) =>
+      pool.map((t) =>
+        inPen
+          ? weightedHeadDaysInPen(s, t, e.targetId ?? '', e.periodStart, e.periodEnd)
+          : weightedHeadDays(s, t, e.periodStart, e.periodEnd),
+      )
+    // A pen or a plot expense is split between whoever was on it. A farm-wide one is split
+    // between the animals: a goat's head-days and a groundnut lot's acres are not the same
+    // unit, so dividing the wages between them by one number would be a guess dressed up as a
+    // figure (item 15). On a farm that keeps only crops there is nothing else to carry the
+    // cost, so the lots take it, by acre-days. A mixed farm that wants the groundnut to carry
+    // part of the wages charges that expense to the plot or to the lot, which the form offers.
+    let pool = inPen ? targets : targets.filter((t) => !isCropTarget(t))
+    let weights = weigh(pool)
+    let total = weights.reduce((a, b) => a + b, 0)
+    if (total === 0 && !inPen) {
+      pool = targets
+      weights = weigh(pool)
+      total = weights.reduce((a, b) => a + b, 0)
+    }
     if (total === 0) {
       unallocatedExpense += e.amount
       continue
@@ -228,7 +260,7 @@ export function computeFarm(s: Snapshot): FarmSummary {
       if (weights[i] === 0) return
       const a = get(t.type, t.row.id)!
       const share = e.amount * (weights[i] / total)
-      if (e.targetType === 'pen') a.directExpense += share
+      if (inPen) a.directExpense += share
       else a.sharedExpense += share
     })
   }
@@ -259,13 +291,14 @@ export function computeFarm(s: Snapshot): FarmSummary {
   }
   totalCost += unallocatedFeedCost + unallocatedExpense
 
-  const { activeAnimals, activeBatches, activeBirds } = activeCounts(s)
+  const { activeAnimals, activeBatches, activeBirds, activeCrops } = activeCounts(s)
 
   return {
     targets: summaries,
     activeAnimals,
     activeBatches,
     activeBirds,
+    activeCrops,
     totalRevenue,
     totalCost,
     totalProfit: totalRevenue - totalCost,

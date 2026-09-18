@@ -1,5 +1,6 @@
 import type { Snapshot, Target } from './snapshot'
-import type { BatchCountEvent, PenMove } from '../db/types'
+import type { AreaUnit, BatchCountEvent, PenMove } from '../db/types'
+import { isCropLot } from '../db/types'
 import { eachDay, inclusiveDays, maxDate, minDate } from './dates'
 
 /**
@@ -110,8 +111,47 @@ export function headDays(s: Snapshot, t: Target, from: string, to: string): numb
   return total
 }
 
+/** Whether the target is a season of a crop rather than a herd or a flock (item 15). */
+export function isCropTarget(t: Target): boolean {
+  return t.type === 'batch' && isCropLot(t.row)
+}
+
+/** An area in acres; a cent is a hundredth of an acre. */
+export function inAcres(area: number | undefined, unit: AreaUnit | undefined): number {
+  if (!(area && area > 0)) return 0
+  return unit === 'cent' ? area / 100 : area
+}
+
+/**
+ * What a target counts as when a cost is shared out on a given day.
+ *
+ * For a herd or a flock that is the head count, as it always was: two goats in a shed eat twice
+ * as much of it as one. For a season of a crop it is the acres planted, because that is what
+ * decides how much of a field's ploughing, water or fertiliser a crop drew — a groundnut lot of
+ * twenty thousand plants and a brinjal lot of two hundred on the same plot are not in a ten to
+ * one relationship, their areas are. A lot planted without an area counts as one, so two such
+ * lots on a plot split its costs evenly rather than not at all.
+ */
+export function costShareOn(s: Snapshot, t: Target, date: string): number {
+  if (!isCropTarget(t)) return countOn(s, t, date)
+  if (countOn(s, t, date) <= 0) return 0
+  const row = t.row as { areaPlanted?: number; areaUnit?: AreaUnit }
+  return inAcres(row.areaPlanted, row.areaUnit) || 1
+}
+
+/** Cost-share days of a target within [from, to], inclusive: head-days for animals, acre-days for a crop. */
+export function costShareDays(s: Snapshot, t: Target, from: string, to: string): number {
+  if (!isCropTarget(t)) return headDays(s, t, from, to)
+  const start = maxDate(from, t.row.entryDate)
+  const end = minDate(to, lastDayOnFarm(t, s.today))
+  if (end < start) return 0
+  let total = 0
+  for (const d of eachDay(start, end)) total += costShareOn(s, t, d)
+  return total
+}
+
 export function weightedHeadDays(s: Snapshot, t: Target, from: string, to: string): number {
-  return headDays(s, t, from, to) * speciesWeight(s, t)
+  return costShareDays(s, t, from, to) * speciesWeight(s, t)
 }
 
 /** Pen the target was in on a date, reconstructed from pen moves; falls back to the current pen. */
@@ -142,12 +182,12 @@ export function targetsInPenNow(s: Snapshot, penId: string, targets: Target[]): 
   return targets.filter((t) => headsNow(s, t) > 0 && penOn(s, t, s.today) === penId)
 }
 
-/** Weighted head-days a target spent in a pen within [from, to]. */
+/** Weighted cost-share days a target spent in a pen or on a plot within [from, to]. */
 export function weightedHeadDaysInPen(s: Snapshot, t: Target, penId: string, from: string, to: string): number {
   const start = maxDate(from, t.row.entryDate)
   const end = minDate(to, lastDayOnFarm(t, s.today))
   if (end < start) return 0
   let total = 0
-  for (const d of eachDay(start, end)) if (penOn(s, t, d) === penId) total += countOn(s, t, d)
+  for (const d of eachDay(start, end)) if (penOn(s, t, d) === penId) total += costShareOn(s, t, d)
   return total * speciesWeight(s, t)
 }
