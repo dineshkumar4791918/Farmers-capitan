@@ -35,7 +35,7 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const [params, setParams] = useSearchParams()
   const sort: SortKey = params.get('sort') === 'verdict' ? 'verdict' : params.get('sort') === 'value' ? 'value' : 'name'
   const setSort = (k: SortKey) => setParams(k === 'name' ? {} : { sort: k }, { replace: true })
-  const signals = useSellSignals(s)
+  const signals = useSellSignals(s, f)
   const isOwner = useIsOwner()
 
   const rows = useMemo(() => {

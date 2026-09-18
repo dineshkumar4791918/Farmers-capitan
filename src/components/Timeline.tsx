@@ -4,7 +4,7 @@ import type { Snapshot } from '../calc/snapshot'
 import { dateShort, money, num } from '../lib/format'
 import { Empty, RowBody } from './ui'
 import { feedCoster } from '../calc/feed'
-import { isCropLot } from '../db/types'
+import { isCropLot, type FeedPurchase } from '../db/types'
 import { unitLabel } from '../lib/units'
 import { useIsOwner } from '../sync/role'
 import type { LogEntry } from '../db/logs'
@@ -19,13 +19,27 @@ interface Ev {
   who?: string
 }
 
-/** Every event of an animal or batch, newest first. Logged entries open the correction sheet when tapped. */
-export function Timeline({ s, type, id }: { s: Snapshot; type: 'animal' | 'batch'; id: string }) {
+/**
+ * Every event of an animal or batch, newest first. Logged entries open the correction sheet
+ * when tapped. `grown` is the farm's own fodder priced as purchases (FarmSummary.grownPurchases,
+ * item 17), so a feed of the farm's grass shows what it cost to grow.
+ */
+export function Timeline({
+  s,
+  type,
+  id,
+  grown = [],
+}: {
+  s: Snapshot
+  type: 'animal' | 'batch'
+  id: string
+  grown?: FeedPurchase[]
+}) {
   const { t } = useTranslation()
   const isOwner = useIsOwner()
   const { label } = useLogAuthor()
   const [editing, setEditing] = useState<LogEntry | null>(null)
-  const costOf = feedCoster(s)
+  const costOf = feedCoster(s, grown.length > 0 ? [...s.feedPurchases, ...grown] : s.feedPurchases)
   const ev: Ev[] = []
   const add = (entry: LogEntry, amt?: string) => {
     const x = entryText(s, entry, t)

@@ -28,7 +28,7 @@
 
 import type { EntityTable } from 'dexie'
 import { db as appDb, TABLE_NAMES, type FarmDB, type TableName } from './db'
-import type { FeedItem, FeedLog, FeedPurchase } from './types'
+import type { FeedItem, FeedLog, FeedPurchase, OutputLog } from './types'
 import { addDays } from '../calc/dates'
 
 /** Tables loaded whole: bounded by the size of the herd, not by how long it has been kept. */
@@ -111,6 +111,11 @@ export interface FeedTotals {
   usedQty: Map<string, number>
   /** feedItemId -> quantity fed in the last 14 days, which is what "days left" divides by. */
   recentQty: Map<string, number>
+  /**
+   * feedItemId -> kg cut off the farm's own fodder and fed rather than sold (item 17). Stock
+   * counts it; its cost is a lifetime figure the owner's summary works out (calc/fodder.ts).
+   */
+  grownQty: Map<string, number>
 }
 
 const bump = (m: Map<string, number>, k: string, n: number) => m.set(k, (m.get(k) ?? 0) + n)
@@ -128,6 +133,8 @@ export async function readFeedTotals(
   today: string,
   items: FeedItem[],
   charge: (item: FeedItem, log: FeedLog) => { feedItemId: string; dryKg: number }[],
+  /** cropTypeId -> feedItemId for the fodder crops (item 17); a cutting fed back is stock of that item. */
+  fodderInto: Map<string, string> = new Map(),
 ): Promise<FeedTotals> {
   const since = addDays(today, -13)
   const byId = new Map(items.map((f) => [f.id, f]))
@@ -136,6 +143,19 @@ export async function readFeedTotals(
     purchasedCost: new Map(),
     usedQty: new Map(),
     recentQty: new Map(),
+    grownQty: new Map(),
+  }
+  if (fodderInto.size > 0) {
+    // Which lot is which crop, read once; then every fed-back cutting off a fodder lot is stock.
+    const cropOf = new Map<string, string>()
+    await db.batches.each((b) => {
+      if (!b.deletedAt && b.cropTypeId && fodderInto.has(b.cropTypeId)) cropOf.set(b.id, b.cropTypeId)
+    })
+    await db.outputLogs.each((o: OutputLog) => {
+      if (o.deletedAt || o.type !== 'harvest' || o.disposition !== 'fed_back' || o.targetType !== 'batch') return
+      const crop = cropOf.get(o.targetId)
+      if (crop) bump(totals.grownQty, fodderInto.get(crop)!, o.qty)
+    })
   }
   await db.feedPurchases.each((p: FeedPurchase) => {
     if (p.deletedAt) return

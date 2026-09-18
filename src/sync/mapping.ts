@@ -203,6 +203,7 @@ const CROP_TYPES: Columns<CropType> = {
   stages: 'stages',
   schedules: 'schedules',
   grades: 'grades',
+  feedItemId: 'feed_item_id',
   notes: 'notes',
 }
 

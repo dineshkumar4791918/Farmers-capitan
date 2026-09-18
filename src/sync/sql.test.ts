@@ -17,6 +17,7 @@ import pingMigrationSql from '../../supabase/migrations/0005_ping.sql?raw'
 import targetWeightMigrationSql from '../../supabase/migrations/0007_animal_target_weight.sql?raw'
 import cropsMigrationSql from '../../supabase/migrations/0011_crops.sql?raw'
 import standingMigrationSql from '../../supabase/migrations/0012_standing_crops.sql?raw'
+import fodderMigrationSql from '../../supabase/migrations/0013_fodder.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, SYNC_TABLES, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -1724,5 +1725,125 @@ describe('standing crops (migration 0012)', () => {
     await db.exec(standingMigrationSql)
     await db.exec(standingMigrationSql)
     expect((await pull(STAND_FARM)).tables.batches![0]).toMatchObject({ kind: 'grove' })
+  })
+})
+
+/**
+ * Fodder (migration 0013): one column, and the thing it must never carry. The link from a crop
+ * to the feed item its cuttings become reaches every phone; the price of those cuttings exists
+ * on none of them, because it is worked out from the expenses a worker never holds.
+ */
+describe('fodder and the loop (migration 0013)', () => {
+  const FODDER_FARM = 'farm-fodder'
+  const CO4 = 'crop-co4'
+  const GRASS = 'feed-grass'
+  const LOT = 'lot-co4'
+
+  beforeAll(async () => {
+    await signIn(OWNER)
+    await db.query('select public.create_farm($1::jsonb) as id', [
+      asJson({ id: FODDER_FARM, name: 'Grass', keeps: 'both' }),
+    ])
+    await db.query(`insert into public.farm_members (farm_id, user_id, role) values ($1, $2, 'worker')`, [
+      FODDER_FARM,
+      WORKER.id,
+    ])
+  })
+
+  it('a fodder crop carries the feed item its cuttings go into, and a worker sees the link', async () => {
+    await signIn(OWNER)
+    expect(
+      (
+        await push(FODDER_FARM, {
+          feed_items: [{ id: GRASS, client_updated_at: iso(HOUR), name: 'CO-4 grass', unit: 'kg' }],
+          crop_types: [
+            {
+              id: CO4,
+              client_updated_at: iso(HOUR),
+              name: 'CO-4 grass',
+              shape: 'fodder',
+              unit: 'kg',
+              feed_item_id: GRASS,
+            },
+          ],
+          batches: [
+            {
+              id: LOT,
+              client_updated_at: iso(HOUR),
+              name: 'Grass plot',
+              species: 'crop',
+              entry_date: '2026-01-10',
+              initial_count: 1,
+              purchase_price: 400000,
+              status: 'active',
+              kind: 'crop',
+              crop_type_id: CO4,
+              area_planted: 2,
+              area_unit: 'acre',
+            },
+          ],
+        })
+      ).rejected,
+    ).toEqual([])
+    await signIn(WORKER)
+    const res = await pull(FODDER_FARM)
+    expect(res.tables.crop_types![0]).toMatchObject({ shape: 'fodder', feed_item_id: GRASS })
+    expect(res.tables.batches![0]).not.toHaveProperty('purchase_price')
+  })
+
+  it('a worker logs a cutting fed back and no price travels with it, or can', async () => {
+    await signIn(WORKER)
+    expect(
+      (
+        await push(FODDER_FARM, {
+          output_logs: [
+            {
+              id: 'cut-1',
+              client_updated_at: iso(HOUR),
+              date: '2026-03-01',
+              target_type: 'batch',
+              target_id: LOT,
+              type: 'harvest',
+              qty: 150,
+              unit: 'kg',
+              disposition: 'fed_back',
+            },
+          ],
+        })
+      ).rejected,
+    ).toEqual([])
+    await expect(
+      push(FODDER_FARM, {
+        output_logs: [
+          {
+            id: 'cut-1',
+            client_updated_at: iso(2 * HOUR),
+            date: '2026-03-01',
+            target_type: 'batch',
+            target_id: LOT,
+            type: 'harvest',
+            qty: 150,
+            unit: 'kg',
+            price_per_unit: 300,
+            disposition: 'fed_back',
+          },
+        ],
+      }),
+    ).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    // The cutting is stock on every phone; the purchase it stands for is a row on none of them.
+    await signIn(OWNER)
+    const res = await pull(FODDER_FARM)
+    expect(res.tables.output_logs!.find((o) => o.id === 'cut-1')).toMatchObject({ disposition: 'fed_back', qty: 150 })
+    expect(res.tables.feed_purchases).toEqual([])
+    // Feed purchases stay a table a worker never receives, so nothing about the grass's cost can leak that way.
+    await signIn(WORKER)
+    expect((await pull(FODDER_FARM)).tables).not.toHaveProperty('feed_purchases')
+    await signIn(OWNER)
+  })
+
+  it('migration 0013 is idempotent', async () => {
+    await db.exec(fodderMigrationSql)
+    await db.exec(fodderMigrationSql)
+    expect((await pull(FODDER_FARM)).tables.crop_types![0].feed_item_id).toBe(GRASS)
   })
 })

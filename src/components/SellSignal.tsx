@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { Snapshot } from '../calc/snapshot'
+import type { FarmSummary } from '../calc/summary'
 import {
   computeSellSignals,
   costingCounts,
@@ -22,20 +23,32 @@ import { useRole } from '../sync/role'
 import { Field, NumberInput, Pill, Select, Sheet } from './ui'
 import { CollapsingBanner } from './CollapsingBanner'
 
-/** One result per snapshot, shared by Home, the animal list and the animal page, so moving between them does not recompute it. */
-const signalsCache = new WeakMap<Snapshot, Map<string, SellSignal>>()
+/** One result per snapshot (per priced farm when one is given), shared by Home, the animal list and the animal page, so moving between them does not recompute it. */
+const signalsCache = new WeakMap<object, Map<string, SellSignal>>()
 
-/** Sell signals for every active goat and sheep, recomputed when the snapshot changes. */
-export function useSellSignals(s: Snapshot | undefined): Map<string, SellSignal> {
+/**
+ * Sell signals for every active goat and sheep, recomputed when the snapshot changes. `f` is
+ * the farm as computeFarm priced it: on a farm that grows its own fodder it carries the
+ * cuttings fed back as purchases (item 17), so a goat eating the farm's grass pays for it here
+ * as it does everywhere else.
+ */
+export function useSellSignals(
+  s: Snapshot | undefined,
+  f?: Pick<FarmSummary, 'grownPurchases'>,
+): Map<string, SellSignal> {
   return useMemo(() => {
     if (!s) return new Map<string, SellSignal>()
-    let m = signalsCache.get(s)
+    const key = f ?? s
+    let m = signalsCache.get(key)
     if (!m) {
-      m = computeSellSignals(s)
-      signalsCache.set(s, m)
+      m = computeSellSignals(
+        s,
+        f && f.grownPurchases.length > 0 ? [...s.feedPurchases, ...f.grownPurchases] : undefined,
+      )
+      signalsCache.set(key, m)
     }
     return m
-  }, [s])
+  }, [s, f])
 }
 
 const TONE: Record<SellVerdict, 'ok' | 'warn' | 'bad' | 'dim'> = {
@@ -217,8 +230,8 @@ export interface CostingLine {
 }
 
 /** The costing counts for Home's "Worth a look" card (item 13): only species that have any. */
-export function useCostingLines(s: Snapshot | undefined): CostingLine[] {
-  const signals = useSellSignals(s)
+export function useCostingLines(s: Snapshot | undefined, f?: Pick<FarmSummary, 'grownPurchases'>): CostingLine[] {
+  const signals = useSellSignals(s, f)
   return useMemo(() => {
     const counts = costingCounts(signals.values())
     return (['goat', 'sheep'] as const)

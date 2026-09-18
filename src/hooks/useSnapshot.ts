@@ -24,6 +24,7 @@ import { liveQuery } from 'dexie'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { db } from '../db/db'
 import { CORE_TABLES, HISTORY_TABLES, live, readFeedTotals, windowStart, type FeedTotals } from '../db/loaders'
+import { fodderInto } from '../calc/fodder'
 import type { FullSnapshot, Snapshot, WindowedSnapshot } from '../calc/snapshot'
 import { todayISO } from '../calc/dates'
 import { computeFarm, type FarmSummary } from '../calc/summary'
@@ -201,10 +202,13 @@ export function useFeedTotals(s: Snapshot | null | undefined): FeedTotals | unde
   const [totals, setTotals] = useState<FeedTotals | undefined>(undefined)
   const today = s?.today
   const items = s?.feedItems
+  const cropTypes = s?.cropTypes
   useEffect(() => {
-    if (!today || !items) return
+    if (!today || !items || !cropTypes) return
     let alive = true
-    const sub = liveQuery(() => readFeedTotals(db, today, items, chargeFeedLog)).subscribe({
+    // A cutting fed back off the farm's own fodder is stock like a sack from the shop (item 17).
+    const into = fodderInto({ cropTypes })
+    const sub = liveQuery(() => readFeedTotals(db, today, items, chargeFeedLog, into)).subscribe({
       next: (t) => {
         if (alive) setTotals(t)
       },
@@ -216,6 +220,6 @@ export function useFeedTotals(s: Snapshot | null | undefined): FeedTotals | unde
       alive = false
       sub.unsubscribe()
     }
-  }, [today, items])
+  }, [today, items, cropTypes])
   return totals
 }

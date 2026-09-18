@@ -52,7 +52,12 @@ function ReportsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
     revenue: 0,
     cost: 0,
   })
-  const usage = useMemo(() => feedUsage(s, from, s.today), [s, from])
+  // Feed used includes the farm's own grass at what it cost to grow (item 17).
+  const usage = useMemo(
+    () =>
+      feedUsage(s, from, s.today, f.grownPurchases.length > 0 ? [...s.feedPurchases, ...f.grownPurchases] : undefined),
+    [s, f, from],
+  )
   const outputs = useMemo(() => outputTotals(s, from, s.today), [s, from])
   const ranking = useMemo(() => [...f.targets.values()].sort((a, b) => b.profitAfter - a.profitAfter), [f])
   const maxAbs = Math.max(1, ...ranking.map((r) => Math.abs(r.profitAfter)))

@@ -1,5 +1,5 @@
 import type { Snapshot } from './snapshot'
-import type { FeedUnit, OutputType, OutputUnit } from '../db/types'
+import type { FeedPurchase, FeedUnit, OutputType, OutputUnit } from '../db/types'
 import { addDays, inclusiveDays, maxDate, minDate } from './dates'
 import { feedCoster } from './feed'
 import { feedLogDryKg, isRation } from './ration'
@@ -79,9 +79,14 @@ export interface FeedUsageRow {
   ration: boolean
 }
 
-export function feedUsage(s: Snapshot, from: string, to: string): FeedUsageRow[] {
+export function feedUsage(
+  s: Snapshot,
+  from: string,
+  to: string,
+  purchases: FeedPurchase[] = s.feedPurchases,
+): FeedUsageRow[] {
   const map = new Map<string, FeedUsageRow>()
-  const costOf = feedCoster(s)
+  const costOf = feedCoster(s, purchases)
   for (const l of s.feedLogs) {
     if (l.date < from || l.date > to) continue
     const item = s.feedItems.find((f) => f.id === l.feedItemId)

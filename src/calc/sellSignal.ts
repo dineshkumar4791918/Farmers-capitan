@@ -2,7 +2,7 @@ import type { Snapshot, Target } from './snapshot'
 import { targetKey } from './snapshot'
 import { allocateFeed } from './summary'
 import { addDays, daysBetween } from './dates'
-import type { Animal, Farm } from '../db/types'
+import type { Animal, Farm, FeedPurchase } from '../db/types'
 
 /** Gain and feed are measured over this many days ending today. */
 export const SELL_WINDOW_DAYS = 30
@@ -107,7 +107,7 @@ export function pickWindowWeights(
 }
 
 /** Sell signals for every active goat and sheep, keyed by animal id. */
-export function computeSellSignals(s: Snapshot): Map<string, SellSignal> {
+export function computeSellSignals(s: Snapshot, purchases: FeedPurchase[] = s.feedPurchases): Map<string, SellSignal> {
   const out = new Map<string, SellSignal>()
   const windowStart = addDays(s.today, -SELL_WINDOW_DAYS)
   const candidates = s.animals.filter((a) => a.status === 'active' && isSellSpecies(a.species))
@@ -119,7 +119,7 @@ export function computeSellSignals(s: Snapshot): Map<string, SellSignal> {
     ...s.batches.map((row) => ({ type: 'batch' as const, row })),
   ]
   const logs = s.feedLogs.filter((l) => l.date >= windowStart && l.date <= s.today)
-  const feed = allocateFeed(s, logs, targets)
+  const feed = allocateFeed(s, logs, targets, purchases)
 
   const weightsByAnimal = new Map<string, WeightPoint[]>()
   for (const w of s.weightLogs) {

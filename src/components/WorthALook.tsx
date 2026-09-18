@@ -37,7 +37,7 @@ export function WorthALook({ hidden }: { hidden: boolean }) {
   const full = useFullSnapshot(useDeferred())
   const f = useFullSummary(!!full)
   const batches = useWatchBatches(full ?? undefined, f)
-  const costing = useCostingLines(full ?? undefined)
+  const costing = useCostingLines(full ?? undefined, f)
   if (!full || !f) return null
   // Money rows are the owner's; a worker's phone never receives the prices behind them.
   const worst = owner && f.worst && f.worst.profitAfter < 0 ? f.worst : undefined

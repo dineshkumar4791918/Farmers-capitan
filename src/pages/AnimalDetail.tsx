@@ -53,7 +53,7 @@ function AnimalDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const a = s.animals.find((x) => x.id === id)
   const sum = f.targets.get(`animal:${id}`)
   const [sheet, setSheet] = useState<'weight' | 'output' | 'pen' | 'exit' | 'health' | 'mating' | 'birth' | null>(null)
-  const sellSignals = useSellSignals(s)
+  const sellSignals = useSellSignals(s, f)
   if (!a || !sum)
     return (
       <div className="page">
@@ -288,7 +288,7 @@ function AnimalDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
 
       <div className="card">
         <h2>{t('detail.timeline')}</h2>
-        <Timeline s={s} type="animal" id={id} />
+        <Timeline s={s} type="animal" id={id} grown={f.grownPurchases} />
       </div>
 
       {sheet === 'weight' && <WeightSheet s={s} target={{ type: 'animal', id }} open onClose={close} />}

@@ -12,8 +12,9 @@ import {
   weightedHeadDaysInPen,
 } from './headcount'
 import { isCropBatch, isTree } from '../db/types'
-import type { FeedLog, OutputLog, Session, WeightLog } from '../db/types'
+import type { FeedLog, FeedPurchase, OutputLog, Session, WeightLog } from '../db/types'
 import { feedCoster } from './feed'
+import { grownPurchases } from './fodder'
 import { feedLogDryKg } from './ration'
 
 export interface WeightPoint {
@@ -71,6 +72,12 @@ export interface FarmSummary {
   unallocatedFeedCost: number
   unallocatedExpense: number
   feedLoggedToday: Record<Session, boolean>
+  /**
+   * The cuttings the farm fed itself, as the purchases they stand for (item 17), so a screen
+   * that prices feed logs on its own — a timeline, the sell signal, the feed report — prices
+   * them the way this summary did. Empty on a farm that grows no fodder.
+   */
+  grownPurchases: FeedPurchase[]
   best?: TargetSummary
   worst?: TargetSummary
 }
@@ -101,10 +108,11 @@ export function allocateFeed(
   s: Snapshot,
   logs: FeedLog[],
   targets: Target[],
+  purchases: FeedPurchase[] = s.feedPurchases,
 ): { byTarget: Map<string, FeedShare>; unallocatedCost: number } {
   const byTarget = new Map<string, FeedShare>()
   for (const t of targets) byTarget.set(targetKey(t.type, t.row.id), { feedCost: 0, feedQtyKg: 0 })
-  const costOf = feedCoster(s)
+  const costOf = feedCoster(s, purchases)
   let unallocatedCost = 0
   // Who is in a pen on a date, and each one's share, is the same for every session logged on
   // that pen that day, so it is worked out once per pen and day. Undefined = nobody there.
@@ -196,7 +204,22 @@ export function feedLoggedToday(s: Snapshot): Record<Session, boolean> {
   return out
 }
 
+/**
+ * The farm, priced. On a farm that grows its own fodder this runs twice (item 17): the first
+ * pass prices everything from what was bought and so works out what each fodder lot cost; the
+ * second re-prices with the cuttings fed back added as purchases at that cost, so a goat's feed
+ * cost carries what the grass cost to grow. A fodder lot eats fertiliser, not grass, so its own
+ * cost is the same in both passes and the second one is settled, not approximate. A farm that
+ * grows no fodder pays for one pass, as before.
+ */
 export function computeFarm(s: Snapshot): FarmSummary {
+  const first = computeFarmWith(s, s.feedPurchases, [])
+  const grown = grownPurchases(s, first.targets)
+  if (grown.length === 0) return first
+  return computeFarmWith(s, [...s.feedPurchases, ...grown], grown)
+}
+
+function computeFarmWith(s: Snapshot, purchases: FeedPurchase[], grownPurchases: FeedPurchase[]): FarmSummary {
   const targets = allTargets(s)
   const accs = new Map<string, Acc>()
   for (const t of targets) accs.set(targetKey(t.type, t.row.id), acc())
@@ -206,7 +229,7 @@ export function computeFarm(s: Snapshot): FarmSummary {
   let unallocatedExpense = 0
 
   // Feed: direct to animal/batch, or split across a pen by head count on that date.
-  const feed = allocateFeed(s, s.feedLogs, targets)
+  const feed = allocateFeed(s, s.feedLogs, targets, purchases)
   for (const [key, share] of feed.byTarget) {
     const a = accs.get(key)!
     a.feedCost = share.feedCost
@@ -317,6 +340,7 @@ export function computeFarm(s: Snapshot): FarmSummary {
     unallocatedFeedCost,
     unallocatedExpense,
     feedLoggedToday: feedLoggedToday(s),
+    grownPurchases,
     best,
     worst: best && worst && best !== worst ? worst : undefined,
   }

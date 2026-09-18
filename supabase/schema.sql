@@ -328,6 +328,8 @@ create table if not exists public.crop_types (
   schedules  jsonb,
   -- Sale grades (migration 0012): [{id, name, nameTa, unit}] — nuts, tender nuts, copra.
   grades     jsonb,
+  -- Fodder (migration 0013): the feed item a cutting goes into when it is fed rather than sold.
+  feed_item_id text,
   notes      text,
   created_by uuid references auth.users (id) on delete set null,
   updated_at timestamptz not null default now(),

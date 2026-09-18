@@ -486,6 +486,13 @@ export interface CropType {
   schedules?: CropScheduleRow[]
   /** The ways this crop is sold (item 16); empty or missing means it is sold one way, in `unit`. */
   grades?: CropGrade[]
+  /**
+   * Fodder only (item 17): the feed item a cutting goes into when it is fed rather than sold. A
+   * harvest with disposition 'fed_back' on a lot of this crop is a purchase of that item at the
+   * lot's cost per kg (calc/fodder.ts), so the goats' feed cost carries what the grass cost to
+   * grow. Set on the crop type form, or made and linked the first time a lot is planted.
+   */
+  feedItemId?: string
   notes?: string
   /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
   updatedAt?: string

@@ -1,5 +1,6 @@
 import type { FullSnapshot, Snapshot } from './snapshot'
-import type { FeedItem, FeedLog } from '../db/types'
+import type { FeedItem, FeedLog, FeedPurchase } from '../db/types'
+import { fodderInto } from './fodder'
 import { addDays } from './dates'
 import { chargeFeedLog, dryEquivalentKg, ingredientShares, isRation, rationCostWith } from './ration'
 import type { FeedTotals } from '../db/loaders'
@@ -7,6 +8,8 @@ import type { FeedTotals } from '../db/loaders'
 export interface FeedStock {
   item: FeedItem
   purchasedQty: number
+  /** kg cut off the farm's own fodder and fed back (item 17); counted in `stockQty`. */
+  grownQty: number
   usedQty: number
   stockQty: number
   /** Weighted average cost per unit across all purchases, in paise. 0 if never bought. For a ration: cost per trough unit at today's ingredient prices. */
@@ -23,12 +26,35 @@ export interface FeedStock {
  * stock falls with every bucket fed; the ration row itself is made to order and shows no
  * stock, only its usage in trough units and its cost per unit today.
  */
-export function feedStocks(s: FullSnapshot): FeedStock[] {
+export function feedStocks(s: FullSnapshot, grown: FeedPurchase[] = []): FeedStock[] {
+  if (grown.length > 0) return feedStocksFrom(s.feedItems, totalsFromSnapshot(s), grownCosts(grown))
   const hit = stocksCache.get(s)
   if (hit) return hit
   const stocks = feedStocksFrom(s.feedItems, totalsFromSnapshot(s))
   stocksCache.set(s, stocks)
   return stocks
+}
+
+/**
+ * The cost of what the farm grew for itself (item 17), by feed item: kg fed back off fodder lots
+ * and what those kilos cost to grow. Passed to feedStocksFrom so a grown item's cost per unit is
+ * the blend of bought and grown, and shown beside the bought figure on the Feed screen.
+ */
+export interface GrownCost {
+  qty: number
+  cost: number
+}
+
+/** The grown purchases of a FarmSummary (calc/fodder.ts grownPurchases) added up per feed item. */
+export function grownCosts(grown: FeedPurchase[]): Map<string, GrownCost> {
+  const out = new Map<string, GrownCost>()
+  for (const p of grown) {
+    const g = out.get(p.feedItemId) ?? { qty: 0, cost: 0 }
+    g.qty += p.qty
+    g.cost += p.totalCost
+    out.set(p.feedItemId, g)
+  }
+  return out
 }
 
 /** One result per snapshot: costPerUnitOf is asked for on every keystroke of the feed form. */
@@ -43,18 +69,28 @@ const stocksCache = new WeakMap<Snapshot, FeedStock[]>()
  * how the morning screen can say "two days of maize left" without loading three years of feed
  * logs to work it out.
  */
-export function feedStocksFrom(items: FeedItem[], totals: FeedTotals): FeedStock[] {
+export function feedStocksFrom(
+  items: FeedItem[],
+  totals: FeedTotals,
+  grown: Map<string, GrownCost> = new Map(),
+): FeedStock[] {
   const stocks = items.map((item) => {
     const purchasedQty = totals.purchasedQty.get(item.id) ?? 0
     const purchasedCost = totals.purchasedCost.get(item.id) ?? 0
+    // Grass cut off the farm's own fodder is stock like a sack from the shop (item 17). The
+    // quantity is streamed; the cost is a lifetime figure and arrives with `grown` when a
+    // screen has it, so the per-unit figure is bought-only until then rather than diluted.
+    const grownQty = totals.grownQty.get(item.id) ?? 0
+    const g = grown.get(item.id)
     const usedQty = totals.usedQty.get(item.id) ?? 0
     const recentQty = totals.recentQty.get(item.id) ?? 0
     const ration = isRation(item)
-    const stockQty = ration ? 0 : purchasedQty - usedQty
-    const costPerUnit = purchasedQty > 0 ? Math.round(purchasedCost / purchasedQty) : 0
+    const stockQty = ration ? 0 : purchasedQty + grownQty - usedQty
+    const costQty = purchasedQty + (g?.qty ?? 0)
+    const costPerUnit = costQty > 0 ? Math.round((purchasedCost + (g?.cost ?? 0)) / costQty) : 0
     const dailyUsage = recentQty / 14
     const daysLeft = !ration && dailyUsage > 0 ? stockQty / dailyUsage : null
-    return { item, purchasedQty, usedQty, stockQty, costPerUnit, dailyUsage, daysLeft }
+    return { item, purchasedQty, grownQty, usedQty, stockQty, costPerUnit, dailyUsage, daysLeft }
   })
   // Rations are priced from their ingredients' cost per kg (already computed above).
   const costOf = (id: string) => stocks.find((st) => st.item.id === id)?.costPerUnit ?? 0
@@ -71,11 +107,24 @@ function totalsFromSnapshot(s: FullSnapshot): FeedTotals {
     purchasedCost: new Map(),
     usedQty: new Map(),
     recentQty: new Map(),
+    grownQty: new Map(),
   }
   const bump = (m: Map<string, number>, k: string, n: number) => m.set(k, (m.get(k) ?? 0) + n)
   for (const p of s.feedPurchases) {
     bump(totals.purchasedQty, p.feedItemId, p.qty)
     bump(totals.purchasedCost, p.feedItemId, p.totalCost)
+  }
+  // The same rule readFeedTotals streams: a cutting fed back off a fodder lot is stock (item 17).
+  const into = fodderInto(s)
+  if (into.size > 0) {
+    const cropOf = new Map(
+      s.batches.filter((b) => b.cropTypeId && into.has(b.cropTypeId)).map((b) => [b.id, b.cropTypeId!]),
+    )
+    for (const o of s.outputLogs) {
+      if (o.type !== 'harvest' || o.disposition !== 'fed_back' || o.targetType !== 'batch') continue
+      const crop = cropOf.get(o.targetId)
+      if (crop) bump(totals.grownQty, into.get(crop)!, o.qty)
+    }
   }
   for (const l of s.feedLogs) {
     const recent = l.date >= since && l.date <= s.today
@@ -132,14 +181,16 @@ export type FeedCoster = (log: FeedLog) => number
  * ingredients: its dry-equivalent kg split in recipe proportion, each share at that
  * ingredient's cost per kg on the log date.
  */
-export function feedCoster(s: Snapshot): FeedCoster {
+export function feedCoster(s: Snapshot, purchasesIn: FeedPurchase[] = s.feedPurchases): FeedCoster {
   interface Series {
     dates: string[]
     qty: number[]
     cost: number[]
   }
   const byItem = new Map<string, Series>()
-  const purchases = [...s.feedPurchases].sort((a, b) => a.date.localeCompare(b.date))
+  // `purchasesIn` is the farm's purchases plus, on a farm that grows its own fodder, the
+  // cuttings fed back priced at what they cost to grow (calc/fodder.ts grownPurchases).
+  const purchases = [...purchasesIn].sort((a, b) => a.date.localeCompare(b.date))
   for (const p of purchases) {
     let ser = byItem.get(p.feedItemId)
     if (!ser) {

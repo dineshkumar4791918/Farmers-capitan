@@ -184,7 +184,7 @@ function BatchDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
 
       <div className="card">
         <h2>{t('detail.timeline')}</h2>
-        <Timeline s={s} type="batch" id={id} />
+        <Timeline s={s} type="batch" id={id} grown={f.grownPurchases} />
       </div>
 
       {sheet === 'weight' && <WeightSheet s={s} target={{ type: 'batch', id }} open onClose={close} />}

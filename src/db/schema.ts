@@ -308,6 +308,7 @@ export const CropTypeSchema = v.object({
   stages: opt(v.array(text)),
   schedules: opt(v.array(cropScheduleRow)),
   grades: opt(v.array(cropGrade)),
+  feedItemId: opt(text),
   notes: opt(text),
   ...syncFields,
 })

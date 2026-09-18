@@ -220,7 +220,7 @@ function GroveBody({ s, f, mode }: { s: FullSnapshot; f: FarmSummary; mode: 'gro
 
       <div className="card">
         <h2>{t('detail.timeline')}</h2>
-        <Timeline s={s} type={target.type} id={id} />
+        <Timeline s={s} type={target.type} id={id} grown={f.grownPurchases} />
       </div>
 
       {sheet === 'harvest' && <HarvestSheet s={s} target={target} open onClose={close} />}
