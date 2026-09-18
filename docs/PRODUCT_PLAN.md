@@ -655,7 +655,7 @@ ways it is sold, each with its own unit, and the harvest sheet asks which and
 relabels its quantity field. That is also how a farm that seeded its crops
 before this item gives its coconut the three grades it should have.
 
-### 17. Fodder and the loop — built, on the feature branch
+### 17. Fodder and the loop — built, on main; cloud migration applied
 
 Reason: the owner grows feed for the goats, and today that grass is free and
 the plot's costs vanish into farm expenses. Neither a crop app nor a livestock
@@ -742,26 +742,103 @@ Three reviews ran against items 1–9 after the backlog emptied. What they fixed
 
 ### Deferred (not scheduled)
 
+Everything below is written down so it is not forgotten, not so it gets
+built. Items 1–17 are live; nothing is scheduled after them. The plan's next
+step is a week of real use by the owner and the worker, with friction noted as
+it happens, and only then is this list re-ranked. Each entry says what it is,
+why it waits, and what would bring it forward. Consolidated 2026-09-18 from the
+earlier Deferred list, the "not in scope" lines of items 9–17, the Tamil gaps
+and the owner's open chores.
+
+**Livestock shapes.** The crop items turned batch and animal into shapes with
+their own arithmetic (season, standing, fodder). Two livestock shapes are still
+missing:
+
+- **Layers**: eggs per hen-day, feed per dozen, when a flock stops paying. The
+  egg log already exists (item 11 of the requirements); what is missing is the
+  per-hen-day figure and a verdict. Waits for a farm that keeps layers.
+- **Dairy**: milk per cow per day, lactation curve, feed cost per litre, dry-off.
+  The milk log exists; the shape does not. Waits for a farm that milks. If the
+  list is re-ranked with no new information, this pair is the first pick,
+  because it finishes the idea items 15–17 started.
+
+**Decisions on top of the ledger.** Each is a new verdict over data the app
+already holds, and each waits for enough real data to check the verdict
+against:
+
+- **Cull or buy-again ranking** by source and breed: which seller's goats and
+  which breed have earned their feed. Needs a few sale cycles from more than
+  one source.
+- **Ration comparison**: gain per rupee across pens on different rations.
+  Needs two pens on two rations for a month.
+- **Monthly money alerts**: feed price creep, mortality losses, an input that
+  cost more this season than last. Needs a year of purchases to compare.
+
+**Rations** (follow-ons to item 9, decided after real use):
+
+- **Cost rules.** Editing a recipe changes past logs' dry kg and stock but not
+  their cost; an owner's ration log before its grain was bought stays at cost
+  0; an owner correcting a worker's log re-prices it at today's average. Each
+  is a defensible rule and none has been tested by a real correction yet.
+- **Preparation batches and spoilage.** A ration is assumed used the day it is
+  logged; a soaked batch that went off is not recorded anywhere. Waits for it
+  to happen.
+
+**Crops** (the "not in scope" lines of items 15–17, kept out on purpose):
+
+- **Unit conversions** between grades: nuts to copra kg, bags to kg. Copra is
+  reported beside the nuts and never inside them; a conversion factor would
+  make a combined figure possible and would also make it wrong whenever the
+  factor is. Waits for someone to need the combined figure.
+- **Intercropping**: banana, fodder or cocoa under the palms sharing the
+  grove's water and labour. The plot-sharing split already fits it (two lots on
+  one plot share by area, a grove by palms); what is missing is a rule for
+  sharing between a grove and a season on the same plot, which today falls to
+  head count against acres. Waits for the owner to plant under the palms.
+- **Per-plant tracking of a season crop**, and reports beyond the cash-flow
+  and profit ranking.
+- **Fodder sold off the farm** as its own case (today it is a season crop sold
+  as any other, and item 17 prices it the same way), and **silage and hay** as
+  stock states distinct from fresh grass.
+
+**Sync and server:**
+
 - **Server-side referential checks** (hardening #1). A worker's log against a
   pen, animal or feed item deleted meanwhile lands and shows as "?"; a log
   against a deleted ration is priced 0 and left out of the feed-usage report.
-  Likely once pens get deleted while a worker is offline.
-- **Ration cost rules** (review of item 9). Editing a recipe changes past logs'
-  dry kg and stock but not their cost; an owner's ration log before its grain
-  was bought stays at cost 0; an owner correcting a worker's log re-prices it
-  at today's average. Decide and document after real use.
-- Persist carried push rejections across app restarts; last-owner rule;
-  chunked pull for very large farms.
+  Likely once pens get deleted while a worker is offline; the client survives
+  it, so it waits for it to happen.
+- **Persist carried push rejections across app restarts**; the **last-owner
+  rule** (an owner cannot leave a farm with no owner); **chunked pull** for
+  very large farms. None has been needed on the real farm.
 - **The last lifetime scan.** Feed stock is streamed off the feed indexes
   rather than held in memory, but it still reads every feed log: 98 ms on the
   three-year farm of `src/db/scale.test.ts`. It holds no rows and never blocks
-  a tap, and it is the next thing to watch.
-- **Ration preparation batches and spoilage** (follow-on to item 9).
-- Cull / buy-again ranking by source and breed.
-- Layer and dairy shapes for the animals that already exist (eggs per hen-day, milk per cow, lactation): the crop items 15–17 generalise batch and animal into shapes, and these are the two livestock shapes still missing after that.
-- Ration comparison: gain per rupee across pens.
-- Monthly money alerts (feed price creep, mortality losses).
-- Photos in backups and cloud.
+  a tap, and it is the next thing to watch. Item 17 added a second scan of the
+  same shape for fed-back cuttings, on the output-log index, which is far
+  smaller.
+- **Photos in backups and cloud.** Photos are on the phone only.
+
+**Tamil.** Still English for a Tamil reader, and not scheduled: the built-in
+health schedule names (PPR, Enterotoxaemia, Deworming, FMD), the built-in
+growth curve names (Cobb 500, Generic broiler), and the month labels on the
+reports chart. Each is a translation of a fixed list rather than a feature;
+they wait for the Tamil reader who trips on one.
+
+**Platform, decided against for now:** a Play Store build (the app is
+installed from the browser as a web app); a paid tier, analytics, a custom
+domain; protecting `main` on green CI (needs GitHub Pro on a private
+repository, see the production review below).
+
+**Open on the owner's side**, not features but not done:
+
+- Cut a release: items 15–17 are all under Unreleased at 0.2.0
+  (`npm run release -- minor` makes v0.3.0). Push the v0.2.0 tag from a machine
+  that can push tags; the build environment's proxy cannot.
+- Item 5: watch one person who has never seen the app set up a farm and log a
+  feed session without asking a question.
+- Sending-domain authentication in Brevo (docs/CLOUD.md, Deliverability), so
+  sign-in codes stop landing in spam.
 
 ### Production review (2026-09-17)
 
@@ -879,24 +956,11 @@ chosen one and never to a returning phone, a phone with a farm, or a worker
 opening the cloud screen); the demo farm built in the chosen language; the
 typed delete confirmation asking for a Tamil word on a Tamil keyboard; and
 "FCR" written out in Tamil everywhere but the growth-curve column header.
-Still English for a Tamil reader, and not yet scheduled: the built-in health
-schedule names (PPR, Enterotoxaemia, Deworming, FMD), the built-in growth
-curve names (Cobb 500, Generic broiler) and the month labels on the reports
-chart.
 
-Open on the owner's side:
-
-- Item 11: protecting `main` so it merges only on green CI needs GitHub Pro on
-  a private repository, so it is deferred rather than open (see the production
-  review above).
-
-- Item 5: watch one person who has never seen the app set up a farm and log a
-  feed session without asking a question.
-- Sending-domain authentication in Brevo (docs/CLOUD.md, Deliverability):
-  skipped for now; sign-in codes may land in spam until it is done.
-
-Decided against for now: a Play Store build. The app is installed from the
-browser as a web app.
+Item 17 (fodder and the loop) is merged and live as of 2026-09-18, with
+migration 0013 applied. The ranked backlog is empty. Everything not built,
+what is still the owner's to do, and what was decided against, is in one place:
+the Deferred list above.
 
 ## Working agreement
 
