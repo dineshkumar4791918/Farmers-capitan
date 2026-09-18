@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { db, TABLE_NAMES } from './db'
 import { buildLoadFarm, LOAD_FARM_ID, seedLoadFarm } from './loadSeed'
 import { computeFarm } from '../calc/summary'
+import { cropSeasons } from '../calc/crop'
 import { computeSellSignals } from '../calc/sellSignal'
 import { allHealthDue } from '../calc/healthSchedule'
 import { feedStocks } from '../calc/feed'
@@ -32,23 +33,30 @@ function timeIt(fn: () => unknown, runs = 5): number {
 describe('load-test farm seed', () => {
   it('has the target farm at full size', () => {
     const a = buildLoadFarm(TODAY)
-    expect(a.pens).toHaveLength(6)
+    expect(a.pens).toHaveLength(8) // six for the animals, two plots (item 15)
+    expect(a.pens.filter((p) => p.kind === 'plot')).toHaveLength(2)
     expect(a.animals).toHaveLength(80)
     expect(a.animals.filter((x) => x.status === 'sold')).toHaveLength(25)
     expect(a.animals.filter((x) => x.status === 'sold').every((x) => x.exitWeightKg! > 0 && x.exitPrice! > 0)).toBe(
       true,
     )
-    expect(a.batches).toHaveLength(3)
-    expect(a.batches.filter((b) => b.status === 'closed')).toHaveLength(2)
-    expect(a.feedItems).toHaveLength(8)
+    // Three broiler lots and three seasons of a crop, which are batches of a different kind.
+    expect(a.batches.filter((b) => b.kind !== 'crop')).toHaveLength(3)
+    expect(a.batches.filter((b) => b.kind !== 'crop' && b.status === 'closed')).toHaveLength(2)
+    expect(a.batches.filter((b) => b.kind === 'crop')).toHaveLength(3)
+    expect(a.batches.filter((b) => b.kind === 'crop' && b.status === 'active')).toHaveLength(1)
+    expect(a.cropTypes).toHaveLength(3)
+    expect(a.outputLogs.filter((o) => o.type === 'harvest')).toHaveLength(2)
+    expect(a.feedItems).toHaveLength(10) // eight feeds and two crop inputs
     expect(a.feedItems.filter((f) => f.kind === 'ration')).toHaveLength(2)
-    expect(a.feedPurchases).toHaveLength(30)
+    expect(a.feedItems.filter((f) => f.category === 'fertilizer')).toHaveLength(2)
+    expect(a.feedPurchases).toHaveLength(32)
     expect(a.feedLogs.length).toBeGreaterThan(2000)
     expect(a.feedLogs.length).toBeLessThan(2400)
     expect(a.weightLogs.length).toBeGreaterThan(1800)
     expect(a.weightLogs.length).toBeLessThan(2400)
     expect(a.healthLogs.length).toBeGreaterThanOrEqual(36)
-    expect(a.expenses).toHaveLength(40)
+    expect(a.expenses).toHaveLength(43) // forty, plus ploughing for each season
     expect(a.penMoves).toHaveLength(20)
     expect(a.farms[0].marketRates?.goat?.perKgLive).toBe(48000)
     // Deterministic, every row on the load farm, every id unique.
@@ -73,6 +81,16 @@ describe('load-test farm seed', () => {
     expect(f.activeBirds).toBeGreaterThan(480)
     expect(f.activeBirds).toBeLessThanOrEqual(500)
     expect(f.unallocatedFeedCost).toBe(0)
+    // The crops (item 15): three seasons, one still growing, and the two that were sold each
+    // priced per unit off their own inputs. The animals still carry the farm-wide bills alone.
+    expect(f.activeCrops).toBe(1)
+    const seasons = cropSeasons(s, f.targets)
+    expect(seasons).toHaveLength(3)
+    const groundnut = seasons.find((c) => c.lot.id === 'load-lot-groundnut')!
+    expect(groundnut.harvestedQty).toBe(800)
+    expect(groundnut.costPerUnit).toBeGreaterThan(0)
+    expect(groundnut.profit).toBeGreaterThan(0)
+    expect(f.targets.get('batch:load-lot-groundnut')!.sharedExpense).toBe(0)
     expect(f.feedLoggedToday.morning).toBe(true)
     expect(f.feedLoggedToday.evening).toBe(false)
     const lot3 = f.targets.get('batch:load-batch-3')!

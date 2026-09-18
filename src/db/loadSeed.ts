@@ -8,6 +8,7 @@
 //   3 broiler batches of 500 (two closed, one at day 20) with weekly events and weights
 //   8 feed items (2 rations) · 30 purchases · 6 months of feed logs twice a day per pen
 //   weekly goat weights · monthly pen health · 40 expenses · 20 pen moves · a market rate
+//   2 plots · 3 crop types · 3 seasons (two harvested and sold, one growing) with inputs (item 15)
 
 import { db, TABLE_NAMES } from './db'
 import { addDays, todayISO } from '../calc/dates'
@@ -19,12 +20,14 @@ import {
   type Animal,
   type Batch,
   type BatchCountEvent,
+  type CropType,
   type Expense,
   type Farm,
   type FeedItem,
   type FeedLog,
   type FeedPurchase,
   type HealthLog,
+  type OutputLog,
   type Pen,
   type PenMove,
   type Session,
@@ -65,6 +68,7 @@ export function buildLoadFarm(today: string = todayISO()): DemoData {
     speciesWeights: { ...DEFAULT_SPECIES_WEIGHTS },
     createdAt: new Date(d(560) + 'T08:00:00Z').toISOString(),
     demo: true,
+    keeps: 'both',
     marketRates: { goat: { perKgLive: rs(480), enteredOn: d(5) } },
   }
 
@@ -75,7 +79,13 @@ export function buildLoadFarm(today: string = todayISO()): DemoData {
     name: `Shed ${x}`,
   }))
   const broilerPen: Pen = { id: 'load-pen-broiler', farmId: F, name: 'Broiler house' }
-  const pens = [...goatPens, broilerPen]
+  // Two plots, because the farm keeps both (item 15): the crops carry their own costs and the
+  // shared bills still go to the animals, which is what the window has to stay small through.
+  const plots: Pen[] = [
+    { id: 'load-plot-1', farmId: F, name: 'North field', kind: 'plot', area: 2, areaUnit: 'acre' },
+    { id: 'load-plot-2', farmId: F, name: 'Well field', kind: 'plot', area: 75, areaUnit: 'cent' },
+  ]
+  const pens = [...goatPens, broilerPen, ...plots]
 
   // Goats: 80 spread over the last 18 months, 16 per shed. In each block of 16 the first 5 were sold.
   const breeds = ['Boer', 'Tellicherry', 'Sirohi', 'Jamunapari', 'Kanni']
@@ -371,8 +381,167 @@ export function buildLoadFarm(today: string = todayISO()): DemoData {
     }
   }
 
-  // Expenses: four farm-wide bills a month for six months, ten shed repairs, six medicines for single goats.
+  // Crops (item 15): groundnut and paddy harvested and sold, maize still growing. Each season
+  // is a batch, each application a feed log on the plot, each harvest an output log on the lot.
   const expenses: Expense[] = []
+  const cropTypes: CropType[] = [
+    {
+      id: 'load-crop-groundnut',
+      farmId: F,
+      name: 'Groundnut',
+      nameTa: 'நிலக்கடலை',
+      shape: 'season',
+      unit: 'kg',
+      schedules: [
+        { id: 'load-cs-gn-top', kind: 'apply', category: 'fertilizer', name: 'Top dressing', firstDueDays: 25 },
+        { id: 'load-cs-gn-harvest', kind: 'harvest', name: 'Harvest', firstDueDays: 105 },
+      ],
+    },
+    {
+      id: 'load-crop-paddy',
+      farmId: F,
+      name: 'Paddy',
+      nameTa: 'நெல்',
+      shape: 'season',
+      unit: 'bag',
+      schedules: [
+        {
+          id: 'load-cs-pd-top',
+          kind: 'apply',
+          category: 'fertilizer',
+          name: 'Top dressing',
+          firstDueDays: 25,
+          repeatDays: 25,
+        },
+        { id: 'load-cs-pd-harvest', kind: 'harvest', name: 'Harvest', firstDueDays: 115 },
+      ],
+    },
+    {
+      id: 'load-crop-maize',
+      farmId: F,
+      name: 'Maize',
+      nameTa: 'மக்காச்சோளம்',
+      shape: 'season',
+      unit: 'kg',
+      schedules: [{ id: 'load-cs-mz-harvest', kind: 'harvest', name: 'Harvest', firstDueDays: 100 }],
+    },
+  ]
+  const urea: FeedItem = { id: 'load-in-urea', farmId: F, name: 'Urea', unit: 'kg', category: 'fertilizer' }
+  const dap: FeedItem = { id: 'load-in-dap', farmId: F, name: 'DAP', unit: 'bag', category: 'fertilizer' }
+  feedItems.push(urea, dap)
+  feedPurchases.push(
+    { id: 'load-fp-urea', farmId: F, feedItemId: urea.id, date: d(300), qty: 400, totalCost: rs(400 * 26) },
+    { id: 'load-fp-dap', farmId: F, feedItemId: dap.id, date: d(300), qty: 20, totalCost: rs(20 * 1350) },
+  )
+
+  const seasonSpec: {
+    id: string
+    name: string
+    type: string
+    plot: Pen
+    planted: number
+    days: number
+    acres: number
+    seed: number
+    harvest?: { qty: number; price: number }
+  }[] = [
+    {
+      id: 'load-lot-groundnut',
+      name: 'Groundnut 2026',
+      type: 'load-crop-groundnut',
+      plot: plots[0],
+      planted: 300,
+      days: 105,
+      acres: 2,
+      seed: 3500,
+      harvest: { qty: 800, price: 60 },
+    },
+    {
+      id: 'load-lot-paddy',
+      name: 'Paddy kuruvai',
+      type: 'load-crop-paddy',
+      plot: plots[1],
+      planted: 170,
+      days: 115,
+      acres: 0.75,
+      seed: 2800,
+      harvest: { qty: 26, price: 1450 },
+    },
+    {
+      id: 'load-lot-maize',
+      name: 'Maize 2026',
+      type: 'load-crop-maize',
+      plot: plots[0],
+      planted: 40,
+      days: 100,
+      acres: 2,
+      seed: 2200,
+    },
+  ]
+  const outputLogs: OutputLog[] = []
+  for (const c of seasonSpec) {
+    const done = !!c.harvest
+    batches.push({
+      id: c.id,
+      farmId: F,
+      name: c.name,
+      species: 'crop',
+      kind: 'crop',
+      cropTypeId: c.type,
+      entryDate: d(c.planted),
+      initialCount: 1,
+      purchasePrice: rs(c.seed),
+      penId: c.plot.id,
+      areaPlanted: c.acres,
+      areaUnit: 'acre',
+      status: done ? 'closed' : 'active',
+      closedDate: done ? d(c.planted - c.days) : undefined,
+    })
+    // Two dressings a season, spread over the whole plot, so the split by area is exercised.
+    for (const [k, day] of [25, 55].entries()) {
+      // Only what has already happened: a season still growing has not had its later dressing,
+      // and a log dated in the future would belong to nobody (src/calc/headcount.ts countOn).
+      if (day > c.days || day > c.planted) continue
+      const qty = 50
+      feedLogs.push({
+        id: `load-fl-${c.id}-${k}`,
+        farmId: F,
+        date: d(c.planted - day),
+        session: 'morning',
+        feedItemId: urea.id,
+        qty,
+        costAtLog: Math.round(qty * costPerUnit(urea.id)),
+        targetType: 'pen',
+        targetId: c.plot.id,
+      })
+    }
+    expenses.push({
+      id: `load-e-${c.id}-plough`,
+      farmId: F,
+      targetType: 'batch',
+      targetId: c.id,
+      category: 'labour',
+      amount: rs(Math.round(c.acres * 2000)),
+      periodStart: d(c.planted),
+      periodEnd: d(c.planted),
+      notes: 'Ploughing',
+    })
+    if (c.harvest)
+      outputLogs.push({
+        id: `load-h-${c.id}`,
+        farmId: F,
+        date: d(c.planted - c.days),
+        targetType: 'batch',
+        targetId: c.id,
+        type: 'harvest',
+        qty: c.harvest.qty,
+        unit: cropTypes.find((x) => x.id === c.type)!.unit,
+        pricePerUnit: rs(c.harvest.price),
+        disposition: 'sold',
+      })
+  }
+
+  // Four farm-wide bills a month for six months, ten shed repairs, six medicines for single goats.
   const bills: [Expense['category'], number][] = [
     ['labour', 9000],
     ['electricity', 1200],
@@ -432,12 +601,12 @@ export function buildLoadFarm(today: string = todayISO()): DemoData {
     feedPurchases,
     feedLogs,
     weightLogs,
-    outputLogs: [],
+    outputLogs,
     healthLogs,
     expenses,
     breedings: [],
     penMoves,
-    cropTypes: [],
+    cropTypes,
   }
 }
 

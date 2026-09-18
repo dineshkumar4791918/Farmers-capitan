@@ -7,6 +7,33 @@ moves the Unreleased section under a new version and tags it.
 
 ## Unreleased
 
+### Added
+
+- **Crops.** A farm now says what it keeps — animals, crops, or both — and the
+  app becomes that farm. A farm of crops has Crops where Animals was and Inputs
+  where Feed was, no morning and evening pills, no pens, no growth curves and
+  no market rates; a farm of animals sees none of this.
+- Crops are yours to define: a name in both languages, a harvest unit from a
+  picklist of eight or a word of your own, optional stages, and a calendar
+  ("top dressing at day 25", "pick every 7 days") that puts the work on the
+  morning screen. Twelve crops arrive with the farm, in Tamil — coconut
+  (தென்னை), banana, paddy, groundnut, maize, sugarcane, brinjal, tomato,
+  mango, CO-4 grass, sorghum and azolla — to rename, re-time or delete.
+- A plot is a field or a grove with an area, kept on the same screen as the
+  pens. A season of a crop on a plot records what it cost, what came off it,
+  what one kilo (or bag, or bunch) cost to grow, and what the harvest still in
+  store must fetch for the season to break even.
+- Fertilizer, manure, pesticide, seed, fuel and water are bought, stocked and
+  applied exactly as feed is, so stock, cost per unit and days of cover work on
+  them unchanged. A cost spread over a plot is shared between the crops growing
+  on it by the land each one takes.
+- Harvest can be put in store rather than sold or given away on the day it is
+  picked, which is what the break-even price is asked about.
+- Workers log applications and harvests and never see a price, as with feed.
+  Defining a crop is the owner's.
+- Cloud: migration `0011_crops.sql` adds the `crop_types` table and the new
+  columns. Apply it before this version reaches a phone that syncs.
+
 ## 0.2.0 - 2026-09-17
 
 ### Security

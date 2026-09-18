@@ -169,6 +169,15 @@ on the Cloud screen from four fifths of the row ceiling. What they do **not**
 limit is how many accounts exist; that is Supabase's own auth rate limiting,
 and an allowlist in `create_farm` if it is ever needed.
 
+**Crops** (`supabase/migrations/0011_crops.sql`, proved in `src/sync/sql.test.ts`). Adds
+the `crop_types` table — the crops a farm grows, with the same trigger, pull index,
+row-level security and grants as every other synced table — and the columns that make a plot
+a pen with an area, a season a batch with a crop type, an input a feed item with a category
+and a harvest an output log in the crop's own unit. None of it is money, so a worker receives
+all of it; `crop_types` is not worker-writable, because a worker logs a harvest and does not
+define a crop. Apply it before a phone running this version syncs, or its crop rows are
+rejected with `unknown columns`.
+
 **Crash reports** (`supabase/migrations/0009_error_reports.sql`). Off until a
 farmer switches them on in More → Privacy. `report_error()` is the only way in:
 members only, every field truncated, 20 entries a call and 100 a day per user.

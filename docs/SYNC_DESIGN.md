@@ -248,6 +248,15 @@ and why:
   jsonb (`Farm.healthSchedules`, not money, so workers receive them; null = built-in
   defaults); `supabase/migrations/0003_health_schedules.sql` adds the column to an
   existing project and `create_farm` inserts it like `growth_curves` (migration `0006`).
+- **Crops** (backlog item 15) join the sync as one new table and eight new columns, added by
+  `supabase/migrations/0011_crops.sql`: `crop_types` (the crops the farm grows), `farms.keeps`,
+  `pens.kind` / `area` / `area_unit`, `batches.kind` / `crop_type_id` / `area_planted` /
+  `area_unit` / `stage_dates`, `feed_items.category` and the open `output_logs.unit`. None of it
+  is money, so a worker receives every one of them; `crop_types` is not in
+  `worker_writable_tables()`, because a worker logs an application or a harvest and does not
+  define a crop. `create_farm` carries `keeps`, so a farm opened on a second phone shows the same
+  tabs. The pull and push functions read the column list from `information_schema`, so the new
+  columns needed nothing beyond being added.
 - **Validation at the boundaries** (backlog item 11). `src/db/schema.ts` holds one valibot
   schema per table, asserted at the type level to match `src/db/types.ts` with the money
   fields optional (a worker's phone never has them), plus the backup file. Two places check

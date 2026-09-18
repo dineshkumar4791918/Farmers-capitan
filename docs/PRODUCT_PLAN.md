@@ -459,7 +459,7 @@ screenshots they came from.
   exited today no longer counts in its pen, with a unit test; and the browser
   and wrap suites stay green in both languages.
 
-### 15. Crops: types, plots, and a season on a plot — planned
+### 15. Crops: types, plots, and a season on a plot — built, on the feature branch
 
 Reason: the owner grows coconut (தென்னை), fodder and other crops beside the
 goats and broilers, and none of it is in the ledger. The app's one idea — a
@@ -555,6 +555,33 @@ agreement.
   numbers and a browser test on the screens in both languages; a worker's pull
   carries the harvest and never the price; the load-test farm gains three
   seasons and `scale.test.ts` still holds the window.
+
+**Built.** All of the above, with three decisions worth writing down because
+they are not what the sketch said.
+
+1. **A disposition gained `stored`.** Break-even needs somewhere for harvest to
+   sit between the field and the buyer. With only sold, home and fed back, a
+   farmer filling sacks in September had to claim on the day they picked it
+   that it was already sold or given away, and "what must the rest fetch" had
+   no rest to ask about. Milk and eggs keep their three; the harvest sheet
+   offers In store, Sold and Used at home, and In store is the default.
+2. **A farm-wide expense still goes to the animals, and to the crops only when
+   there are no animals.** Splitting wages between a goat and a groundnut plot
+   means treating head-days and acres as one unit, which is a guess dressed up
+   as a figure. Within a plot the split is by area planted, not plant count: a
+   groundnut lot of twenty thousand plants and a brinjal lot of two hundred on
+   one field are not in a hundred to one relationship. A mixed farm that wants
+   the groundnut to carry part of the wages charges that expense to the plot or
+   to the crop, which the expense form already offered.
+3. **Feed gives up its tab on a farm that keeps both.** Five slots is five
+   slots, and Home, Animals, Crops, Log and More is the honest set. The daily
+   work is on Log either way; the Feed screen is stock-keeping, so it sits with
+   the rest of it under More. A farm of only crops keeps five tabs with Crops
+   where Animals was and Inputs where Feed was.
+
+Also built beyond the sketch: the guide has a crops track (plots, a season,
+logging inputs) so a crop farm is not taught to put goats in pens, and the
+load-test farm gained two plots, three crop types and three seasons.
 
 ### 16. Standing crops: coconut — planned
 

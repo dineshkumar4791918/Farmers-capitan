@@ -39,6 +39,7 @@ erDiagram
 | createdAt       | datetime                                                |                                                                                                                                                                                                                                                                                                                               |
 | growthCurves    | `GrowthCurve[]`?                                        | curves typed or edited by the farmer; an entry with a built-in id (`cobb500`, `generic-broiler`) replaces that built-in                                                                                                                                                                                                       |
 | marketRates     | `Record<species, { perKgLive: int, enteredOn: date }>`? | buyer's rate per kg live weight (paise) keyed by species (`goat`, `sheep`), with the date it was entered; not indexed, no schema bump. Stale after 30 days. Drives the sell signal (REQUIREMENTS.md item 22).                                                                                                                 |
+| keeps           | `'animals' \| 'crops' \| 'both'`?                       | what the farm keeps (item 15). Absent = animals. Decides the tabs, the forms and the cards; synced, so a worker's phone shows what the owner's does.                                                                                                                                                                          |
 | healthSchedules | `HealthScheduleRow[]`?                                  | per-species health schedule rows `{ id, species, type: vaccine\|deworm\|treatment, name, firstDueDays, basis: birth\|entry\|age, repeatDays? }`; undefined = the built-in defaults in `calc/healthSchedule.ts`, `[]` = none. Not indexed, no schema bump; synced as `farms.health_schedules` jsonb (REQUIREMENTS.md item 25). |
 
 Phase 1 has exactly one farm per phone. Every other table below still carries
@@ -79,11 +80,17 @@ purchases on or before the log date.
 
 ### Pen
 
-| field | type    | notes |
-| ----- | ------- | ----- |
-| id    | string  |       |
-| name  | string  |       |
-| notes | string? |       |
+A pen holds animals; a plot (item 15) holds crops. One table, because they are
+one idea: a place whose costs belong to whoever is standing on it.
+
+| field    | type                | notes                                                  |
+| -------- | ------------------- | ------------------------------------------------------ |
+| id       | string              |                                                        |
+| name     | string              |                                                        |
+| notes    | string?             |                                                        |
+| kind     | `'plot'`?           | absent = a pen (a shed); `'plot'` = a field or a grove |
+| area     | number?             | plot only                                              |
+| areaUnit | `'acre' \| 'cent'`? | plot only; a cent is a hundredth of an acre            |
 
 ### Animal
 
@@ -114,23 +121,59 @@ purchases on or before the log date.
 
 ### Batch
 
-| field            | type                                        | notes                                                                                                                   |
-| ---------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| id               | string                                      |                                                                                                                         |
-| name             | string                                      | e.g. "Broiler lot 3"                                                                                                    |
-| species          | `'chicken' \| 'duck' \| 'quail' \| 'other'` |                                                                                                                         |
-| entryDate        | date                                        |                                                                                                                         |
-| initialCount     | int                                         |                                                                                                                         |
-| purchasePrice    | int                                         | total for the lot                                                                                                       |
-| penId            | string?                                     |                                                                                                                         |
-| status           | `'active' \| 'closed'`                      |                                                                                                                         |
-| closedDate       | date?                                       |                                                                                                                         |
-| notes            | string?                                     |                                                                                                                         |
-| ageAtArrivalDays | int?                                        | age of the birds on `entryDate`; default 0                                                                              |
-| growthCurveId    | string?                                     | reference curve to compare against; `none` switches it off; unset means Cobb 500 for chicken and none for other species |
+| field            | type                                                  | notes                                                                                                                                                                                                               |
+| ---------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id               | string                                                |                                                                                                                                                                                                                     |
+| name             | string                                                | e.g. "Broiler lot 3"                                                                                                                                                                                                |
+| species          | `'chicken' \| 'duck' \| 'quail' \| 'other' \| 'crop'` | `crop` is a season of a crop (item 15)                                                                                                                                                                              |
+| entryDate        | date                                                  |                                                                                                                                                                                                                     |
+| initialCount     | int                                                   |                                                                                                                                                                                                                     |
+| purchasePrice    | int                                                   | total for the lot                                                                                                                                                                                                   |
+| penId            | string?                                               |                                                                                                                                                                                                                     |
+| status           | `'active' \| 'closed'`                                |                                                                                                                                                                                                                     |
+| closedDate       | date?                                                 |                                                                                                                                                                                                                     |
+| notes            | string?                                               |                                                                                                                                                                                                                     |
+| ageAtArrivalDays | int?                                                  | age of the birds on `entryDate`; default 0                                                                                                                                                                          |
+| growthCurveId    | string?                                               | reference curve to compare against; `none` switches it off; unset means Cobb 500 for chicken and none for other species                                                                                             |
+| kind             | `'flock' \| 'crop'`?                                  | absent = a flock. `crop` makes the row a season of a crop (item 15): `entryDate` is the planting date, `penId` the plot, `purchasePrice` the seed and planting, `initialCount` the plants (1 when counted by area). |
+| cropTypeId       | string?                                               | crop lot only: the crop it is a season of                                                                                                                                                                           |
+| areaPlanted      | number?                                               | crop lot only                                                                                                                                                                                                       |
+| areaUnit         | `'acre' \| 'cent'`?                                   | crop lot only                                                                                                                                                                                                       |
+| stageDates       | `Record<stage, date>`?                                | crop lot only: the day each of the crop type's named stages was reached                                                                                                                                             |
 
 Current count is derived: `initialCount + Σ added − Σ died − Σ sold`.
 Batch age on a date = `date − entryDate + ageAtArrivalDays`.
+
+A crop lot reuses the batch machinery whole: `died` is plants lost, `added` a
+second planting, closing the batch ends the season. What it earned is the same
+`TargetSummary` every animal and flock gets; `calc/crop.ts` adds only the three
+figures a crop farmer asks and an animal farmer does not — how much came off it,
+what one unit of that cost to grow, and what the harvest still in store must
+fetch for the season to break even.
+
+### CropType
+
+The crops the farm grows (item 15), user-defined like a feed item. Twelve are
+seeded as rows the first time a farm says it keeps crops; after that they are
+the farmer's own, to rename, re-time or delete, and a crop deleted stays
+deleted.
+
+| field     | type                                 | notes                                                                                                                                                        |
+| --------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| id        | string                               |                                                                                                                                                              |
+| name      | string                               | unique within the farm, case-insensitive                                                                                                                     |
+| nameTa    | string?                              | the name in Tamil; shown when the app is in Tamil, else the typed name                                                                                       |
+| shape     | `'season' \| 'standing' \| 'fodder'` | what the farmer picks rather than invents, because it decides the arithmetic. Only `season` is implemented (items 16 and 17 are the other two).              |
+| unit      | string                               | the harvest unit: one of kg, nos, bag, bundle, bunch, litre, tonne, quintal, or a word the farmer typed                                                      |
+| stages    | `string[]`?                          | optional named stages (sown, transplanted, flowering, harvest); a lot records a date for each                                                                |
+| schedules | `CropScheduleRow[]`?                 | the crop's calendar: `{ id, kind: 'apply' \| 'harvest', category?, name, firstDueDays, repeatDays? }`, on the same engine as the health schedules of item 25 |
+| notes     | string?                              |                                                                                                                                                              |
+
+An `apply` row is closed by a feed log of an input in its category, on the lot
+or on the plot it stands on; a `harvest` row by a harvest log on the lot. Both
+are logs the farmer was going to write anyway, so nothing is ticked twice.
+`calc/cropSchedule.ts` computes what is due; `calc/crop.ts` computes what a
+season cost, what came off it and what the rest must fetch.
 
 ### GrowthCurve (embedded in Farm)
 
@@ -161,17 +204,18 @@ Computed on demand, not stored.
 
 ### FeedItem
 
-| field       | type                                               | notes                                                                         |
-| ----------- | -------------------------------------------------- | ----------------------------------------------------------------------------- |
-| id          | string                                             |                                                                               |
-| name        | string                                             | e.g. "Groundnut cake"                                                         |
-| unit        | `'kg' \| 'bundle' \| 'litre' \| 'bucket' \| 'mug'` | bucket and mug are trough units of a ration                                   |
-| stockQty    | number                                             | updated by purchases and logs                                                 |
-| costPerUnit | int                                                | latest weighted average from purchases                                        |
-| kind        | `'ration'`?                                        | a prepared feed (soaked or sprouted grain, item 25); absent for a plain item  |
-| recipe      | `{ feedItemId, dryKg }[]`?                         | ration only: dry kg of each ingredient (a kg feed item) in one prepared batch |
-| yieldWetKg  | number?                                            | ration only: wet kg one batch yields                                          |
-| unitWetKg   | number?                                            | ration only: wet kg of one bucket or mug (1 when the unit is kg)              |
+| field       | type                                                                 | notes                                                                                                                                                    |
+| ----------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id          | string                                                               |                                                                                                                                                          |
+| name        | string                                                               | e.g. "Groundnut cake"                                                                                                                                    |
+| unit        | `'kg' \| 'bundle' \| 'litre' \| 'bucket' \| 'mug' \| 'bag' \| 'nos'` | bucket and mug are trough units of a ration                                                                                                              |
+| stockQty    | number                                                               | updated by purchases and logs                                                                                                                            |
+| costPerUnit | int                                                                  | latest weighted average from purchases                                                                                                                   |
+| kind        | `'ration'`?                                                          | a prepared feed (soaked or sprouted grain, item 25); absent for a plain item                                                                             |
+| recipe      | `{ feedItemId, dryKg }[]`?                                           | ration only: dry kg of each ingredient (a kg feed item) in one prepared batch                                                                            |
+| yieldWetKg  | number?                                                              | ration only: wet kg one batch yields                                                                                                                     |
+| unitWetKg   | number?                                                              | ration only: wet kg of one bucket or mug (1 when the unit is kg)                                                                                         |
+| category    | `InputCategory`?                                                     | `feed` (absent), `fertilizer`, `manure`, `pesticide`, `seed`, `fuel`, `water` (item 15). A crop input is bought, stocked and applied exactly as feed is. |
 
 A ration's feed logs stay in trough units; `calc/ration.ts` derives the dry-equivalent kg, the ingredient stock deductions and the cost from the ingredients' purchases. None of the four fields is money, so workers receive them. They are not indexed (no Dexie version bump); the cloud columns are added by `supabase/migrations/0002_rations.sql`.
 
@@ -212,18 +256,18 @@ A ration's feed logs stay in trough units; `calc/ration.ts` derives the dry-equi
 
 ### OutputLog
 
-| field        | type                                      | notes                         |
-| ------------ | ----------------------------------------- | ----------------------------- |
-| id           | string                                    |                               |
-| date         | date                                      |                               |
-| session      | `'morning' \| 'evening'`?                 | milk                          |
-| targetType   | `'animal' \| 'batch'`                     |                               |
-| targetId     | string                                    |                               |
-| type         | `'milk' \| 'eggs' \| 'manure' \| 'other'` |                               |
-| qty          | number                                    |                               |
-| unit         | `'litre' \| 'count' \| 'kg'`              |                               |
-| pricePerUnit | int?                                      |                               |
-| disposition  | `'sold' \| 'home' \| 'fed_back'`          | only `sold` counts as revenue |
+| field        | type                                                   | notes                                                                                                                                                                                                   |
+| ------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id           | string                                                 |                                                                                                                                                                                                         |
+| date         | date                                                   |                                                                                                                                                                                                         |
+| session      | `'morning' \| 'evening'`?                              | milk                                                                                                                                                                                                    |
+| targetType   | `'animal' \| 'batch'`                                  |                                                                                                                                                                                                         |
+| targetId     | string                                                 |                                                                                                                                                                                                         |
+| type         | `'milk' \| 'eggs' \| 'manure' \| 'other' \| 'harvest'` | `harvest` is what came off a crop (item 15)                                                                                                                                                             |
+| qty          | number                                                 |                                                                                                                                                                                                         |
+| unit         | string                                                 | `litre`, `count` or `kg` for milk, eggs and manure; a harvest carries its crop type's unit, which may be a word the farmer typed, so this is an open string. `src/lib/units.ts` turns one into a label. |
+| pricePerUnit | int?                                                   |                                                                                                                                                                                                         |
+| disposition  | `'sold' \| 'home' \| 'fed_back' \| 'stored'`           | only `sold` counts as revenue; `stored` is harvest in the barn, which is what a season's break-even price is asked about                                                                                |
 
 ### HealthLog
 
@@ -319,6 +363,21 @@ farm in that period × head count (1 for an animal, current count for a batch on
 each day). Weighted head-days = head-days × `Farm.speciesWeights[species]`.
 Farm-wide expenses are split in proportion to weighted head-days. See
 REQUIREMENTS.md section 7 for a worked example. Computed on demand, not stored.
+
+## What a crop counts as when a cost is shared
+
+A shared cost is split by head-days for animals and by **acre-days** for a crop
+lot (`costShareOn` / `costShareDays` in `src/calc/headcount.ts`). Twenty
+thousand groundnut plants and two hundred brinjal on one field are not in a
+hundred to one relationship; their areas are. A lot planted without an area
+counts as one, so two such lots on a plot split its costs evenly rather than
+not at all.
+
+A **farm-wide** expense goes to the animals, and to the crops only when there
+are no animals to carry it: a goat's head-days and a groundnut's acres are not
+the same unit, so dividing wages between them by one number would be a guess
+dressed up as a figure. A mixed farm that wants a crop to carry part of a bill
+charges that expense to the plot or to the crop, which the expense form offers.
 
 ## Pen feed allocation
 
