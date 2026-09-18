@@ -14,6 +14,7 @@ import { addDays } from '../calc/dates'
 import { dateShort } from '../lib/format'
 import { headsNow, targetsInPenNow } from '../calc/headcount'
 import { allTargets } from '../calc/snapshot'
+import { isPlot } from '../calc/plots'
 import { cropTypeName } from '../calc/crop'
 import { isCropLot, keepsAnimals, keepsCrops } from '../db/types'
 import { useToast } from '../hooks/useToast'
@@ -45,8 +46,18 @@ export default function Log({ s }: PageProps) {
       for (const p of s.pens) {
         const members = targetsInPenNow(s, p.id, targets)
         const heads = members.reduce((a, m) => a + headsNow(s, m), 0)
-        if (heads > 0)
-          out.push({ type: 'pen', id: p.id, name: p.name, sub: `${t('common.pen')} · ${heads} ${t('common.count')}` })
+        if (heads === 0) continue
+        // A plot is described by the crops standing on it, not by a head count of plants: an
+        // area-counted lot counts as one plant, which would read "1 nos" and mean nothing.
+        const lots = members.filter((m) => m.type === 'batch' && isCropLot(m.row)).length
+        out.push({
+          type: 'pen',
+          id: p.id,
+          name: p.name,
+          sub: isPlot(p)
+            ? `${t('pens.plot')} · ${lots} ${t('pens.crops')}`
+            : `${t('common.pen')} · ${heads} ${t('common.count')}`,
+        })
       }
     for (const x of targets) {
       if (x.type === 'batch' && isCropLot(x.row))

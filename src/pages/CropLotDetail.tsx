@@ -162,9 +162,13 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
             </button>
           </div>
           <div className="btn-row">
-            <button className="btn" onClick={() => setSheet('lost')}>
-              {t('crops.plantsLost')}
-            </button>
+            {/* Only a lot that was counted in plants can lose them. One counted by area never
+                had a plant count to draw down (src/db/batches.ts saveCropLot). */}
+            {lot.initialCount > 1 && (
+              <button className="btn" onClick={() => setSheet('lost')}>
+                {t('crops.plantsLost')}
+              </button>
+            )}
             <button className="btn" onClick={() => setSheet('plot')}>
               {t('crops.plot')}
             </button>
