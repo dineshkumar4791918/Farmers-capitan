@@ -262,6 +262,15 @@ and why:
   for a tagged tree, `batches.bearing_from` for a grove, `crop_types.grades` for the ways a crop
   is sold and `output_logs.grade` for which one a harvest was. None is money, so a worker
   receives every one of them; a worker logs a round and still may not price it.
+- **Fodder** (backlog item 17) adds one column, by `supabase/migrations/0013_fodder.sql`:
+  `crop_types.feed_item_id`, the feed item a fodder crop's cuttings go into. Not money, so a
+  worker receives it and sees where a cutting lands. The purchase that a fed-back cutting
+  becomes is never a row: it is derived on the owner's phone from the lot's costs
+  (`docs/DATA_MODEL.md`, _Grown feed_), so a worker, who cannot write `feed_purchases` and
+  holds no costs, pushes the cutting as an ordinary `output_logs` row without a price and
+  never sees the figure the owner's phone works out from it. Proved in `src/sync/sql.test.ts`:
+  the worker sees the link, pushes a fed-back cutting without a price, is refused one with a
+  price, and receives no `feed_purchases` at all.
 - **Validation at the boundaries** (backlog item 11). `src/db/schema.ts` holds one valibot
   schema per table, asserted at the type level to match `src/db/types.ts` with the money
   fields optional (a worker's phone never has them), plus the backup file. Two places check

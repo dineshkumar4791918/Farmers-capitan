@@ -166,16 +166,18 @@ seeded as rows the first time a farm says it keeps crops; after that they are
 the farmer's own, to rename, re-time or delete, and a crop deleted stays
 deleted.
 
-| field     | type                                 | notes                                                                                                                                                        |
-| --------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| id        | string                               |                                                                                                                                                              |
-| name      | string                               | unique within the farm, case-insensitive                                                                                                                     |
-| nameTa    | string?                              | the name in Tamil; shown when the app is in Tamil, else the typed name                                                                                       |
-| shape     | `'season' \| 'standing' \| 'fodder'` | what the farmer picks rather than invents, because it decides the arithmetic. Only `season` is implemented (items 16 and 17 are the other two).              |
-| unit      | string                               | the harvest unit: one of kg, nos, bag, bundle, bunch, litre, tonne, quintal, or a word the farmer typed                                                      |
-| stages    | `string[]`?                          | optional named stages (sown, transplanted, flowering, harvest); a lot records a date for each                                                                |
-| schedules | `CropScheduleRow[]`?                 | the crop's calendar: `{ id, kind: 'apply' \| 'harvest', category?, name, firstDueDays, repeatDays? }`, on the same engine as the health schedules of item 25 |
-| notes     | string?                              |                                                                                                                                                              |
+| field      | type                                 | notes                                                                                                                                                                                                          |
+| ---------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id         | string                               |                                                                                                                                                                                                                |
+| name       | string                               | unique within the farm, case-insensitive                                                                                                                                                                       |
+| nameTa     | string?                              | the name in Tamil; shown when the app is in Tamil, else the typed name                                                                                                                                         |
+| shape      | `'season' \| 'standing' \| 'fodder'` | what the farmer picks rather than invents, because it decides the arithmetic: a season is planted and closed (item 15), a standing crop bears for years (item 16), a fodder crop is cut and fed back (item 17) |
+| unit       | string                               | the harvest unit: one of kg, nos, bag, bundle, bunch, litre, tonne, quintal, or a word the farmer typed                                                                                                        |
+| stages     | `string[]`?                          | optional named stages (sown, transplanted, flowering, harvest); a lot records a date for each                                                                                                                  |
+| schedules  | `CropScheduleRow[]`?                 | the crop's calendar: `{ id, kind: 'apply' \| 'harvest', category?, name, firstDueDays, repeatDays? }`, on the same engine as the health schedules of item 25                                                   |
+| grades     | `CropGrade[]`?                       | the ways the crop is sold, each with its own unit (`{ id, name, nameTa?, unit }`, item 16); a harvest names one in `OutputLog.grade`                                                                           |
+| feedItemId | string?                              | fodder only (item 17): the feed item its cuttings go into. Set on the crop type form, or made and named after the crop the first time one is planted (`src/db/fodder.ts`)                                      |
+| notes      | string?                              |                                                                                                                                                                                                                |
 
 An `apply` row is closed by a feed log of an input in its category, on the lot
 or on the plot it stands on; a `harvest` row by a harvest log on the lot. Both
@@ -275,7 +277,7 @@ A ration's feed logs stay in trough units; `calc/ration.ts` derives the dry-equi
 | qty          | number                                                 |                                                                                                                                                                                                         |
 | unit         | string                                                 | `litre`, `count` or `kg` for milk, eggs and manure; a harvest carries its crop type's unit, which may be a word the farmer typed, so this is an open string. `src/lib/units.ts` turns one into a label. |
 | pricePerUnit | int?                                                   |                                                                                                                                                                                                         |
-| disposition  | `'sold' \| 'home' \| 'fed_back' \| 'stored'`           | only `sold` counts as revenue; `stored` is harvest in the barn, which is what a season's break-even price is asked about                                                                                |
+| disposition  | `'sold' \| 'home' \| 'fed_back' \| 'stored'`           | only `sold` counts as revenue; `stored` is harvest in the barn, which is what a season's break-even price is asked about; `fed_back` on a fodder lot is grass that became feed (see _Grown feed_ below) |
 
 ### HealthLog
 
@@ -391,6 +393,22 @@ are no animals to carry it: a goat's head-days and a groundnut's acres are not
 the same unit, so dividing wages between them by one number would be a guess
 dressed up as a figure. A mixed farm that wants a crop to carry part of a bill
 charges that expense to the plot or to the crop, which the expense form offers.
+
+## Grown feed
+
+A harvest logged `fed_back` on a lot of a fodder crop is feed the farm did not
+buy (item 17). Nothing is stored for it: on the owner's phone `computeFarm`
+prices the farm once to cost every lot, then turns each such cutting into a
+`FeedPurchase` of the crop's feed item, dated the day it was cut, at the lot's
+lifetime cost per kilo (planting, inputs, treatments, its expenses and its
+share of shared ones, over every cutting fed or sold), and prices the farm
+again with those purchases added (`src/calc/fodder.ts`, `FarmSummary.grownPurchases`).
+The purchase ids are `grown:<harvest id>` so they can never collide with a row.
+A feed log of a grown item is written without `costAtLog`, so a bill that
+arrives later reprices the grass already fed; a worker's phone, which holds no
+costs, derives purchases of ₹0 and shows none of it. Stock counts the fed-back
+kilos as bought ones (`FeedTotals.grownQty`, streamed like the rest), and the
+Feed screen shows grown beside bought, each at its own price.
 
 ## Pen feed allocation
 

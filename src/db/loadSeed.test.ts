@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { db, TABLE_NAMES } from './db'
 import { buildLoadFarm, LOAD_FARM_ID, seedLoadFarm } from './loadSeed'
 import { computeFarm } from '../calc/summary'
+import { fodderLotCost } from '../calc/fodder'
 import { cropSeasons } from '../calc/crop'
 import { rankPalms } from '../calc/standing'
 import { computeSellSignals } from '../calc/sellSignal'
@@ -45,17 +46,19 @@ describe('load-test farm seed', () => {
     const flockRows = a.batches.filter((b) => !b.kind)
     expect(flockRows).toHaveLength(3)
     expect(flockRows.filter((b) => b.status === 'closed')).toHaveLength(2)
-    expect(a.batches.filter((b) => b.kind === 'crop')).toHaveLength(3)
-    expect(a.batches.filter((b) => b.kind === 'crop' && b.status === 'active')).toHaveLength(1)
+    expect(a.batches.filter((b) => b.kind === 'crop')).toHaveLength(4) // three seasons and the CO-4 lot (item 17)
+    expect(a.batches.filter((b) => b.kind === 'crop' && b.status === 'active')).toHaveLength(2)
     expect(a.batches.filter((b) => b.kind === 'grove')).toHaveLength(1)
-    expect(a.cropTypes).toHaveLength(4) // three seasons and the coconut (item 16)
+    expect(a.cropTypes).toHaveLength(5) // three seasons, the coconut (item 16) and CO-4 (item 17)
+    expect(a.cropTypes.find((c) => c.shape === 'fodder')!.feedItemId).toBe('load-feed-co4')
     // The grove: 60 palms, eight rounds of nuts, one copra sale and four tagged trees.
     expect(a.batches.find((b) => b.kind === 'grove')!.initialCount).toBe(60)
     expect(a.animals.filter((x) => x.kind === 'tree')).toHaveLength(4)
     expect(a.outputLogs.filter((o) => o.targetId === 'load-grove')).toHaveLength(9)
     // Two season harvests, nine rounds off the grove and one off each tagged palm.
-    expect(a.outputLogs.filter((o) => o.type === 'harvest')).toHaveLength(15)
-    expect(a.feedItems).toHaveLength(10) // eight feeds and two crop inputs
+    expect(a.outputLogs.filter((o) => o.type === 'harvest')).toHaveLength(22) // and seven cuttings of grass
+    expect(a.outputLogs.filter((o) => o.disposition === 'fed_back')).toHaveLength(7)
+    expect(a.feedItems).toHaveLength(11) // eight feeds, two crop inputs and the grass the farm grows
     expect(a.feedItems.filter((f) => f.kind === 'ration')).toHaveLength(2)
     expect(a.feedItems.filter((f) => f.category === 'fertilizer')).toHaveLength(2)
     expect(a.feedPurchases).toHaveLength(32)
@@ -64,7 +67,7 @@ describe('load-test farm seed', () => {
     expect(a.weightLogs.length).toBeGreaterThan(1800)
     expect(a.weightLogs.length).toBeLessThan(2400)
     expect(a.healthLogs.length).toBeGreaterThanOrEqual(36)
-    expect(a.expenses).toHaveLength(44) // forty, ploughing for each season, climbing for the grove
+    expect(a.expenses).toHaveLength(46) // forty, ploughing for each season, climbing for the grove, water and cutting for the grass
     expect(a.penMoves).toHaveLength(20)
     expect(a.farms[0].marketRates?.goat?.perKgLive).toBe(48000)
     // Deterministic, every row on the load farm, every id unique.
@@ -91,13 +94,27 @@ describe('load-test farm seed', () => {
     expect(f.unallocatedFeedCost).toBe(0)
     // The crops (item 15): three seasons, one still growing, and the two that were sold each
     // priced per unit off their own inputs. The animals still carry the farm-wide bills alone.
-    expect(f.activeCrops).toBe(2) // the maize still growing and the coconut grove
+    expect(f.activeCrops).toBe(3) // the maize still growing, the coconut grove and the CO-4 lot
+    // The loop (item 17): the grass is priced off the lot and shed A's weekly feed of it carries
+    // that price, so nothing the shed ate is unpriced.
+    expect(f.grownPurchases).toHaveLength(7)
+    expect(f.grownPurchases.every((p) => p.feedItemId === 'load-feed-co4' && p.totalCost > 0)).toBe(true)
+    // The lot's own cost is urea off the north field and its water and cutting bills, the same in
+    // both passes, and what a kilo of its grass cost is what shed A's feed of it is priced at.
+    const co4 = fodderLotCost(
+      s,
+      s.batches.find((b) => b.id === 'load-lot-co4')!,
+      f.targets.get('batch:load-lot-co4')!,
+    )
+    expect(co4.kgFed).toBe(co4.kgCut)
+    expect(co4.perKg).toBeGreaterThan(0)
+    expect(f.grownPurchases.reduce((a, p) => a + p.totalCost, 0)).toBeCloseTo(co4.cost, -2)
     expect(f.activePalms).toBe(64) // sixty in the grove and four tagged
     const ranked = rankPalms(s, f.targets)
     expect(ranked.map((r) => r.year.name)).toEqual(['P-04', 'P-03', 'P-02', 'P-01'])
     expect(ranked.filter((r) => r.weak).map((r) => r.year.name)).toEqual(['P-04'])
     const seasons = cropSeasons(s, f.targets)
-    expect(seasons).toHaveLength(3)
+    expect(seasons).toHaveLength(4) // three seasons and the CO-4 lot, which is a season of grass
     const groundnut = seasons.find((c) => c.lot.id === 'load-lot-groundnut')!
     expect(groundnut.harvestedQty).toBe(800)
     expect(groundnut.costPerUnit).toBeGreaterThan(0)

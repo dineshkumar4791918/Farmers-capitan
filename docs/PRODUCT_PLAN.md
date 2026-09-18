@@ -459,7 +459,7 @@ screenshots they came from.
   exited today no longer counts in its pen, with a unit test; and the browser
   and wrap suites stay green in both languages.
 
-### 15. Crops: types, plots, and a season on a plot — built, on the feature branch
+### 15. Crops: types, plots, and a season on a plot — built, on main; cloud migration applied
 
 Reason: the owner grows coconut (தென்னை), fodder and other crops beside the
 goats and broilers, and none of it is in the ledger. The app's one idea — a
@@ -583,7 +583,7 @@ Also built beyond the sketch: the guide has a crops track (plots, a season,
 logging inputs) so a crop farm is not taught to put goats in pens, and the
 load-test farm gained two plots, three crop types and three seasons.
 
-### 16. Standing crops: coconut — built, on the feature branch
+### 16. Standing crops: coconut — built, on main; cloud migration applied
 
 Reason: தென்னை is the owner's main crop, and a palm is not a batch. It is
 planted once, bears for forty years, is harvested in rounds every 45–60 days,
@@ -655,7 +655,7 @@ ways it is sold, each with its own unit, and the harvest sheet asks which and
 relabels its quantity field. That is also how a farm that seeded its crops
 before this item gives its coconut the three grades it should have.
 
-### 17. Fodder and the loop — planned
+### 17. Fodder and the loop — built, on the feature branch
 
 Reason: the owner grows feed for the goats, and today that grass is free and
 the plot's costs vanish into farm expenses. Neither a crop app nor a livestock
@@ -679,6 +679,45 @@ halves of the ledger. This one does.
   feed cost and its FCR moves accordingly, with a unit test that the price
   flows through end to end; the Feed screen shows grown against bought for the
   item; a worker logging a cutting on their phone never sees the cost.
+
+**Built.** All of it. A fodder crop type names the feed item its cuttings go
+into (`crop_types.feed_item_id`, migration 0013, one column); planting one
+makes that item if the crop has none, named after the crop. A cutting logged
+"Fed back" on the lot becomes, on the owner's phone, a purchase of that item
+dated the day it was cut and priced at the lot's cost per kilo; from there it
+is ordinary feed, in stock, in the goat's feed cost, FCR, sell signal, timeline
+and the feed usage report. The Feed screen shows grown beside bought, each at
+its own price. The plan's numbers hold in a unit test (2 acres, ₹18,000, 40
+cuttings, ₹3 a kg, a goat at ₹180 and an FCR of 10) and in a browser test that
+also runs the same farm as a worker and finds no rupee anywhere.
+
+Four decisions worth recording.
+
+1. **The purchase is derived, never stored.** The obvious build writes a
+   `feed_purchases` row when the cutting is logged. That row would need the
+   lot's cost, which the phone logging the cutting may not hold (a worker's
+   never does), and it would freeze the price on the day: a water bill that
+   arrives next month would leave last month's grass underpriced. So the
+   purchases are worked out on the owner's phone from the lot's ledger every
+   time the farm is priced, and `computeFarm` runs twice on a farm that grows
+   fodder: once to cost the lots, once more with the cuttings added as
+   purchases. A fodder lot eats fertiliser, not grass, so its own cost is the
+   same in both passes and the second one is exact. A farm that grows no
+   fodder pays for one pass, as before.
+2. **A feed log of grown grass carries no `costAtLog`.** Every other feed log
+   is priced on the phone that writes it, and that price is authoritative. A
+   log of the farm's own grass is left unpriced on purpose, so the summary
+   prices it from the lot, which is what lets the water bill reprice it.
+3. **The price is the lot's lifetime cost over every cutting, fed or sold.**
+   The slips, the water and the labour grew all the grass; a cutting sold to a
+   neighbour drew on them as much as one fed to the goats. Planting cost is
+   included, because a fodder lot is a season and its planting is the season's
+   (the standing-crop rule of item 16 is for a stand that bears for decades).
+   Only the cuttings fed back become stock.
+4. **A fodder crop is plantable as a season or as a stand.** CO-4 is cut for
+   years and sits better on the grove form with a bearing date; sorghum is a
+   season. Both are a batch on a plot, both feed back the same way, and the
+   farmer picks the form that matches the crop rather than the app deciding.
 
 ### Hardening pass (2026-09-16) — merged to main
 
@@ -767,7 +806,8 @@ Settled on 2026-09-17, in this order:
    verified there: 19 tables, none without row-level security, and `ping` the
    only function an anonymous caller can execute. `0011_crops.sql` and
    `0012_standing_crops.sql` were both applied on 2026-09-18, each ahead of its
-   branch reaching main, which is the order the runbook asks for. Checked on the
+   branch reaching main, which is the order the runbook asks for; `0013_fodder.sql`
+   (one column, `crop_types.feed_item_id`) followed the same day, the same way. Checked on the
    project rather than assumed: `crop_types` has row-level security, four owner
    policies, its update trigger and no grant to `anon`; `sync_tables()` returns
    fifteen tables including it; it is not worker-writable; and every new column
@@ -827,8 +867,9 @@ ordered by today's work.
 Item 10 (production readiness), the hardening pass and item 11 (engineering
 baseline: CI, lint, browser tests in the repository, one write path per
 table, boundary validation, migrations as the source of truth, per-table live
-queries, lazy screens, component tests) are merged to `main` and live.
-Test count 341 unit and component, 28 browser. The next step is a week of real
+queries, lazy screens, component tests) are merged to `main` and live, and
+items 15 and 16 (crops, standing crops) followed them there on 2026-09-18.
+Test count 517 unit and component, 56 browser. The next step is a week of real
 use by the owner and the worker, with friction noted as it happens, before the
 Deferred list is re-ranked.
 

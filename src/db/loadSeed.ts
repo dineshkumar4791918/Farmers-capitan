@@ -10,6 +10,7 @@
 //   weekly goat weights · monthly pen health · 40 expenses · 20 pen moves · a market rate
 //   2 plots · 3 crop types · 3 seasons (two harvested and sold, one growing) with inputs (item 15)
 //   1 coconut grove of 60 palms with a year of rounds, 4 of them tagged and ranked (item 16)
+//   2 acres of CO-4 grass cut every 45 days and fed back to shed A at what it cost to grow (item 17)
 
 import { db, TABLE_NAMES } from './db'
 import { addDays, todayISO } from '../calc/dates'
@@ -646,6 +647,81 @@ export function buildLoadFarm(today: string = todayISO()): DemoData {
     periodEnd: d(20),
     notes: 'Climbing',
   })
+
+  // Fodder and the loop (item 17): two acres of CO-4 on the north field, planted a year ago,
+  // cut every 45 days and every cutting fed back. Its cuttings go into a kg feed item that shed
+  // A eats every week; those logs carry no costAtLog, because the owner's summary prices them
+  // from what the lot cost (calc/fodder.ts), which is the whole point of the item.
+  const co4Feed: FeedItem = { id: 'load-feed-co4', farmId: F, name: 'CO-4 grass', unit: 'kg', category: 'feed' }
+  feedItems.push(co4Feed)
+  cropTypes.push({
+    id: 'load-crop-co4',
+    farmId: F,
+    name: 'CO-4 grass',
+    nameTa: 'CO-4 புல்',
+    shape: 'fodder',
+    unit: 'kg',
+    feedItemId: co4Feed.id,
+    schedules: [{ id: 'load-cs-co4-cut', kind: 'harvest', name: 'Cut', firstDueDays: 75, repeatDays: 45 }],
+  })
+  batches.push({
+    id: 'load-lot-co4',
+    farmId: F,
+    name: 'CO-4 north',
+    species: 'crop',
+    kind: 'crop',
+    cropTypeId: 'load-crop-co4',
+    entryDate: d(365),
+    initialCount: 1,
+    purchasePrice: rs(4000),
+    penId: plots[0].id,
+    areaPlanted: 2,
+    areaUnit: 'acre',
+    status: 'active',
+  })
+  for (const [category, amount, notes] of [
+    ['water', 6000, 'Irrigation'],
+    ['labour', 8000, 'Cutting'],
+  ] as const)
+    expenses.push({
+      id: `load-e-co4-${category}`,
+      farmId: F,
+      targetType: 'batch',
+      targetId: 'load-lot-co4',
+      category,
+      amount: rs(amount),
+      periodStart: d(365),
+      periodEnd: d(1),
+      notes,
+    })
+  // Seven cuttings of around 850 kg, 45 days apart from day 75, every one fed back.
+  for (let k = 0; k < 7; k++) {
+    outputLogs.push({
+      id: `load-cut-${k}`,
+      farmId: F,
+      date: d(365 - 75 - k * 45),
+      targetType: 'batch',
+      targetId: 'load-lot-co4',
+      type: 'harvest',
+      qty: Math.round(between(750, 950)),
+      unit: 'kg',
+      disposition: 'fed_back',
+    })
+  }
+  // Shed A gets 60 kg of it every week for the last six months, logged as a worker would.
+  for (let w = 0; w < 26; w++) {
+    const date = d(2 + w * 7)
+    feedLogs.push({
+      id: `load-fl-co4-${date}`,
+      farmId: F,
+      date,
+      session: 'noon',
+      feedItemId: co4Feed.id,
+      qty: 60,
+      targetType: 'pen',
+      targetId: goatPens[0].id,
+    })
+  }
 
   // Four farm-wide bills a month for six months, ten shed repairs, six medicines for single goats.
   const bills: [Expense['category'], number][] = [

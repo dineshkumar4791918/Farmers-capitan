@@ -185,6 +185,13 @@ rejected with `unknown columns`.
 (`crop_types.grades`) which a harvest names (`output_logs.grade`). None of it is money, so a
 worker receives all of it and logs a harvest round as they always have.
 
+**Fodder** (`supabase/migrations/0013_fodder.sql`, proved in `src/sync/sql.test.ts`). One
+column: `crop_types.feed_item_id`, the feed item a fodder crop's cuttings go into. The purchase
+a fed-back cutting becomes is worked out on the owner's phone and never written to the cloud,
+so there is nothing here for a worker to be kept from: they push the cutting as a harvest
+without a price and receive no purchases, as before. Apply it before a phone running this
+version syncs, or a crop type with the link is rejected with `unknown columns`.
+
 **Crash reports** (`supabase/migrations/0009_error_reports.sql`). Off until a
 farmer switches them on in More → Privacy. `report_error()` is the only way in:
 members only, every field truncated, 20 entries a call and 100 a day per user.

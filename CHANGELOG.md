@@ -46,9 +46,21 @@ moves the Unreleased section under a new version and tags it.
   (இளநீர்) and copra (கொப்பரை), at their own prices and in their own units;
   copra is weighed, so it is counted beside the nuts and never inside them. Add
   or change the ways any crop is sold in Settings.
-- Cloud: migrations `0011_crops.sql` and `0012_standing_crops.sql` add the
-  `crop_types` table and the new columns. Apply them before this version
-  reaches a phone that syncs.
+- **Grass you grow is no longer free.** A fodder crop (CO-4, sorghum, azolla)
+  names the feed item its cuttings go into, and gets one named after itself
+  the first time it is planted. Log a cutting as fed back and it is in that
+  item's stock at what it cost to grow: the slips, the water and the labour
+  over every kilo cut. From there it is feed like any sack from the shop, in
+  the goat's feed cost, FCR, sell signal and timeline and in the feed usage
+  report. A bill that arrives later reprices the grass already fed.
+- The lot's page shows kilos cut, kilos fed and the cost per kilo as feed. The
+  Feed screen shows grown beside bought for the item, each at its own price,
+  which is the number that says whether to plant more.
+- Workers cut grass and log the feed and never see a rupee; their phones hold
+  no costs, so there is nothing to price.
+- Cloud: migrations `0011_crops.sql`, `0012_standing_crops.sql` and
+  `0013_fodder.sql` add the `crop_types` table and the new columns. Apply them
+  before this version reaches a phone that syncs.
 
 ## 0.2.0 - 2026-09-17
 
