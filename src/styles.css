@@ -1740,3 +1740,14 @@ textarea.chip {
   min-height: 36px;
   padding: 0;
 }
+
+/* Standing crops (item 16). The tagged-palm list is the health schedule card's shape again: a
+   list of rows with a rank and an action. */
+.palms-card .list li .meta,
+.weak-palms .list li .meta {
+  --lines: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}

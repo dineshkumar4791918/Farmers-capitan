@@ -11,6 +11,7 @@ import type { AnimalStatus } from '../db/types'
 import { Chips, Empty, Money, PageHead, RowBody, Seg } from '../components/ui'
 import { targetKey } from '../calc/snapshot'
 import { flocks } from '../calc/crop'
+import { isTree } from '../db/types'
 import { money, num } from '../lib/format'
 import { useIsOwner } from '../sync/role'
 
@@ -42,6 +43,8 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
       mode === 'animal'
         ? s.animals.filter(
             (a) =>
+              // A tagged palm is an animal row (item 16) but belongs on the Crops screen.
+              !isTree(a) &&
               (showExited || a.status === 'active') &&
               (pen === 'all' || a.penId === pen) &&
               (!q || a.tagNo.toLowerCase().includes(q.toLowerCase())),

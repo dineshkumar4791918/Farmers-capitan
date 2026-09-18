@@ -99,6 +99,20 @@ export function saveCropLot(
   )
 }
 
+/**
+ * What the grove form saves (item 16): a stand of trees on a plot. A grove is a batch — the
+ * species is 'crop', the entry date is the planting date, the pen is the plot, the initial count
+ * is the trees and the purchase price is what the stand cost to establish. `bearingFrom` is the
+ * day it started bearing; a young stand that has not started carries none, and its yield figure
+ * is withheld rather than divided by nothing.
+ */
+export type GroveInput = Omit<BatchInput, 'species' | 'kind'> & { cropTypeId: string }
+
+export function saveGrove(db: FarmDB, input: GroveInput, opts: SaveOptions = {}): Promise<SaveResult<BatchSaveReason>> {
+  if (!input.cropTypeId) return Promise.resolve({ ok: false, reason: 'required' })
+  return saveBatch(db, { ...input, species: 'crop', kind: 'grove' }, opts)
+}
+
 /** Soft-deletes the batch. */
 export function deleteBatch(db: FarmDB, id: string): Promise<DeleteResult<never>> {
   return singleFlight(keyOf('batch-delete', id, []), async () => {

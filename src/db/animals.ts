@@ -49,6 +49,27 @@ export type AnimalInput = Omit<Input<Animal>, keyof AnimalExit> & {
    */
   entryWeightKg?: number
 }
+/**
+ * What tagging a tree saves (item 16): one palm watched on its own. It goes through
+ * `saveAnimal`, because a tagged tree is an animal — its species is 'tree', its tag is its
+ * number on the trunk, its entry date is the day it was planted and its breed is the variety.
+ * Felling it is exiting it, which `exitAnimal` already does.
+ */
+export type TreeInput = Omit<AnimalInput, 'species' | 'kind' | 'sex' | 'entryType' | 'entryWeightKg'> & {
+  cropTypeId: string
+}
+
+export function saveTree(db: FarmDB, input: TreeInput, opts: SaveOptions = {}): Promise<SaveResult<AnimalSaveReason>> {
+  if (!input.cropTypeId) return Promise.resolve({ ok: false, reason: 'required' })
+  return saveAnimal(
+    db,
+    // A tree has no sex and was not born here; the fields exist on the row and are given the
+    // only values that mean anything, so nothing downstream has to special-case a missing one.
+    { ...input, species: 'tree', kind: 'tree', sex: 'female', entryType: 'purchased' },
+    opts,
+  )
+}
+
 export type AnimalSaveReason = 'required' | 'duplicate' | 'bad_weight'
 export type AnimalExitReason = 'required' | 'not_active' | 'missing'
 

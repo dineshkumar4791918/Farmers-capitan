@@ -63,10 +63,21 @@ export function CropDueCard({ s }: { s: Snapshot }) {
 }
 
 /** The "Crop calendar" card on a lot's page: the next 60 days, overdue first. */
-export function CropPlanCard({ s, lotId, onHarvest }: { s: Snapshot; lotId: string; onHarvest: () => void }) {
+export function CropPlanCard({
+  s,
+  lotId,
+  targetType = 'batch',
+  onHarvest,
+}: {
+  s: Snapshot
+  lotId: string
+  /** 'animal' for a tagged palm, whose calendar is its crop type's like any other (item 16). */
+  targetType?: 'animal' | 'batch'
+  onHarvest: () => void
+}) {
   const { t } = useTranslation()
   const nav = useNavigate()
-  const lot = s.batches.find((b) => b.id === lotId)
+  const lot = targetType === 'animal' ? s.animals.find((a) => a.id === lotId) : s.batches.find((b) => b.id === lotId)
   const active = lot?.status === 'active'
   const items = useMemo(() => (active ? cropPlanFor(s, lotId) : []), [s, lotId, active])
   if (!lot || !active) return null
@@ -98,7 +109,9 @@ export function CropPlanCard({ s, lotId, onHarvest }: { s: Snapshot; lotId: stri
                 <button
                   className="btn"
                   style={{ minHeight: 36 }}
-                  onClick={() => (d.row.kind === 'harvest' ? onHarvest() : nav(`/log?target=batch:${d.lot.id}`))}
+                  onClick={() =>
+                    d.row.kind === 'harvest' ? onHarvest() : nav(`/log?target=${d.targetType}:${d.lot.id}`)
+                  }
                 >
                   {t('schedule.log')}
                 </button>

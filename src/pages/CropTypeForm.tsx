@@ -8,6 +8,7 @@ import {
   CROP_SHAPES,
   HARVEST_UNITS,
   INPUT_CATEGORIES,
+  type CropGrade,
   type CropScheduleRow,
   type CropShape,
   type InputCategory,
@@ -41,6 +42,7 @@ export default function CropTypeForm({ s }: PageProps) {
   const [unitFree, setUnitFree] = useState(existing && !known ? existing.unit : '')
   const [stages, setStages] = useState((existing?.stages ?? []).join(', '))
   const [rows, setRows] = useState<CropScheduleRow[]>(existing?.schedules ?? [])
+  const [grades, setGrades] = useState<CropGrade[]>(existing?.grades ?? [])
   const [err, setErr] = useState<string>()
   const [busy, run] = useBusy()
   const unit = unitPick === OTHER ? unitFree : unitPick
@@ -50,6 +52,9 @@ export default function CropTypeForm({ s }: PageProps) {
     setRows((list) => list.map((r, k) => (k === i ? { ...r, ...patch } : r)))
   const addRow = () =>
     setRows((list) => [...list, { id: newId(), kind: 'apply', category: 'fertilizer', name: '', firstDueDays: 30 }])
+  const setGrade = (i: number, patch: Partial<CropGrade>) =>
+    setGrades((list) => list.map((g, k) => (k === i ? { ...g, ...patch } : g)))
+  const addGrade = () => setGrades((list) => [...list, { id: newId(), name: '', unit }])
 
   const save = () =>
     run(async () => {
@@ -66,6 +71,7 @@ export default function CropTypeForm({ s }: PageProps) {
             .map((x) => x.trim())
             .filter(Boolean),
           schedules: rows,
+          grades: grades.filter((g) => g.name.trim() && g.unit.trim()),
           notes: existing?.notes,
         },
         { replaceId: existing?.id },
@@ -134,6 +140,41 @@ export default function CropTypeForm({ s }: PageProps) {
       <Field label={t('crops.stages')} hint={t('crops.stagesHint')}>
         <Input value={stages} onChange={(e) => setStages(e.target.value)} />
       </Field>
+
+      {/* The ways a crop leaves the farm (item 16). Most crops have one and leave this empty; a
+          coconut has three, in two units, at three prices. */}
+      <h2 className="form-section">{t('crops.grades')}</h2>
+      <p className="muted small" style={{ margin: '0 0 12px' }}>
+        {t('crops.gradesHint')}
+      </p>
+      {grades.map((g, i) => (
+        <div key={g.id} className="crop-row">
+          <div className="field-row">
+            <Field label={t('crops.gradeName')}>
+              <Input value={g.name} onChange={(e) => setGrade(i, { name: e.target.value })} />
+            </Field>
+            <Field label={t('crops.gradeNameTa')}>
+              <Input value={g.nameTa ?? ''} onChange={(e) => setGrade(i, { nameTa: e.target.value })} />
+            </Field>
+          </div>
+          <div className="field-row">
+            <Field label={t('crops.gradeUnit')}>
+              <Select
+                value={(HARVEST_UNITS as readonly string[]).includes(g.unit) ? g.unit : HARVEST_UNITS[0]}
+                onChange={(e) => setGrade(i, { unit: e.target.value })}
+                options={HARVEST_UNITS.map((u) => ({ value: u as string, label: unitLabel(t, u) }))}
+              />
+            </Field>
+            <div />
+          </div>
+          <button className="btn ghost" onClick={() => setGrades((list) => list.filter((_, k) => k !== i))}>
+            {t('crops.removeRow')}
+          </button>
+        </div>
+      ))}
+      <button className="btn block" style={{ marginBottom: 12 }} onClick={addGrade}>
+        {t('crops.addGrade')}
+      </button>
 
       <h2 className="form-section">{t('crops.calendar')}</h2>
       <p className="muted small" style={{ margin: '0 0 12px' }}>

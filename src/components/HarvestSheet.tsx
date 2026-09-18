@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Snapshot } from '../calc/snapshot'
+import type { Snapshot, Target } from '../calc/snapshot'
 import { db } from '../db/db'
 import { findDuplicateOutput, saveOutputLog } from '../db/logs'
-import type { Batch, Disposition, OutputLog } from '../db/types'
-import { harvestUnitOf } from '../calc/crop'
+import type { Disposition, OutputLog } from '../db/types'
+import { cropTypeOf, harvestUnitOf } from '../calc/crop'
+import { gradeName } from '../calc/standing'
 import { unitLabel } from '../lib/units'
 import { fromPaise, num, toPaise } from '../lib/format'
 import { useBusy } from '../hooks/useBusy'
@@ -13,17 +14,24 @@ import { OwnerOnly } from './OwnerOnly'
 import { DuplicatePrompt, SheetActions } from './sheets'
 import { DateField, Field, NumberInput, Select, Sheet } from './ui'
 
+const NO_GRADE = ''
+
 /**
- * What came off a crop, in that crop's own unit (item 15). It is an output log, the same row
- * milk and eggs are, so the timeline, the corrections and the worker rules all already work.
+ * What came off a crop, in that crop's own unit (item 15) — a season's harvest, a grove's round
+ * or one tagged palm's (item 16). It is an output log, the same row milk and eggs are, so the
+ * timeline, the corrections and the worker rules all already work.
  *
- * The disposition is where it went, and for a crop that matters more than it does for milk: a
- * farmer fills sacks in September and sells them over weeks, so "In store" is the default and
- * what the break-even price on the lot's page is asked about. Only a sale carries a price.
+ * When the crop is sold more than one way the sheet asks which, because that is what decides the
+ * unit and the price: a coconut leaves as a nut, a tender nut or as copra, and copra is weighed
+ * rather than counted. The quantity field relabels itself to follow.
+ *
+ * The disposition matters more for a crop than for milk: a farmer fills sacks in September and
+ * sells them over weeks, so "In store" is the default and what the break-even price is asked
+ * about. Only a sale carries a price.
  */
 export function HarvestSheet({
   s,
-  lot,
+  target,
   open,
   onClose,
   existing,
@@ -31,7 +39,7 @@ export function HarvestSheet({
   note,
 }: {
   s: Snapshot
-  lot: Batch
+  target: Target
   open: boolean
   onClose: () => void
   existing?: OutputLog
@@ -40,13 +48,17 @@ export function HarvestSheet({
 }) {
   const { t } = useTranslation()
   const toast = useToast()
-  const unit = existing?.unit ?? harvestUnitOf(s, lot)
+  const type = cropTypeOf(s, target.row)
+  const grades = type?.grades ?? []
   const [date, setDate] = useState(existing?.date ?? s.today)
+  const [gradeId, setGradeId] = useState(existing?.grade ?? grades[0]?.id ?? NO_GRADE)
   const [qty, setQty] = useState(existing ? String(existing.qty) : '')
   const [disp, setDisp] = useState<Disposition>(existing?.disposition ?? 'stored')
   const [price, setPrice] = useState(fromPaise(existing?.pricePerUnit))
   const [dup, setDup] = useState<OutputLog | null>(null)
   const [busy, run] = useBusy()
+  const grade = grades.find((g) => g.id === gradeId)
+  const unit = grade?.unit ?? existing?.unit ?? harvestUnitOf(s, target.row)
   const q = parseFloat(qty)
   const label = unitLabel(t, unit)
 
@@ -58,11 +70,12 @@ export function HarvestSheet({
         {
           farmId: s.farm.id,
           date,
-          targetType: 'batch',
-          targetId: lot.id,
+          targetType: target.type,
+          targetId: target.row.id,
           type: 'harvest',
           qty: q,
           unit,
+          grade: grade?.id,
           pricePerUnit: disp === 'sold' && price ? toPaise(price) : undefined,
           disposition: disp,
         },
@@ -76,8 +89,8 @@ export function HarvestSheet({
     if (!(q > 0)) return
     if (existing) return write(existing.id)
     const found = findDuplicateOutput(s.outputLogs, {
-      targetType: 'batch',
-      targetId: lot.id,
+      targetType: target.type,
+      targetId: target.row.id,
       date,
       type: 'harvest',
     })
@@ -113,6 +126,18 @@ export function HarvestSheet({
           />
         </Field>
       </div>
+      {grades.length > 0 && (
+        <Field label={t('crops.grade')}>
+          <Select
+            value={gradeId}
+            onChange={(e) => setGradeId(e.target.value)}
+            options={grades.map((g) => ({
+              value: g.id,
+              label: `${gradeName(g, s.farm.language)} (${unitLabel(t, g.unit)})`,
+            }))}
+          />
+        </Field>
+      )}
       <div className="field-row">
         <Field label={t('log.disposition')}>
           <Select

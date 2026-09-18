@@ -15,6 +15,7 @@ import { useMemo } from 'react'
 import { CollapsingBanner } from '../components/CollapsingBanner'
 import { DeathsCard, HealthDueCard } from '../components/DueToday'
 import { CropDueCard } from '../components/CropPlan'
+import { WeakPalmsCard } from '../components/WeakPalms'
 import { FeedLowCard } from '../components/FeedLowCard'
 import { WorthALook } from '../components/WorthALook'
 import { MoneyToggle, useMoneyHidden } from '../components/MoneyToggle'
@@ -131,6 +132,7 @@ export default function Home({ s }: PageProps) {
       <DeathsCard s={s} />
       <HealthDueCard s={s} />
       {crops && <CropDueCard s={s} />}
+      {crops && <WeakPalmsCard />}
 
       {births.length > 0 && (
         <div className="card pad0">

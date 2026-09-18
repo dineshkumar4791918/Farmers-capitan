@@ -188,7 +188,7 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
         <Timeline s={s} type="batch" id={id} />
       </div>
 
-      {sheet === 'harvest' && <HarvestSheet s={s} lot={lot} open onClose={close} />}
+      {sheet === 'harvest' && <HarvestSheet s={s} target={{ type: 'batch', row: lot }} open onClose={close} />}
       {sheet === 'plot' && (
         <MovePenSheet s={s} target={{ type: 'batch', id }} current={lot.penId} open onClose={close} />
       )}

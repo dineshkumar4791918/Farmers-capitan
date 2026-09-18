@@ -13,10 +13,10 @@ import { dayKind, entriesOn, isPending, pickDay, type LogEntry } from '../db/log
 import { addDays } from '../calc/dates'
 import { dateShort } from '../lib/format'
 import { headsNow, targetsInPenNow } from '../calc/headcount'
-import { allTargets } from '../calc/snapshot'
+import { allTargets, type Target } from '../calc/snapshot'
 import { isPlot } from '../calc/plots'
 import { cropTypeName } from '../calc/crop'
-import { isCropLot, keepsAnimals, keepsCrops } from '../db/types'
+import { isCropBatch, isTree, keepsAnimals, keepsCrops } from '../db/types'
 import { useToast } from '../hooks/useToast'
 import { useSyncStatus } from '../sync/useSync'
 
@@ -49,7 +49,7 @@ export default function Log({ s }: PageProps) {
         if (heads === 0) continue
         // A plot is described by the crops standing on it, not by a head count of plants: an
         // area-counted lot counts as one plant, which would read "1 nos" and mean nothing.
-        const lots = members.filter((m) => m.type === 'batch' && isCropLot(m.row)).length
+        const lots = members.filter((m) => m.type === 'batch' && isCropBatch(m.row)).length
         out.push({
           type: 'pen',
           id: p.id,
@@ -60,9 +60,9 @@ export default function Log({ s }: PageProps) {
         })
       }
     for (const x of targets) {
-      if (x.type === 'batch' && isCropLot(x.row))
-        // A crop lot is fed inputs, not feed, and its sub-line says what it is rather than how
-        // many plants stand in it (item 15).
+      if (x.type === 'batch' && isCropBatch(x.row))
+        // A crop is fed inputs, not feed, and its sub-line says what it is rather than how many
+        // plants stand in it (items 15, 16).
         out.push({
           type: 'batch',
           id: x.row.id,
@@ -78,6 +78,17 @@ export default function Log({ s }: PageProps) {
           id: x.row.id,
           name: x.row.name,
           sub: `${t(`species.${x.row.species}`)} · ${headsNow(s, x)} ${t('common.count')}`,
+        })
+      else if (x.type === 'animal' && isTree(x.row))
+        // A tagged palm is described by its crop, not by the word "tree" (item 16).
+        out.push({
+          type: 'animal',
+          id: x.row.id,
+          name: x.row.tagNo,
+          sub: cropTypeName(
+            s.cropTypes.find((c) => c.id === x.row.cropTypeId),
+            s.farm.language,
+          ),
         })
       else out.push({ type: 'animal', id: x.row.id, name: x.row.tagNo, sub: t(`species.${x.row.species}`) })
     }
@@ -118,7 +129,17 @@ export default function Log({ s }: PageProps) {
 
   // Resolved from the picks so the name and sub-line are the ones the list would have shown.
   const chosen = target ?? (wanted ? (picks.find((p) => `${p.type}:${p.id}` === wanted) ?? null) : null)
-  const cropLot = chosen?.type === 'batch' ? (s.batches.find((b) => b.id === chosen.id && isCropLot(b)) ?? null) : null
+  // Anything whose output is a harvest: a season, a grove or a tagged palm (items 15, 16).
+  const cropTarget: Target | null =
+    chosen?.type === 'batch'
+      ? ((row) => (row ? { type: 'batch' as const, row } : null))(
+          s.batches.find((b) => b.id === chosen.id && isCropBatch(b)),
+        )
+      : chosen?.type === 'animal'
+        ? ((row) => (row ? { type: 'animal' as const, row } : null))(
+            s.animals.find((a) => a.id === chosen.id && isTree(a)),
+          )
+        : null
   const sess = defaultSession()
   const [day, setDay] = useState(s.today) // the day the Today tab shows (item 7)
   const dayCount = useMemo(() => entriesOn(s, day).length, [s, day])
@@ -197,10 +218,10 @@ export default function Log({ s }: PageProps) {
         />
       )}
       {/* What comes off a crop is a harvest in that crop's unit, not milk in litres (item 15). */}
-      {chosen && mode === 'output' && crops && cropLot && (
-        <HarvestSheet s={s} lot={cropLot} open onClose={() => clearTarget(null)} />
+      {chosen && mode === 'output' && crops && cropTarget && (
+        <HarvestSheet s={s} target={cropTarget} open onClose={() => clearTarget(null)} />
       )}
-      {chosen && mode === 'output' && !cropLot && chosen.type !== 'pen' && (
+      {chosen && mode === 'output' && !cropTarget && chosen.type !== 'pen' && (
         <OutputSheet s={s} target={{ type: chosen.type, id: chosen.id }} open onClose={() => clearTarget(null)} />
       )}
     </div>

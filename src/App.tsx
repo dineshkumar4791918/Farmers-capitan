@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useSnapshot } from './hooks/useSnapshot'
 import { setMoneyFormat } from './lib/format'
 import { setLanguage, savedLanguage } from './i18n'
@@ -44,6 +44,9 @@ const Crops = lazy(() => import('./pages/Crops'))
 const CropLotForm = lazy(() => import('./pages/CropLotForm'))
 const CropLotDetail = lazy(() => import('./pages/CropLotDetail'))
 const CropTypeForm = lazy(() => import('./pages/CropTypeForm'))
+const GroveForm = lazy(() => import('./pages/GroveForm'))
+const GroveDetail = lazy(() => import('./pages/GroveDetail'))
+const PalmForm = lazy(() => import('./pages/PalmForm'))
 const FeedItemForm = lazy(() => import('./pages/FeedItemForm'))
 const ExpenseForm = lazy(() => import('./pages/ExpenseForm'))
 const ScheduleForm = lazy(() => import('./pages/ScheduleForm'))
@@ -60,6 +63,17 @@ const HealthForm = lazy(() => import('./pages/HealthForm'))
  */
 export interface PageProps {
   s: WindowedSnapshot
+}
+
+/**
+ * `/crops/:id` is one address for two screens (item 16): a season of a crop and a grove of trees
+ * are both crops to the farmer and both live under /crops, but their arithmetic differs, so which
+ * page renders is decided by the row rather than by the URL.
+ */
+function CropOrGrove(p: PageProps) {
+  const { id = '' } = useParams()
+  const grove = p.s.batches.find((b) => b.id === id && b.kind === 'grove')
+  return grove ? <GroveDetail {...p} mode="grove" /> : <CropLotDetail {...p} />
 }
 
 export default function App() {
@@ -135,7 +149,8 @@ export default function App() {
   const p: PageProps = { s }
   // A full-screen form owns the whole screen: no tab bar under its sticky Save bar.
   const hideTabs =
-    /^\/(animals|batches|crops)\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
+    /^\/(animals|batches|crops|palms)\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
+    /^\/crops\/grove\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
     /^\/(feed\/(ration|item)|more\/expenses|more\/settings\/(schedule|crop))\/[^/]+$/.test(loc.pathname) ||
     /^\/health\/[^/]+\/[^/]+$/.test(loc.pathname)
   return (
@@ -182,11 +197,63 @@ export default function App() {
                 </OwnerOnly>
               }
             />
+            {/* A grove (item 16) is planted and read under /crops, because to a farmer it is one
+                of their crops; only its arithmetic differs. */}
+            <Route
+              path="/crops/grove/new"
+              element={
+                <OwnerOnly fallback={<Navigate to="/crops" replace />}>
+                  <Suspense fallback={null}>
+                    <GroveForm {...p} />
+                  </Suspense>
+                </OwnerOnly>
+              }
+            />
+            <Route
+              path="/crops/grove/:id/edit"
+              element={
+                <OwnerOnly fallback={<Navigate to="/crops" replace />}>
+                  <Suspense fallback={null}>
+                    <GroveForm {...p} />
+                  </Suspense>
+                </OwnerOnly>
+              }
+            />
+            <Route
+              path="/palms/new"
+              element={
+                <OwnerOnly fallback={<Navigate to="/crops" replace />}>
+                  <Suspense fallback={null}>
+                    <PalmForm {...p} />
+                  </Suspense>
+                </OwnerOnly>
+              }
+            />
+            <Route
+              path="/palms/:id/edit"
+              element={
+                <OwnerOnly fallback={<Navigate to="/crops" replace />}>
+                  <Suspense fallback={null}>
+                    <PalmForm {...p} />
+                  </Suspense>
+                </OwnerOnly>
+              }
+            />
+            <Route
+              path="/palms/:id"
+              element={
+                <Suspense fallback={null}>
+                  <GroveDetail {...p} mode="palm" />
+                </Suspense>
+              }
+            />
+            {/* One id space under /crops: a season renders its page, a grove renders the standing
+                one. The router cannot tell them apart, so the element does. */}
             <Route
               path="/crops/:id"
               element={
                 <Suspense fallback={null}>
-                  <CropLotDetail {...p} />
+                  <CropOrGrove {...p} />
                 </Suspense>
               }
             />

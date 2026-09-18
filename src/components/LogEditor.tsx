@@ -5,10 +5,10 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import type { Snapshot } from '../calc/snapshot'
+import type { Snapshot, Target } from '../calc/snapshot'
 import { db } from '../db/db'
 import { canDeleteLog, canEditLog, deleteLog, type LogEntry } from '../db/logs'
-import { isCropLot, type Role } from '../db/types'
+import { isCropBatch, isTree, type Role } from '../db/types'
 import { useToast } from '../hooks/useToast'
 import { dateShort, num } from '../lib/format'
 import { unitLabel } from '../lib/units'
@@ -158,9 +158,17 @@ export function LogEditor({ s, entry, onClose }: { s: Snapshot; entry: LogEntry;
       )
     case 'output': {
       // A harvest is corrected in the crop's own unit and dispositions, not in litres of milk.
-      const lot =
-        entry.row.type === 'harvest' ? s.batches.find((b) => b.id === entry.row.targetId && isCropLot(b)) : undefined
-      if (lot) return <HarvestSheet {...common} lot={lot} existing={entry.row} />
+      const harvestOf: Target | undefined =
+        entry.row.type !== 'harvest'
+          ? undefined
+          : entry.row.targetType === 'animal'
+            ? ((row) => (row ? { type: 'animal' as const, row } : undefined))(
+                s.animals.find((a) => a.id === entry.row.targetId && isTree(a)),
+              )
+            : ((row) => (row ? { type: 'batch' as const, row } : undefined))(
+                s.batches.find((b) => b.id === entry.row.targetId && isCropBatch(b)),
+              )
+      if (harvestOf) return <HarvestSheet {...common} target={harvestOf} existing={entry.row} />
       return (
         <OutputSheet {...common} target={{ type: entry.row.targetType, id: entry.row.targetId }} existing={entry.row} />
       )
