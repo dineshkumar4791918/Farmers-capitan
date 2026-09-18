@@ -5,6 +5,7 @@ import { db } from '../db/db'
 import { findDuplicateOutput, saveOutputLog } from '../db/logs'
 import type { Disposition, OutputLog } from '../db/types'
 import { cropTypeOf, harvestUnitOf } from '../calc/crop'
+import { isFodderType } from '../calc/fodder'
 import { gradeName } from '../calc/standing'
 import { unitLabel } from '../lib/units'
 import { fromPaise, num, toPaise } from '../lib/format'
@@ -28,6 +29,10 @@ const NO_GRADE = ''
  * The disposition matters more for a crop than for milk: a farmer fills sacks in September and
  * sells them over weeks, so "In store" is the default and what the break-even price is asked
  * about. Only a sale carries a price.
+ *
+ * A fodder crop's cutting is fed, not stored (item 17): "Fed back" leads and is the default, and
+ * the sheet says which feed item's stock it lands in, so a worker cutting grass sees the loop
+ * close without seeing a rupee.
  */
 export function HarvestSheet({
   s,
@@ -50,10 +55,12 @@ export function HarvestSheet({
   const toast = useToast()
   const type = cropTypeOf(s, target.row)
   const grades = type?.grades ?? []
+  const fodder = isFodderType(type)
+  const feedsInto = fodder && type?.feedItemId ? s.feedItems.find((f) => f.id === type.feedItemId) : undefined
   const [date, setDate] = useState(existing?.date ?? s.today)
   const [gradeId, setGradeId] = useState(existing?.grade ?? grades[0]?.id ?? NO_GRADE)
   const [qty, setQty] = useState(existing ? String(existing.qty) : '')
-  const [disp, setDisp] = useState<Disposition>(existing?.disposition ?? 'stored')
+  const [disp, setDisp] = useState<Disposition>(existing?.disposition ?? (fodder ? 'fed_back' : 'stored'))
   const [price, setPrice] = useState(fromPaise(existing?.pricePerUnit))
   const [dup, setDup] = useState<OutputLog | null>(null)
   const [busy, run] = useBusy()
@@ -139,11 +146,21 @@ export function HarvestSheet({
         </Field>
       )}
       <div className="field-row">
-        <Field label={t('log.disposition')}>
+        <Field
+          label={t('log.disposition')}
+          hint={
+            fodder && disp === 'fed_back'
+              ? feedsInto
+                ? t('crops.fodderHint', { item: feedsInto.name })
+                : t('crops.noFeedLink')
+              : undefined
+          }
+        >
           <Select
             value={disp}
             onChange={(e) => setDisp(e.target.value as Disposition)}
             options={[
+              ...(fodder ? [{ value: 'fed_back', label: t('log.fedBack') }] : []),
               { value: 'stored', label: t('log.stored') },
               { value: 'sold', label: t('log.sold') },
               { value: 'home', label: t('log.home') },

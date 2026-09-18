@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { Snapshot } from '../calc/snapshot'
 import { costPerUnitOf } from '../calc/feed'
+import { isGrownItem } from '../calc/fodder'
 import { dryEquivalentKg, isRation, rationCost, rationLogCost } from '../calc/ration'
 import { db } from '../db/db'
 import { findDuplicateFeed, saveFeedLog } from '../db/logs'
@@ -69,6 +70,11 @@ export function FeedForm({
   // A ration is priced on its dry-equivalent kg from the ingredients' cost per kg (calc/ration.ts).
   const unitCost = !item ? 0 : ration ? rationCost(s, item).perUnit : costPerUnitOf(s, item.id)
   const cost = !(q > 0) || !item ? 0 : ration ? rationLogCost(s, item, q) : Math.round(q * unitCost)
+  // Grass the farm grew is priced by the owner's summary from what the lot cost, not here
+  // (calc/fodder.ts): a log of it carries no costAtLog, so a water bill that arrives next
+  // month still reprices it. The same for a ration with a grown ingredient.
+  const grown =
+    !!item && (isGrownItem(s, item.id) || (ration && (item.recipe ?? []).some((r) => isGrownItem(s, r.feedItemId))))
   const dryKg = ration && item && q > 0 ? dryEquivalentKg(item, q) : 0
   const unit = item ? t(`units.${item.unit}`) : ''
 
@@ -83,7 +89,7 @@ export function FeedForm({
           session,
           feedItemId: item.id,
           qty: q,
-          costAtLog: cost,
+          costAtLog: grown ? undefined : cost,
           targetType: target.type,
           targetId: target.id,
         },
@@ -179,9 +185,18 @@ export function FeedForm({
       </div>
       <OwnerOnly>
         <div className="muted small" style={{ marginBottom: 12 }}>
-          {t('log.cost')}: {money(cost)} ({money(unitCost)} / {unit}
-          {ration ? ` · ${t('ration.dryEq', { kg: num(dryKg, 2) })}` : ''}
-          {last && !existing ? ` · ${t('log.recent')}: ${num(last.qty)}` : ''})
+          {grown ? (
+            <>
+              {t('log.cost')}: {t('log.grownPriced')}
+              {last && !existing ? ` · ${t('log.recent')}: ${num(last.qty)}` : ''}
+            </>
+          ) : (
+            <>
+              {t('log.cost')}: {money(cost)} ({money(unitCost)} / {unit}
+              {ration ? ` · ${t('ration.dryEq', { kg: num(dryKg, 2) })}` : ''}
+              {last && !existing ? ` · ${t('log.recent')}: ${num(last.qty)}` : ''})
+            </>
+          )}
         </div>
       </OwnerOnly>
       {dup && (

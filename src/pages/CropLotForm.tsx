@@ -11,18 +11,23 @@ import { unitLabel } from '../lib/units'
 import { fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
 import { plotsOf } from '../calc/plots'
+import { ensureFodderFeedItem } from '../db/fodder'
+import { isFodderType } from '../calc/fodder'
 
 /**
  * Planting a season (item 15): which crop, on which plot, when, how much of it, and what the
- * seed cost. Only Season crops can be planted in this item — a standing grove is item 16 and
- * fodder is item 17 — so the crop list offers those and the hint says the rest are coming.
+ * seed cost. A fodder crop (item 17) is planted here too, as a season of grass on a plot; a
+ * standing grove has its own form (item 16). Planting fodder makes sure the crop has a feed item
+ * for its cuttings to go into, so the first cutting fed back has somewhere to land.
  */
 export default function CropLotForm({ s }: PageProps) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const { id } = useParams()
   const existing = id ? s.batches.find((b) => b.id === id && b.kind === 'crop') : undefined
-  const seasonTypes = s.cropTypes.filter((c) => c.shape === 'season' || c.id === existing?.cropTypeId)
+  const seasonTypes = s.cropTypes.filter(
+    (c) => c.shape === 'season' || c.shape === 'fodder' || c.id === existing?.cropTypeId,
+  )
   const [v, setV] = useState<Partial<Batch>>(
     existing ?? {
       entryDate: s.today,
@@ -38,8 +43,10 @@ export default function CropLotForm({ s }: PageProps) {
   const set = <K extends keyof Batch>(k: K, val: Batch[K]) => setV((o) => ({ ...o, [k]: val }))
   const type = s.cropTypes.find((c) => c.id === v.cropTypeId)
   const plots = plotsOf(s)
+  const feedsInto = type?.feedItemId ? s.feedItems.find((f) => f.id === type.feedItemId) : undefined
 
   const save = async () => {
+    if (type) await ensureFodderFeedItem(db, s.farm.id, type)
     const r = await saveCropLot(
       db,
       {
@@ -117,7 +124,12 @@ export default function CropLotForm({ s }: PageProps) {
           options={[{ value: '', label: t('common.none') }, ...plots.map((p) => ({ value: p.id, label: p.name }))]}
         />
       </Field>
-      {type && type.shape !== 'season' && (
+      {type && isFodderType(type) && (
+        <p className="hint" style={{ marginTop: 0 }}>
+          {feedsInto ? t('crops.fodderHint', { item: feedsInto.name }) : t('crops.fodderNewItem', { name: type.name })}
+        </p>
+      )}
+      {type && type.shape === 'standing' && (
         <p className="hint" style={{ marginTop: 0 }}>
           {t('crops.shapeHint')}
         </p>

@@ -7,14 +7,15 @@ import { onActivate } from '../lib/a11y'
 import { db } from '../db/db'
 import { saveFeedPurchase } from '../db/purchases'
 import { categoryOf, keepsAnimals, keepsCrops, type FeedItem } from '../db/types'
-import { feedStocksFrom } from '../calc/feed'
+import { feedStocksFrom, grownCosts } from '../calc/feed'
+import { fodderInto, isGrownItem } from '../calc/fodder'
 import { dryPerUnit, isRation } from '../calc/ration'
 import { dateShort, money, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { useBusy } from '../hooks/useBusy'
 import { OwnerOnly } from '../components/OwnerOnly'
 import { useIsOwner } from '../sync/role'
-import { useFeedTotals } from '../hooks/useSnapshot'
+import { useFeedTotals, useFullSummary } from '../hooks/useSnapshot'
 
 export default function Feed({ s }: PageProps) {
   const { t } = useTranslation()
@@ -28,7 +29,12 @@ export default function Feed({ s }: PageProps) {
   // can answer. The totals are streamed off the feed indexes instead (src/db/loaders.ts), so
   // this screen stays right without holding a lifetime of feed logs. Empty until they arrive.
   const totals = useFeedTotals(s)
-  const stocks = useMemo(() => (totals ? feedStocksFrom(s.feedItems, totals) : []), [s.feedItems, totals])
+  // What the farm's own grass cost to grow is a lifetime figure off the priced farm (item 17):
+  // asked for only on an owner's phone on a farm that grows fodder, and the stock shows its
+  // bought price until it arrives.
+  const f = useFullSummary(isOwner && fodderInto(s).size > 0)
+  const grown = useMemo(() => grownCosts(f?.grownPurchases ?? []), [f])
+  const stocks = useMemo(() => (totals ? feedStocksFrom(s.feedItems, totals, grown) : []), [s.feedItems, totals, grown])
   // A purchase is three fields, so it stays a keyboard-safe bottom sheet (item 12); the item
   // and ration forms moved to their own pages.
   const [buyFor, setBuyFor] = useState<FeedItem | null>(null)
@@ -113,6 +119,8 @@ export default function Feed({ s }: PageProps) {
           )
         }
         const low = st.daysLeft !== null && st.daysLeft < 3
+        const grownItem = isGrownItem(s, st.item.id)
+        const g = grown.get(st.item.id)
         const purchases = s.feedPurchases
           .filter((p) => p.feedItemId === st.item.id)
           .sort((a, b) => b.date.localeCompare(a.date))
@@ -132,14 +140,34 @@ export default function Feed({ s }: PageProps) {
                       {t('feed.stock')}: {num(st.stockQty)} {t(`units.${st.item.unit}`)}
                     </div>
                     <div className="rest">
-                      {st.costPerUnit ? `${money(st.costPerUnit)} / ${t(`units.${st.item.unit}`)}` : t('feed.never')}
+                      {st.costPerUnit
+                        ? `${money(st.costPerUnit)} / ${t(`units.${st.item.unit}`)}`
+                        : grownItem
+                          ? t('feed.grownOnFarm')
+                          : t('feed.never')}
                       {' · '}
                       {st.daysLeft !== null ? `${num(st.daysLeft, 0)} ${t('feed.daysLeft')}` : t('feed.noUsage')}
                     </div>
+                    {grownItem && (
+                      // Grown beside bought, each at its own price, so the farmer can see
+                      // whether growing beats buying (item 17).
+                      <div className="rest">
+                        {t('feed.grown')}: {num(st.grownQty)} {t(`units.${st.item.unit}`)}
+                        {g && g.qty > 0
+                          ? ` (${money(g.cost / g.qty, { decimals: 2 })} / ${t(`units.${st.item.unit}`)})`
+                          : ''}
+                        {' · '}
+                        {t('feed.bought')}: {num(st.purchasedQty)} {t(`units.${st.item.unit}`)}
+                        {st.purchasedQty > 0
+                          ? ` (${money(totals!.purchasedCost.get(st.item.id)! / st.purchasedQty, { decimals: 2 })} / ${t(`units.${st.item.unit}`)})`
+                          : ''}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   // Workers see quantities only: no purchases, no cost per unit.
                   <div className="muted small">
+                    {grownItem ? `${t('feed.grown')}: ${num(st.grownQty)} ${t(`units.${st.item.unit}`)} · ` : ''}
                     {t('sync.used')}: {num(st.usedQty)} {t(`units.${st.item.unit}`)} · {num(st.dailyUsage, 1)}{' '}
                     {t(`units.${st.item.unit}`)} / {t('common.day')}
                   </div>

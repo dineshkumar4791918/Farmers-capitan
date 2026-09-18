@@ -17,8 +17,12 @@ import { unitLabel } from '../lib/units'
 import { useBusy } from '../hooks/useBusy'
 import { useToast } from '../hooks/useToast'
 import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
+import { ensureFodderFeedItem } from '../db/fodder'
+import { isRation } from '../calc/ration'
 
 const OTHER = '__other'
+/** The "Feeds into" choice that makes a feed item named after the crop on save (item 17). */
+const NEW_ITEM = '__new'
 
 /**
  * A crop the farm grows (item 15): its name in both languages, its shape, the unit its harvest
@@ -27,6 +31,9 @@ const OTHER = '__other'
  *
  * The unit is a picklist of the eight a Tamil Nadu farmer measures in, plus "Other…" for a word
  * of their own — betel is sold by the kottai and no list will ever have that in it.
+ *
+ * A fodder crop also names the feed item its cuttings go into (item 17): one of the farm's kg
+ * feed items, or a new one named after the crop, made on save.
  */
 export default function CropTypeForm({ s }: PageProps) {
   const { t } = useTranslation()
@@ -43,6 +50,11 @@ export default function CropTypeForm({ s }: PageProps) {
   const [stages, setStages] = useState((existing?.stages ?? []).join(', '))
   const [rows, setRows] = useState<CropScheduleRow[]>(existing?.schedules ?? [])
   const [grades, setGrades] = useState<CropGrade[]>(existing?.grades ?? [])
+  const kgItems = s.feedItems.filter((f) => f.unit === 'kg' && !isRation(f))
+  // A link to an item that has gone reads as "new", and saving makes a fresh one.
+  const [feedsInto, setFeedsInto] = useState(
+    existing?.feedItemId && kgItems.some((f) => f.id === existing.feedItemId) ? existing.feedItemId : NEW_ITEM,
+  )
   const [err, setErr] = useState<string>()
   const [busy, run] = useBusy()
   const unit = unitPick === OTHER ? unitFree : unitPick
@@ -72,6 +84,7 @@ export default function CropTypeForm({ s }: PageProps) {
             .filter(Boolean),
           schedules: rows,
           grades: grades.filter((g) => g.name.trim() && g.unit.trim()),
+          feedItemId: shape === 'fodder' && feedsInto !== NEW_ITEM ? feedsInto : undefined,
           notes: existing?.notes,
         },
         { replaceId: existing?.id },
@@ -80,6 +93,10 @@ export default function CropTypeForm({ s }: PageProps) {
         setErr(r.reason === 'duplicate' ? t('animals.tagExists') : t('crops.needName'))
         return
       }
+      // A fodder crop with no feed item picked gets one named after it, so its cuttings have
+      // somewhere to go from the first planting.
+      if (shape === 'fodder' && feedsInto === NEW_ITEM)
+        await ensureFodderFeedItem(db, s.farm.id, { id: r.id, name, shape })
       toast(t('settings.saved'))
       close()
     })
@@ -140,6 +157,21 @@ export default function CropTypeForm({ s }: PageProps) {
       <Field label={t('crops.stages')} hint={t('crops.stagesHint')}>
         <Input value={stages} onChange={(e) => setStages(e.target.value)} />
       </Field>
+      {shape === 'fodder' && (
+        <Field
+          label={t('crops.feedsInto')}
+          hint={t('crops.fodderHint', { item: kgItems.find((f) => f.id === feedsInto)?.name ?? (name.trim() || '…') })}
+        >
+          <Select
+            value={feedsInto}
+            onChange={(e) => setFeedsInto(e.target.value)}
+            options={[
+              { value: NEW_ITEM, label: t('crops.newFeedItem') },
+              ...kgItems.map((f) => ({ value: f.id, label: f.name })),
+            ]}
+          />
+        </Field>
+      )}
 
       {/* The ways a crop leaves the farm (item 16). Most crops have one and leave this empty; a
           coconut has three, in two units, at three prices. */}

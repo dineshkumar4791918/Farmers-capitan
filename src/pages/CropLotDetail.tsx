@@ -10,6 +10,8 @@ import { Timeline } from '../components/Timeline'
 import { BatchEventSheet } from '../components/BatchEventSheet'
 import { HarvestSheet } from '../components/HarvestSheet'
 import { CropPlanCard } from '../components/CropPlan'
+import { FodderCard } from '../components/FodderCard'
+import { isFodderType } from '../calc/fodder'
 import { MovePenSheet } from '../components/sheets'
 import { db } from '../db/db'
 import { closeBatch, reopenBatch } from '../db/batches'
@@ -47,6 +49,7 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
       </div>
     )
   const c = cropSeason(s, lot, sum)
+  const fodder = isFodderType(c.type)
   const unit = unitLabel(t, c.unit)
   const plot = s.pens.find((p) => p.id === lot.penId)
   const close = () => {
@@ -111,11 +114,15 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
               </>
             }
           />
-          <Tile
-            label={t('crops.breakEven')}
-            value={c.breakEvenPrice !== undefined ? money(c.breakEvenPrice, { decimals: 2 }) : t('crops.allSold')}
-            sub={c.breakEvenPrice !== undefined ? t('crops.breakEvenHint', { unit }) : undefined}
-          />
+          {/* Grass is fed, not sold, so a fodder lot has no break-even to ask about; the fodder
+              card below says what a kilo of it cost as feed instead. */}
+          {!fodder && (
+            <Tile
+              label={t('crops.breakEven')}
+              value={c.breakEvenPrice !== undefined ? money(c.breakEvenPrice, { decimals: 2 }) : t('crops.allSold')}
+              sub={c.breakEvenPrice !== undefined ? t('crops.breakEvenHint', { unit }) : undefined}
+            />
+          )}
           <Tile
             label={t('animals.profit')}
             value={<Money v={c.profit} sign />}
@@ -129,6 +136,8 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           />
         </OwnerOnly>
       </div>
+
+      <FodderCard s={s} lot={lot} sum={sum} />
 
       <OwnerOnly>
         <div className="card">

@@ -10,6 +10,8 @@ import type { Batch } from '../db/types'
 import { DateField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
+import { ensureFodderFeedItem } from '../db/fodder'
+import { isFodderType } from '../calc/fodder'
 
 /**
  * Planting or recording a grove (item 16): which crop, on which plot, how many trees, when they
@@ -19,13 +21,18 @@ import { OwnerOnly } from '../components/OwnerOnly'
  * something, and it is separate from the planting date because a coconut takes six years to
  * start — counting young palms among the bearing ones would halve the grove's yield for no
  * reason. A stand that has not started carries no bearing date and says so instead.
+ *
+ * A fodder crop can be a stand too (item 17): a grass that is cut for years is closer to a grove
+ * than to a season, and its cuttings feed back the same way either form is used.
  */
 export default function GroveForm({ s }: PageProps) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const { id } = useParams()
   const existing = id ? s.batches.find((b) => b.id === id && b.kind === 'grove') : undefined
-  const standing = s.cropTypes.filter((c) => c.shape === 'standing' || c.id === existing?.cropTypeId)
+  const standing = s.cropTypes.filter(
+    (c) => c.shape === 'standing' || c.shape === 'fodder' || c.id === existing?.cropTypeId,
+  )
   const [v, setV] = useState<Partial<Batch>>(
     existing ?? { entryDate: s.today, cropTypeId: standing[0]?.id, penId: plotsOf(s)[0]?.id },
   )
@@ -35,8 +42,11 @@ export default function GroveForm({ s }: PageProps) {
   const [err, setErr] = useState<string>()
   const set = <K extends keyof Batch>(k: K, val: Batch[K]) => setV((o) => ({ ...o, [k]: val }))
   const plots = plotsOf(s)
+  const type = s.cropTypes.find((c) => c.id === v.cropTypeId)
+  const feedsInto = type?.feedItemId ? s.feedItems.find((f) => f.id === type.feedItemId) : undefined
 
   const save = async () => {
+    if (type) await ensureFodderFeedItem(db, s.farm.id, type)
     const r = await saveGrove(
       db,
       {
@@ -98,6 +108,11 @@ export default function GroveForm({ s }: PageProps) {
           options={[{ value: '', label: t('common.none') }, ...plots.map((p) => ({ value: p.id, label: p.name }))]}
         />
       </Field>
+      {type && isFodderType(type) && (
+        <p className="hint" style={{ marginTop: 0 }}>
+          {feedsInto ? t('crops.fodderHint', { item: feedsInto.name }) : t('crops.fodderNewItem', { name: type.name })}
+        </p>
+      )}
       <OwnerOnly>
         <Field label={`${t('crops.establishCost')} (${s.farm.currency})`} hint={t('crops.establishHint')}>
           <NumberInput value={price} onChange={(e) => setPrice(e.target.value)} />

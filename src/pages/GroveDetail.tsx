@@ -10,6 +10,7 @@ import { Timeline } from '../components/Timeline'
 import { BatchEventSheet } from '../components/BatchEventSheet'
 import { HarvestSheet } from '../components/HarvestSheet'
 import { CropPlanCard } from '../components/CropPlan'
+import { FodderCard } from '../components/FodderCard'
 import { MovePenSheet } from '../components/sheets'
 import { db } from '../db/db'
 import { closeBatch, reopenBatch } from '../db/batches'
@@ -163,6 +164,8 @@ function GroveBody({ s, f, mode }: { s: FullSnapshot; f: FarmSummary; mode: 'gro
           </ul>
         </div>
       )}
+
+      {target.type === 'batch' && <FodderCard s={s} lot={target.row} sum={sum} />}
 
       <OwnerOnly>
         <div className="card">

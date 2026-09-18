@@ -229,6 +229,7 @@ export const en = {
     sampleSize: 'Birds weighed',
     noTargets: 'No animals or batches yet.',
     feedDone: 'Feed logged.',
+    grownPriced: 'Priced at what it cost to grow',
   },
   exit: {
     title: 'Exit animal',
@@ -278,6 +279,9 @@ export const en = {
     firstPurchase: 'First purchase',
     firstPurchaseHint: 'Optional. Fill this in to start with stock and a cost per unit.',
     noUsage: 'No recent use',
+    grown: 'Grown',
+    bought: 'Bought',
+    grownOnFarm: 'Grown on the farm',
   },
   more: {
     plots: 'Plots',
@@ -908,7 +912,8 @@ export const en = {
     standing: 'Standing crop',
     fodder: 'Fodder crop',
     shape: 'Kind of crop',
-    shapeHint: 'A season crop is planted, harvested and closed. Standing crops (coconut, mango) and fodder are coming.',
+    shapeHint:
+      'A season crop is planted, harvested and closed. A standing crop bears year after year. A fodder crop is cut and fed to your animals.',
     unit: 'Harvest unit',
     otherUnit: 'Other…',
     unitName: 'Unit name',
@@ -966,6 +971,15 @@ export const en = {
     stageDate: '{{stage}} on',
     lostSoFar: 'lost',
     seasonOf: 'Season of {{crop}}',
+    feedsInto: 'Feeds into',
+    newFeedItem: 'New feed item, named after this crop',
+    fodderHint: 'Cuttings fed back go into {{item}} stock at what they cost to grow.',
+    fodderNewItem: 'A feed item called {{name}} will be created for its cuttings.',
+    noFeedLink: 'Link a feed item to this crop in Settings to count its cuttings as feed.',
+    fodderCard: 'Fodder',
+    kgCut: 'Cut',
+    kgFed: 'Fed to animals',
+    costPerKgFeed: 'Cost per kg as feed',
   },
   problem: {
     title: 'Something went wrong',
