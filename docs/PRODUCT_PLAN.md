@@ -763,14 +763,16 @@ than what was unfinished. Everything below is built and on the branch.
 
 Settled on 2026-09-17, in this order:
 
-1. **Migrations 0008 to 0011 are applied** to the farmers-captain project and
-   verified there: 19 tables, none without row-level security, every ceiling
-   reading what the tests assert, and `ping` the only function an anonymous
-   caller can execute. `0011_crops.sql` was applied on 2026-09-18, ahead of the
-   crops branch reaching main: `crop_types` has row-level security, four owner
+1. **Migrations 0008 to 0012 are applied** to the farmers-captain project and
+   verified there: 19 tables, none without row-level security, and `ping` the
+   only function an anonymous caller can execute. `0011_crops.sql` and
+   `0012_standing_crops.sql` were both applied on 2026-09-18, each ahead of its
+   branch reaching main, which is the order the runbook asks for. Checked on the
+   project rather than assumed: `crop_types` has row-level security, four owner
    policies, its update trigger and no grant to `anon`; `sync_tables()` returns
-   fifteen tables including it; it is not worker-writable; and the new columns
-   on farms, pens, batches and feed items are all there.
+   fifteen tables including it; it is not worker-writable; and every new column
+   on farms, pens, animals, batches, feed items, output logs and crop types is
+   there.
 2. **`BACKUP_PASSPHRASE` is set**, and the nightly backup has run green end to
    end: encrypted, decrypted, restored into an empty Postgres, and the restored
    database answered `pull_changes` for the real owner with the real farm.
