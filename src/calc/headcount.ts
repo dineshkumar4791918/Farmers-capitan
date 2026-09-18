@@ -111,7 +111,15 @@ export function headDays(s: Snapshot, t: Target, from: string, to: string): numb
   return total
 }
 
-/** Whether the target is a season of a crop rather than a herd or a flock (item 15). */
+/**
+ * Whether the target is a season of a crop (item 15) — not a grove and not a tagged tree.
+ *
+ * Only a season shares a plot's costs by area, because its plant count is arbitrary: a farmer
+ * plants two acres of groundnut, not eighteen thousand seeds. A grove and a tagged palm fall
+ * through to `countOn` below and so share by palm-days (item 16), which is what a farmer means
+ * when two groves stand on one plot and the water bill arrives. That needed no code: a grove's
+ * count is its palms, and a palm's is one.
+ */
 export function isCropTarget(t: Target): boolean {
   return t.type === 'batch' && isCropLot(t.row)
 }

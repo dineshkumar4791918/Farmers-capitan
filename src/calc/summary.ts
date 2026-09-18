@@ -11,7 +11,7 @@ import {
   weightedHeadDays,
   weightedHeadDaysInPen,
 } from './headcount'
-import { isCropLot } from '../db/types'
+import { isCropBatch, isTree } from '../db/types'
 import type { FeedLog, OutputLog, Session, WeightLog } from '../db/types'
 import { feedCoster } from './feed'
 import { feedLogDryKg } from './ration'
@@ -61,8 +61,10 @@ export interface FarmSummary {
   activeAnimals: number
   activeBatches: number
   activeBirds: number
-  /** Seasons still growing (item 15); crop lots are never counted among the batches or the birds. */
+  /** Seasons growing and groves standing (items 15, 16); never counted among the batches or the birds. */
   activeCrops: number
+  /** Trees standing: a grove's palms plus every palm tagged on its own (item 16). */
+  activePalms: number
   totalRevenue: number
   totalCost: number
   totalProfit: number
@@ -158,24 +160,33 @@ export function activeCounts(s: Snapshot): {
   activeBatches: number
   activeBirds: number
   activeCrops: number
+  activePalms: number
 } {
   let activeAnimals = 0
   let activeBatches = 0
   let activeBirds = 0
   let activeCrops = 0
-  for (const a of s.animals) if (a.status === 'active') activeAnimals += 1
+  let activePalms = 0
+  for (const a of s.animals) {
+    if (a.status !== 'active') continue
+    // A tagged palm is an animal row (item 16) but it is not livestock: it is counted with the
+    // trees, so "on the farm" never reads sixty when the farm has six goats and a grove.
+    if (isTree(a)) activePalms += 1
+    else activeAnimals += 1
+  }
   for (const b of s.batches) {
     if (b.status !== 'active') continue
-    // A season of a crop is a batch underneath (item 15), but it is not a flock and its plants
-    // are not birds: it is counted on its own so the morning screen's tiles stay true.
-    if (isCropLot(b)) {
+    // A season of a crop or a grove is a batch underneath (items 15, 16), but neither is a flock
+    // and its plants are not birds: they are counted on their own so the tiles stay true.
+    if (isCropBatch(b)) {
       activeCrops += 1
+      if (b.kind === 'grove') activePalms += currentCount(s, { type: 'batch', row: b })
       continue
     }
     activeBatches += 1
     activeBirds += currentCount(s, { type: 'batch', row: b })
   }
-  return { activeAnimals, activeBatches, activeBirds, activeCrops }
+  return { activeAnimals, activeBatches, activeBirds, activeCrops, activePalms }
 }
 
 /** Which of today's sessions have feed against them. Today's logs are in every window. */
@@ -291,7 +302,7 @@ export function computeFarm(s: Snapshot): FarmSummary {
   }
   totalCost += unallocatedFeedCost + unallocatedExpense
 
-  const { activeAnimals, activeBatches, activeBirds, activeCrops } = activeCounts(s)
+  const { activeAnimals, activeBatches, activeBirds, activeCrops, activePalms } = activeCounts(s)
 
   return {
     targets: summaries,
@@ -299,6 +310,7 @@ export function computeFarm(s: Snapshot): FarmSummary {
     activeBatches,
     activeBirds,
     activeCrops,
+    activePalms,
     totalRevenue,
     totalCost,
     totalProfit: totalRevenue - totalCost,

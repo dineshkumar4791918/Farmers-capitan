@@ -14,7 +14,7 @@
 // Nothing here is stored. All money is integer paise; quantities are in the crop type's unit.
 
 import type { Batch, CropType, Language, OutputLog } from '../db/types'
-import { isCropLot } from '../db/types'
+import { isCropBatch, isCropLot } from '../db/types'
 import type { Snapshot } from './snapshot'
 import type { TargetSummary } from './summary'
 import { daysBetween } from './dates'
@@ -26,9 +26,9 @@ export function cropLots(s: Snapshot): Batch[] {
     .sort((a, b) => b.entryDate.localeCompare(a.entryDate) || a.name.localeCompare(b.name))
 }
 
-/** The flocks: every batch that is not a crop lot. What the Animals screen's Batches tab lists. */
+/** The flocks: every batch that is neither a season nor a grove. What the Batches tab lists. */
 export function flocks(s: Snapshot): Batch[] {
-  return s.batches.filter((b) => !isCropLot(b))
+  return s.batches.filter((b) => !isCropBatch(b))
 }
 
 export function cropTypeOf(s: Snapshot, lot: Pick<Batch, 'cropTypeId'>): CropType | undefined {
@@ -50,11 +50,19 @@ export function harvestUnitOf(s: Snapshot, lot: Pick<Batch, 'cropTypeId'>): stri
   return cropTypeOf(s, lot)?.unit || 'kg'
 }
 
+/**
+ * Harvest logs of one crop, oldest first. `targetType` is 'batch' for a season or a grove and
+ * 'animal' for a tagged palm (item 16), which is why it is a parameter rather than assumed.
+ */
+export function harvestsFor(s: Snapshot, targetType: 'animal' | 'batch', targetId: string): OutputLog[] {
+  return s.outputLogs
+    .filter((o) => o.type === 'harvest' && o.targetType === targetType && o.targetId === targetId)
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
 /** Harvest logs of one lot, oldest first. */
 export function harvestsOf(s: Snapshot, lotId: string): OutputLog[] {
-  return s.outputLogs
-    .filter((o) => o.type === 'harvest' && o.targetType === 'batch' && o.targetId === lotId)
-    .sort((a, b) => a.date.localeCompare(b.date))
+  return harvestsFor(s, 'batch', lotId)
 }
 
 export interface CropSeason {

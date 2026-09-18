@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { Snapshot } from '../calc/snapshot'
-import { cropDueItems, cropPlanFor, cropSchedulesFor, type CropDueItem } from '../calc/cropSchedule'
+import { cropDueItems, cropName, cropPlanFor, cropSchedulesFor, type CropDueItem } from '../calc/cropSchedule'
 import { cropTypeName } from '../calc/crop'
 import type { Translate } from '../i18n'
 import { dateShort } from '../lib/format'
@@ -19,7 +19,8 @@ export function cropDueText(t: Translate, d: CropDueItem): string {
 
 /** Where a due item is done: a harvest opens the lot, an application opens the input log. */
 export function cropDuePath(d: CropDueItem): string {
-  return d.row.kind === 'harvest' ? `/crops/${d.lot.id}?do=harvest` : `/log?target=batch:${d.lot.id}`
+  const path = d.targetType === 'animal' ? `/palms/${d.lot.id}` : `/crops/${d.lot.id}`
+  return d.row.kind === 'harvest' ? `${path}?do=harvest` : `/log?target=${d.targetType}:${d.lot.id}`
 }
 
 /** How many rows Home shows before the count takes over, matching the health card. */
@@ -42,7 +43,7 @@ export function CropDueCard({ s }: { s: Snapshot }) {
           <li key={d.id}>
             <div className="grow">
               <div className="title">
-                {d.lot.name} · {d.row.name}
+                {cropName(d)} · {d.row.name}
               </div>
               <div className="meta two-line">
                 <span className={'lead' + (d.status === 'soon' ? '' : ' neg')}>{cropDueText(t, d)}</span>

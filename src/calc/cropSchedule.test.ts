@@ -3,7 +3,7 @@
 // plot, or a harvest on the lot.
 
 import { describe, expect, it } from 'vitest'
-import { cropDueItems, cropPlanFor, nextCropDue } from './cropSchedule'
+import { cropDueItems, cropName, cropPlanFor, nextCropDue } from './cropSchedule'
 import type { Snapshot } from './snapshot'
 import { DEFAULT_SPECIES_WEIGHTS, type Batch, type CropType, type FeedLog, type OutputLog } from '../db/types'
 
@@ -23,6 +23,8 @@ const TYPE: CropType = {
     { id: 'r-harvest', kind: 'harvest', name: 'Harvest', firstDueDays: 105 },
   ],
 }
+
+const LOT_T = () => ({ type: 'batch' as const, row: LOT })
 
 const LOT: Batch = {
   id: 'lot-1',
@@ -87,30 +89,30 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
 describe('when a calendar row is next due', () => {
   it('counts the first one from the day the crop went in', () => {
     const s = snap()
-    expect(nextCropDue(s, LOT, TYPE.schedules![0])!.dueDate).toBe(PLANTED)
-    expect(nextCropDue(s, LOT, TYPE.schedules![2])!.dueDate).toBe(TODAY) // day 105
+    expect(nextCropDue(s, LOT_T(), TYPE.schedules![0])!.dueDate).toBe(PLANTED)
+    expect(nextCropDue(s, LOT_T(), TYPE.schedules![2])!.dueDate).toBe(TODAY) // day 105
   })
 
   it('a row that does not repeat drops off once it is done', () => {
     const s = snap({ feedLogs: [feed({ date: PLANTED })] })
-    expect(nextCropDue(s, LOT, TYPE.schedules![0])).toBeUndefined()
+    expect(nextCropDue(s, LOT_T(), TYPE.schedules![0])).toBeUndefined()
   })
 
   it('a repeating row comes back that many days after the last time', () => {
     const s = snap({ feedLogs: [feed({ id: 'f2', feedItemId: 'spray', date: '2026-09-10' })] })
-    expect(nextCropDue(s, LOT, TYPE.schedules![1])!.dueDate).toBe('2026-09-25')
+    expect(nextCropDue(s, LOT_T(), TYPE.schedules![1])!.dueDate).toBe('2026-09-25')
   })
 
   it('is closed by an input of its own category and by nothing else', () => {
     // Hay on the lot is not a fertilizer, so the basal row is still waiting.
     const hay = snap({ feedLogs: [feed({ id: 'f3', feedItemId: 'hay' })] })
-    expect(nextCropDue(hay, LOT, TYPE.schedules![0])).toBeDefined()
+    expect(nextCropDue(hay, LOT_T(), TYPE.schedules![0])).toBeDefined()
     // Fertilizer spread over the whole plot counts for the crop standing on it.
     const onPlot = snap({ feedLogs: [feed({ id: 'f4', targetType: 'pen', targetId: 'plot-1' })] })
-    expect(nextCropDue(onPlot, LOT, TYPE.schedules![0])).toBeUndefined()
+    expect(nextCropDue(onPlot, LOT_T(), TYPE.schedules![0])).toBeUndefined()
     // An input on another plot is somebody else's work.
     const elsewhere = snap({ feedLogs: [feed({ id: 'f5', targetType: 'pen', targetId: 'plot-9' })] })
-    expect(nextCropDue(elsewhere, LOT, TYPE.schedules![0])).toBeDefined()
+    expect(nextCropDue(elsewhere, LOT_T(), TYPE.schedules![0])).toBeDefined()
   })
 
   it('a harvest row is closed by a harvest', () => {
@@ -125,7 +127,7 @@ describe('when a calendar row is next due', () => {
       unit: 'kg',
       disposition: 'stored',
     }
-    expect(nextCropDue(snap({ outputLogs: [picked] }), LOT, TYPE.schedules![2])).toBeUndefined()
+    expect(nextCropDue(snap({ outputLogs: [picked] }), LOT_T(), TYPE.schedules![2])).toBeUndefined()
   })
 })
 
@@ -153,5 +155,81 @@ describe('what is due on the farm', () => {
 
   it('has nothing to say about a crop type with no calendar', () => {
     expect(cropDueItems(snap({ cropTypes: [{ ...TYPE, schedules: undefined }] }))).toEqual([])
+  })
+})
+
+describe('a standing crop keeps a cycle, not a countdown', () => {
+  const COCONUT: CropType = {
+    id: 'ct-coconut',
+    farmId,
+    name: 'Coconut',
+    shape: 'standing',
+    unit: 'nos',
+    schedules: [{ id: 'r-pick', kind: 'harvest', name: 'Pick nuts', firstDueDays: 45, repeatDays: 45 }],
+  }
+  const GROVE: Batch = {
+    id: 'grove-1',
+    farmId,
+    name: 'North grove',
+    species: 'crop',
+    kind: 'grove',
+    cropTypeId: 'ct-coconut',
+    entryDate: '2018-06-01',
+    bearingFrom: '2024-06-01',
+    initialCount: 60,
+    purchasePrice: 0,
+    penId: 'plot-1',
+    status: 'active',
+  }
+  const standing = (over: Partial<Snapshot> = {}) =>
+    snap({ batches: [GROVE], cropTypes: [COCONUT], today: TODAY, ...over })
+
+  it('reads as due now rather than years late when no round was ever logged', () => {
+    const s = standing()
+    // The grove has borne since 2024 and nobody recorded a round. "1,400 days late" would be
+    // arithmetic, not information.
+    const due = cropDueItems(s)
+    expect(due).toHaveLength(1)
+    expect(due[0].status).toBe('today')
+    expect(due[0].daysLeft).toBe(0)
+  })
+
+  it('follows its repeat once a round is in', () => {
+    const picked: OutputLog = {
+      id: 'round-1',
+      farmId,
+      date: '2026-09-01',
+      targetType: 'batch',
+      targetId: 'grove-1',
+      type: 'harvest',
+      qty: 1800,
+      unit: 'nos',
+      disposition: 'sold',
+    }
+    const s = standing({ outputLogs: [picked] })
+    expect(nextCropDue(s, { type: 'batch', row: GROVE }, COCONUT.schedules![0])!.dueDate).toBe('2026-10-16')
+  })
+
+  it('puts a tagged palm own round on the list', () => {
+    const palm = {
+      id: 'palm-1',
+      farmId,
+      tagNo: 'P-01',
+      species: 'tree' as const,
+      kind: 'tree' as const,
+      cropTypeId: 'ct-coconut',
+      sex: 'female' as const,
+      entryDate: '2018-06-01',
+      bearingFrom: '2024-06-01',
+      entryType: 'purchased' as const,
+      purchasePrice: 0,
+      penId: 'plot-1',
+      status: 'active' as const,
+    }
+    const s = standing({ batches: [], animals: [palm] })
+    const due = cropDueItems(s)
+    expect(due).toHaveLength(1)
+    expect(due[0].targetType).toBe('animal')
+    expect(cropName(due[0])).toBe('P-01')
   })
 })

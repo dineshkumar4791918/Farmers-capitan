@@ -138,6 +138,13 @@ export const BUILTIN_CROP_TYPES: Builtin[] = [
     nameTa: 'தென்னை',
     shape: 'standing' as CropShape,
     unit: 'nos',
+    // A coconut leaves the farm three ways at three prices, and copra is weighed rather than
+    // counted (item 16). Nuts lead because they are the unit the yield is read in.
+    grades: [
+      { id: 'coconut-nut', name: 'Nuts', nameTa: 'தேங்காய்', unit: 'nos' },
+      { id: 'coconut-tender', name: 'Tender nuts', nameTa: 'இளநீர்', unit: 'nos' },
+      { id: 'coconut-copra', name: 'Copra', nameTa: 'கொப்பரை', unit: 'kg' },
+    ],
     schedules: [harvest('coconut-pick', 'Pick nuts', 45, 45), apply('coconut-manure', 'Manure', 'manure', 90, 180)],
   },
   {
