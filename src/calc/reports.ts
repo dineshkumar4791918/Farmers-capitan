@@ -49,7 +49,10 @@ export function monthlyCashFlow(s: Snapshot, months: string[]): MonthRow[] {
     if (a.status === 'sold' && a.exitDate) add(a.exitDate, 'revenue', a.exitPrice ?? 0)
   }
   for (const b of s.batches) add(b.entryDate, 'cost', b.purchasePrice ?? 0)
-  for (const e of s.batchEvents) if (e.type === 'sold') add(e.date, 'revenue', e.price ?? 0)
+  for (const e of s.batchEvents) {
+    if (e.type === 'sold') add(e.date, 'revenue', e.price ?? 0)
+    else if (e.type === 'added') add(e.date, 'cost', e.price ?? 0)
+  }
   for (const o of s.outputLogs) if (o.disposition === 'sold') add(o.date, 'revenue', o.qty * (o.pricePerUnit ?? 0))
   for (const p of s.feedPurchases) add(p.date, 'cost', p.totalCost)
   for (const h of s.healthLogs) add(h.date, 'cost', h.cost ?? 0)

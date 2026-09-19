@@ -13,7 +13,11 @@ import { loadSaleRate } from './SaleCalculator'
 import { SheetActions } from './sheets'
 import { DateField, Field, Input, NumberInput, Sheet } from './ui'
 
-/** Died / sold / added birds of a batch. With `existing` it edits that event. */
+/**
+ * Died / sold / added birds of a batch, or plants lost from and set into a season (item 15,
+ * follow-up of 2026-09-19). With `existing` it edits that event. An addition may carry what
+ * it cost, which lands in the lot's purchase price; a worker's phone never sends the price.
+ */
 export function BatchEventSheet({
   s,
   batchId,
@@ -37,6 +41,14 @@ export function BatchEventSheet({
 }) {
   const { t } = useTranslation()
   const toast = useToast()
+  // A season's events are plants, and the sheet says so.
+  const crop = s.batches.find((b) => b.id === batchId)?.kind === 'crop'
+  const title =
+    crop && type === 'died'
+      ? t('crops.plantsLost')
+      : crop && type === 'added'
+        ? t('crops.plantsAdded')
+        : t(`batchEvent.${type}`)
   const [date, setDate] = useState(existing?.date ?? s.today)
   const [count, setCount] = useState(existing ? String(existing.count) : '')
   const [kg, setKg] = useState(existing?.totalWeightKg ? String(existing.totalWeightKg) : '')
@@ -77,7 +89,7 @@ export function BatchEventSheet({
           type,
           count: n,
           totalWeightKg: type === 'sold' && parseFloat(kg) > 0 ? parseFloat(kg) : undefined,
-          price: type === 'sold' && price ? toPaise(price) : undefined,
+          price: (type === 'sold' || type === 'added') && price ? toPaise(price) : undefined,
           notes: notes.trim() || undefined,
         },
         { replaceId: existing?.id },
@@ -86,11 +98,7 @@ export function BatchEventSheet({
       onClose()
     })
   return (
-    <Sheet
-      open
-      onClose={onClose}
-      title={existing ? `${t('logs.editTitle')} · ${t(`batchEvent.${type}`)}` : t(`batchEvent.${type}`)}
-    >
+    <Sheet open onClose={onClose} title={existing ? `${t('logs.editTitle')} · ${title}` : title}>
       <div className="field-row">
         <Field label={t('common.date')}>
           <DateField value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
@@ -121,6 +129,13 @@ export function BatchEventSheet({
             )}
           </OwnerOnly>
         </>
+      )}
+      {type === 'added' && (
+        <OwnerOnly>
+          <Field label={`${crop ? t('crops.replantCost') : t('batchEvent.addedCost')} (${s.farm.currency})`}>
+            <NumberInput value={price} onChange={(e) => setPrice(e.target.value)} />
+          </Field>
+        </OwnerOnly>
       )}
       <Field label={t('common.notes')}>
         <Input value={notes} onChange={(e) => setNotes(e.target.value)} />

@@ -346,3 +346,36 @@ describe('reading a crop', () => {
     expect(cropSeasons(s, computeFarm(s).targets)).toHaveLength(1)
   })
 })
+
+describe('a season counted in plants', () => {
+  // 200 brinjal seedlings at ₹1,000; 20 die and 20 are set into the gaps at ₹300 (item 15
+  // follow-up, 2026-09-19): the count is back to 200 and the replacements are planting cost.
+  const brinjal = () => lot({ id: 'lot-b', name: 'Brinjal', initialCount: 200, purchasePrice: rs(1000) })
+  const events = [
+    { id: 'ev-lost', farmId, batchId: 'lot-b', date: '2026-07-01', type: 'died' as const, count: 20 },
+    { id: 'ev-added', farmId, batchId: 'lot-b', date: '2026-07-10', type: 'added' as const, count: 20, price: rs(300) },
+  ]
+
+  it('counts plants lost and plants set into the gaps, and costs the replacements as planting', () => {
+    const s = snap({ batches: [brinjal()], batchEvents: events, feedLogs: [], expenses: [] })
+    const c = seasonOf(s, 'lot-b')
+    expect(c.lostCount).toBe(20)
+    expect(c.addedCount).toBe(20)
+    const sum = computeFarm(s).targets.get('batch:lot-b')!
+    expect(sum.currentCount).toBe(200)
+    expect(sum.purchasePrice).toBe(rs(1300)) // ₹1,000 of seedlings and ₹300 more
+    expect(c.cost).toBe(rs(1300))
+  })
+
+  it('prices nothing for a replanting a worker logged, and the count still moves', () => {
+    const s = snap({
+      batches: [brinjal()],
+      batchEvents: [events[0], { ...events[1], price: undefined }],
+      feedLogs: [],
+      expenses: [],
+    })
+    const sum = computeFarm(s).targets.get('batch:lot-b')!
+    expect(sum.currentCount).toBe(200)
+    expect(sum.purchasePrice).toBe(rs(1000))
+  })
+})

@@ -78,8 +78,9 @@ export interface CropSeason {
   soldQty: number
   homeQty: number
   storedQty: number
-  /** Plants lost since planting (batch events of type 'died'), and the area planted. */
+  /** Plants lost since planting (batch events of type 'died'), plants set into the gaps since (type 'added'), and the area planted. */
   lostCount: number
+  addedCount: number
   areaPlanted?: number
   /** Every rupee of the season: seed and planting, inputs, treatments, its own expenses and its share of the shared ones. */
   cost: number
@@ -133,6 +134,7 @@ export function cropSeason(s: Snapshot, lot: Batch, sum: TargetSummary): CropSea
     homeQty,
     storedQty,
     lostCount: sum.deaths ?? 0,
+    addedCount: sum.addedCount ?? 0,
     areaPlanted: lot.areaPlanted,
     cost,
     revenue,

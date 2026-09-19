@@ -46,6 +46,10 @@ moves the Unreleased section under a new version and tags it.
   (இளநீர்) and copra (கொப்பரை), at their own prices and in their own units;
   copra is weighed, so it is counted beside the nuts and never inside them. Add
   or change the ways any crop is sold in Settings.
+- A season counted in plants can now have plants set into the gaps: "Plants
+  added" beside "Plants lost" on the crop's page, with what the seedlings cost,
+  which joins the planting cost. The page reads "200 plants · 20 lost · 20
+  added". Birds bought into a broiler lot take a cost the same way.
 - **Grass you grow is no longer free.** A fodder crop (CO-4, sorghum, azolla)
   names the feed item its cuttings go into, and gets one named after itself
   the first time it is planted. Log a cutting as fed back and it is in that

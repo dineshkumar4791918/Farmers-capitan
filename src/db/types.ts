@@ -203,6 +203,7 @@ export interface BatchCountEvent {
   type: 'died' | 'sold' | 'added'
   count: number
   totalWeightKg?: number
+  /** Paise. For a sale, the total received; for an addition, what the birds or plants cost, counted in the batch's purchase price. */
   price?: number
   notes?: string
   /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */

@@ -264,6 +264,7 @@ export const ta: Translation = {
     count: 'எத்தனை',
     weight: 'மொத்த எடை',
     price: 'பெற்ற தொகை',
+    addedCost: 'கொடுத்த தொகை',
     maxCount: 'அதிகபட்சம் {{n}}',
   },
   feed: {
@@ -969,6 +970,10 @@ export const ta: Translation = {
     logHarvest: 'அறுவடை பதிவு',
     logInput: 'இடுபொருள் பதிவு',
     plantsLost: 'செடிகள் இழப்பு',
+    plantsAdded: 'செடிகள் சேர்ப்பு',
+    replantCost: 'செடிகளின் விலை',
+    plantsCount: '{{n}} செடிகள்',
+    addedSoFar: 'சேர்த்தது',
     endSeason: 'பருவம் முடி',
     reopen: 'மீண்டும் திற',
     growing: 'வளர்கிறது',

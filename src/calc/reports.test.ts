@@ -57,6 +57,20 @@ describe('monthly cash flow', () => {
           exitPrice: 900000,
         },
       ],
+      batches: [
+        {
+          id: 'b',
+          farmId,
+          name: 'Lot',
+          species: 'chicken',
+          entryDate: '2026-01-20',
+          initialCount: 100,
+          purchasePrice: 300000,
+          status: 'active',
+        },
+      ],
+      // Fifty more birds bought into the lot in February are a cost that month, like the first hundred were in January.
+      batchEvents: [{ id: 'ev', farmId, batchId: 'b', date: '2026-02-12', type: 'added', count: 50, price: 150000 }],
       feedPurchases: [{ id: 'p', farmId, feedItemId: 'x', date: '2026-02-05', qty: 10, totalCost: 40000 }],
       outputLogs: [
         {
@@ -87,8 +101,8 @@ describe('monthly cash flow', () => {
     })
     const rows = monthlyCashFlow(s, lastMonths(s.today, 3))
     expect(rows.map((r) => r.month)).toEqual(['2026-01', '2026-02', '2026-03'])
-    expect(rows[0].cost).toBeCloseTo(500000 + 310000, 3)
-    expect(rows[1].cost).toBeCloseTo(40000 + 280000, 3)
+    expect(rows[0].cost).toBeCloseTo(500000 + 310000 + 300000, 3) // the goat, the expense's share, the first hundred birds
+    expect(rows[1].cost).toBeCloseTo(40000 + 280000 + 150000, 3) // the feed, the expense's share, the fifty birds added
     expect(rows[1].revenue).toBe(60000)
     expect(rows[2].revenue).toBe(900000)
     expect(rows[2].profit).toBe(900000)

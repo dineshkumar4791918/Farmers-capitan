@@ -219,3 +219,37 @@ test('a farm that keeps both gets a tab for each and shares the rest', async ({ 
   expect(pens).toMatch(/Pen ·/)
   await noHorizontalOverflow(page)
 })
+
+test('a season counted in plants loses some and replants the gaps', async ({ page }) => {
+  await setupFarm(page, 'Field farm', { keeps: 'crops' })
+  await addPlot(page, 'Home plot', '0.5')
+  const crop = await addCrop(page, 'Brinjal 2026', {
+    crop: 'Brinjal',
+    planted: daysAgo(30),
+    plants: '200',
+    cost: '1000',
+  })
+  expect(await bodyText(page)).toMatch(/200 plants/)
+
+  // Twenty die, and twenty go back into the gaps at Rs 300.
+  await page.getByRole('button', { name: 'Plants lost' }).click()
+  await fill(sheet(page), /How many/, '20')
+  await saveButton(sheet(page)).click()
+  await expect(sheet(page)).toHaveCount(0)
+  expect(await bodyText(page)).toMatch(/180 plants · 20 lost/)
+
+  await page.getByRole('button', { name: 'Plants added' }).click()
+  await expect(sheet(page)).toContainText('Plants added')
+  await fill(sheet(page), /How many/, '20')
+  await fill(sheet(page), /Cost of the plants/, '300')
+  await saveButton(sheet(page)).click()
+  await expect(sheet(page)).toHaveCount(0)
+
+  // Back to 200, and the replacements are planting cost: Rs 1,000 + Rs 300.
+  const body = await bodyText(page)
+  expect(body).toMatch(/200 plants · 20 lost · 20 added/)
+  expect(body).toMatch(/Seed and planting cost ₹1,300/)
+  expect(body).toMatch(/Profit -₹1,300/)
+  await noHorizontalOverflow(page)
+  expect(crop).toMatch(/^\/crops\//)
+})

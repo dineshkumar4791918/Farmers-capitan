@@ -719,6 +719,30 @@ Four decisions worth recording.
    season. Both are a batch on a plot, both feed back the same way, and the
    farmer picks the form that matches the crop rather than the app deciding.
 
+### 18. Replanting a season — built, on the feature branch
+
+Reason (owner, 2026-09-19): a plot of two hundred brinjal loses plants, and the
+gaps are set again with the same crop. The data model already said a count
+event of type `added` is a second planting, and the batch page for broilers
+has had "Add birds" since item 4, but the season page offered only "Plants
+lost", so a replanting had nowhere to go.
+
+- "Plants added" beside "Plants lost" on a season counted in plants, opening
+  the same sheet the broiler page uses, with what the seedlings cost. That
+  cost is purchase price, like the first planting's, so cost per unit,
+  break-even and profit carry it; the cash-flow report books it in its month.
+  A worker logs the count and never the price, as with a sale.
+- The page reads the count: "200 plants · 20 lost · 20 added". A lot counted
+  by area still tracks no plants, on purpose.
+- Not changed: a grove. A felled palm is a `died` event and its replacement is
+  its own grove on the same plot, because a young palm must not be counted
+  among the bearers (item 16, decision 2); a tagged tree replaces one by one.
+  A different variety of the same crop is the same lot; a different crop is a
+  new lot on the plot.
+- Done when: a lot of 200 at ₹1,000 that loses 20 and replants 20 at ₹300
+  shows 200 plants and ₹1,300 of planting cost, in a unit test and in a
+  browser test; no new table or column.
+
 ### Hardening pass (2026-09-16) — merged to main
 
 Three reviews ran against items 1–9 after the backlog emptied. What they fixed:

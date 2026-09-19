@@ -253,6 +253,7 @@ export const en = {
     count: 'How many',
     weight: 'Total weight',
     price: 'Amount received',
+    addedCost: 'What they cost',
     maxCount: 'max {{n}}',
   },
   feed: {
@@ -946,6 +947,10 @@ export const en = {
     logHarvest: 'Log harvest',
     logInput: 'Log input',
     plantsLost: 'Plants lost',
+    plantsAdded: 'Plants added',
+    replantCost: 'Cost of the plants',
+    plantsCount: '{{n}} plants',
+    addedSoFar: 'added',
     endSeason: 'End season',
     reopen: 'Reopen',
     growing: 'Growing',

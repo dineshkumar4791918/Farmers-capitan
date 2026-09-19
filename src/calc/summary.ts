@@ -409,13 +409,19 @@ function summarize(s: Snapshot, t: Target, a: Acc, weightRows: WeightLog[], outp
   let deaths = 0,
     soldCount = 0,
     addedCount = 0,
+    addedCost = 0,
     saleRevenue = 0
   for (const e of batchEventsOf(s, row.id)) {
     if (e.type === 'died') deaths += e.count
     else if (e.type === 'sold') {
       soldCount += e.count
       saleRevenue += e.price ?? 0
-    } else addedCount += e.count
+    } else {
+      // Birds bought into a lot, or plants set into the gaps a season lost: what they cost
+      // is purchase price, like the first lot's.
+      addedCount += e.count
+      addedCost += e.price ?? 0
+    }
   }
   const count = currentCount(s, t)
   const heads = row.initialCount + addedCount
@@ -430,6 +436,7 @@ function summarize(s: Snapshot, t: Target, a: Acc, weightRows: WeightLog[], outp
   const fcr = totalGain !== undefined && totalGain > 0 && a.feedQtyKg > 0 ? a.feedQtyKg / totalGain : undefined
   const sum = finish({
     ...base,
+    purchasePrice: base.purchasePrice + addedCost,
     name: row.name,
     active: row.status === 'active',
     saleRevenue,

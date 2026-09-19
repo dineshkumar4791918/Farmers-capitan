@@ -39,7 +39,7 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const [params, setParams] = useSearchParams()
   const lot = s.batches.find((x) => x.id === id && x.kind === 'crop')
   const sum = f.targets.get(`batch:${id}`)
-  const [sheet, setSheet] = useState<'harvest' | 'lost' | 'plot' | null>(
+  const [sheet, setSheet] = useState<'harvest' | 'lost' | 'added' | 'plot' | null>(
     params.get('do') === 'harvest' ? 'harvest' : null,
   )
   if (!lot || !sum)
@@ -86,8 +86,15 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
             </div>
             <div className="muted">
               {plot?.name ?? t('common.none')} · {c.days} {t('crops.daysSincePlanting')}
-              {c.lostCount > 0 ? ` · ${c.lostCount} ${t('crops.lostSoFar')}` : ''}
             </div>
+            {/* Only a lot counted in plants has a count to read (src/db/batches.ts saveCropLot). */}
+            {lot.initialCount > 1 && (
+              <div className="muted">
+                {t('crops.plantsCount', { n: num(sum.currentCount ?? 0) })}
+                {c.lostCount > 0 ? ` · ${num(c.lostCount)} ${t('crops.lostSoFar')}` : ''}
+                {c.addedCount > 0 ? ` · ${num(c.addedCount)} ${t('crops.addedSoFar')}` : ''}
+              </div>
+            )}
           </div>
           <Pill tone={c.active ? 'ok' : 'dim'}>{c.active ? t('crops.growing') : t('crops.ended')}</Pill>
         </div>
@@ -178,6 +185,11 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
                 {t('crops.plantsLost')}
               </button>
             )}
+            {lot.initialCount > 1 && (
+              <button className="btn" onClick={() => setSheet('added')}>
+                {t('crops.plantsAdded')}
+              </button>
+            )}
             <button className="btn" onClick={() => setSheet('plot')}>
               {t('crops.plot')}
             </button>
@@ -201,8 +213,14 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
       {sheet === 'plot' && (
         <MovePenSheet s={s} target={{ type: 'batch', id }} current={lot.penId} open onClose={close} />
       )}
-      {sheet === 'lost' && (
-        <BatchEventSheet s={s} batchId={id} type="died" max={sum.currentCount ?? 0} onClose={close} />
+      {(sheet === 'lost' || sheet === 'added') && (
+        <BatchEventSheet
+          s={s}
+          batchId={id}
+          type={sheet === 'lost' ? 'died' : 'added'}
+          max={sum.currentCount ?? 0}
+          onClose={close}
+        />
       )}
     </div>
   )

@@ -201,16 +201,16 @@ Computed on demand, not stored.
 
 ### BatchCountEvent
 
-| field         | type                          | notes                     |
-| ------------- | ----------------------------- | ------------------------- |
-| id            | string                        |                           |
-| batchId       | string                        |                           |
-| date          | date                          |                           |
-| type          | `'died' \| 'sold' \| 'added'` |                           |
-| count         | int                           |                           |
-| totalWeightKg | number?                       | for sales                 |
-| price         | int?                          | total received, for sales |
-| notes         | string?                       |                           |
+| field         | type                          | notes                                                                                                                                                                |
+| ------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id            | string                        |                                                                                                                                                                      |
+| batchId       | string                        |                                                                                                                                                                      |
+| date          | date                          |                                                                                                                                                                      |
+| type          | `'died' \| 'sold' \| 'added'` |                                                                                                                                                                      |
+| count         | int                           |                                                                                                                                                                      |
+| totalWeightKg | number?                       | for sales                                                                                                                                                            |
+| price         | int?                          | for a sale, the total received; for an addition, what the birds or plants cost, counted in the batch's purchase price (a season's gaps replanted, item 15 follow-up) |
+| notes         | string?                       |                                                                                                                                                                      |
 
 ### FeedItem
 
