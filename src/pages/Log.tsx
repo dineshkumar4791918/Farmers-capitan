@@ -57,6 +57,7 @@ export default function Log({ s }: PageProps) {
           sub: isPlot(p)
             ? `${t('pens.plot')} · ${lots} ${t('pens.crops')}`
             : `${t('common.pen')} · ${heads} ${t('common.count')}`,
+          crop: isPlot(p),
         })
       }
     for (const x of targets) {
@@ -71,6 +72,7 @@ export default function Log({ s }: PageProps) {
             s.cropTypes.find((c) => c.id === x.row.cropTypeId),
             s.farm.language,
           ),
+          crop: true,
         })
       else if (x.type === 'batch')
         out.push({
@@ -89,6 +91,7 @@ export default function Log({ s }: PageProps) {
             s.cropTypes.find((c) => c.id === x.row.cropTypeId),
             s.farm.language,
           ),
+          crop: true,
         })
       else out.push({ type: 'animal', id: x.row.id, name: x.row.tagNo, sub: t(`species.${x.row.species}`) })
     }
@@ -172,6 +175,18 @@ export default function Log({ s }: PageProps) {
         <>
           <h2>{mode === 'feed' ? (animals ? t('log.pickTarget') : t('log.pickPlot')) : t('log.whichOne')}</h2>
           {picks.length === 0 && <Empty text={animals ? t('log.noTargets') : t('log.noCrops')} />}
+          {/* On a farm that keeps both, the animals are fed and the crops get inputs: two lists
+              under two questions, so a grove is never offered as something to feed. */}
+          {mode === 'feed' && animals && crops && picks.some((p) => !p.crop) && picks.some((p) => p.crop) && (
+            <TargetList
+              items={picks.filter((p) => !p.crop)}
+              onPick={pick}
+              done={(p) => loggedToday.has(`${p.type}:${p.id}:${sess}`)}
+            />
+          )}
+          {mode === 'feed' && animals && crops && picks.some((p) => !p.crop) && picks.some((p) => p.crop) && (
+            <h2>{t('log.pickPlot')}</h2>
+          )}
           {/* "Recent" used to be a card of rows repeating the pens the full list shows right
               below it. As chips it costs one line, and the animals start a card sooner. */}
           {recent.length > 0 && (
@@ -179,7 +194,7 @@ export default function Log({ s }: PageProps) {
               <span className="label">{t('log.recent')}</span>
               <div className="chips">
                 {recent.map((p) => {
-                  const ok = loggedToday.has(`${p.type}:${p.id}:${sess}`)
+                  const ok = !p.crop && loggedToday.has(`${p.type}:${p.id}:${sess}`)
                   return (
                     <button
                       key={`${p.type}:${p.id}`}
@@ -197,9 +212,12 @@ export default function Log({ s }: PageProps) {
           )}
           {picks.length > 0 && (
             <TargetList
-              items={picks}
+              items={
+                mode === 'feed' && animals && crops && picks.some((p) => !p.crop) ? picks.filter((p) => p.crop) : picks
+              }
               onPick={pick}
-              done={(p) => mode === 'feed' && loggedToday.has(`${p.type}:${p.id}:${sess}`)}
+              // A session tick belongs to a feeding; an application has no session.
+              done={(p) => mode === 'feed' && !p.crop && loggedToday.has(`${p.type}:${p.id}:${sess}`)}
             />
           )}
         </>
@@ -211,7 +229,7 @@ export default function Log({ s }: PageProps) {
           target={chosen}
           next={next}
           onDone={(goNext) => {
-            toast(t('log.feedDone'))
+            toast(t(chosen.crop ? 'log.inputDone' : 'log.feedDone'))
             clearTarget(goNext ? (next ?? null) : null)
           }}
           onCancel={() => clearTarget(null)}

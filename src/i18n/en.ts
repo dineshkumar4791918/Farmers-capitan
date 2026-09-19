@@ -231,6 +231,7 @@ export const en = {
     sampleSize: 'Birds weighed',
     noTargets: 'No animals or batches yet.',
     feedDone: 'Feed logged.',
+    inputDone: 'Input logged.',
     grownPriced: 'Priced at what it cost to grow',
   },
   exit: {

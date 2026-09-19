@@ -242,6 +242,7 @@ export const ta: Translation = {
     sampleSize: 'எடை பார்த்த பறவைகள்',
     noTargets: 'கால்நடை அல்லது தொகுதி இல்லை.',
     feedDone: 'தீவனம் பதிவானது.',
+    inputDone: 'இடுபொருள் பதிவானது.',
     grownPriced: 'வளர்த்த செலவில் விலையிடப்படும்',
   },
   exit: {

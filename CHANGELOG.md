@@ -48,8 +48,12 @@ moves the Unreleased section under a new version and tags it.
   or change the ways any crop is sold in Settings.
 - The Log screen offers a crop its inputs and an animal its feeds, never the
   other way round: urea is not on a goat's list, nor maize on a groundnut
-  lot's. The crop's picker is labelled Input, and a farm with no input yet is
-  told to add one rather than a feed.
+  lot's or a grove's. On a farm that keeps both, the screen asks two
+  questions, "Who is being fed?" over the animals and "Which plot or crop?"
+  over the plots, seasons and groves, so a grove is never offered as something
+  to feed. A crop's form has no morning, noon or evening, its picker is
+  labelled Input, and a farm with no input yet is told to add one rather than
+  a feed.
 - A season counted in plants can now have plants set into the gaps: "Plants
   added" beside "Plants lost" on the crop's page, with what the seedlings cost,
   which joins the planting cost. The page reads "200 plants · 20 lost · 20

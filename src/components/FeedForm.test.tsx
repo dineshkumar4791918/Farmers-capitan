@@ -84,6 +84,32 @@ describe('FeedForm', () => {
     expect(names('Input')).toEqual(['Urea'])
   })
 
+  it('treats a grove as a crop: inputs only, and no feeding session', () => {
+    const urea = { id: 'in-urea', farmId: FARM.id, name: 'Urea', unit: 'kg' as const, category: 'fertilizer' as const }
+    const grove = {
+      id: 'grove-1',
+      farmId: FARM.id,
+      name: 'Thottam',
+      species: 'crop' as const,
+      kind: 'grove' as const,
+      entryDate: TODAY,
+      initialCount: 60,
+      purchasePrice: 0,
+      status: 'active' as const,
+    }
+    renderForm({
+      s: snapshot({ feedItems: [MAIZE, HAY, urea], batches: [grove] }),
+      target: { type: 'batch', id: 'grove-1', name: 'Thottam' },
+    })
+    expect(
+      within(screen.getByLabelText('Input'))
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Urea'])
+    expect(screen.queryByLabelText('Session')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Date')).toBeInTheDocument()
+  })
+
   it('tells a crop with no inputs yet to add one, not a feed', () => {
     const lot = {
       id: 'lot-1',

@@ -7,7 +7,7 @@ import { isGrownItem } from '../calc/fodder'
 import { dryEquivalentKg, isRation, rationCost, rationLogCost } from '../calc/ration'
 import { db } from '../db/db'
 import { findDuplicateFeed, saveFeedLog } from '../db/logs'
-import { categoryOf, isCropLot, isTree, type FeedLog, type Session, type TargetType } from '../db/types'
+import { categoryOf, isCropBatch, isTree, type FeedLog, type Session, type TargetType } from '../db/types'
 import { useBusy } from '../hooks/useBusy'
 import { money, num } from '../lib/format'
 import { OwnerOnly } from './OwnerOnly'
@@ -19,6 +19,8 @@ export interface FeedTarget {
   id: string
   name: string
   sub?: string
+  /** A season, a grove, a tagged tree or a plot: takes inputs, not feed, and has no feeding session. */
+  crop?: boolean
 }
 
 export function defaultSession(): Session {
@@ -63,7 +65,7 @@ export function FeedForm({
   // tree or a plot gets the inputs, everything else the feeds — and an entry being corrected
   // keeps its item whichever list it is on.
   const forCrop = useMemo(() => {
-    if (target.type === 'batch') return isCropLot(s.batches.find((b) => b.id === target.id) ?? {})
+    if (target.type === 'batch') return isCropBatch(s.batches.find((b) => b.id === target.id) ?? {})
     if (target.type === 'animal') return isTree(s.animals.find((a) => a.id === target.id) ?? {})
     return s.pens.find((p) => p.id === target.id)?.kind === 'plot'
   }, [s, target])
@@ -182,16 +184,25 @@ export function FeedForm({
         </Field>
       </div>
       <div className="field-row">
-        <Field label={t('log.session')}>
-          <Select
-            value={session}
-            onChange={(e) => {
-              setSession(e.target.value as Session)
-              setDup(null)
-            }}
-            options={(['morning', 'noon', 'evening'] as Session[]).map((x) => ({ value: x, label: t(`session.${x}`) }))}
-          />
-        </Field>
+        {/* An application is not a feeding session: a crop's form keeps the date alone, and the
+            row is stored with the session the form would have chosen. */}
+        {forCrop ? (
+          <div />
+        ) : (
+          <Field label={t('log.session')}>
+            <Select
+              value={session}
+              onChange={(e) => {
+                setSession(e.target.value as Session)
+                setDup(null)
+              }}
+              options={(['morning', 'noon', 'evening'] as Session[]).map((x) => ({
+                value: x,
+                label: t(`session.${x}`),
+              }))}
+            />
+          </Field>
+        )}
         <Field label={t('common.date')}>
           <Input
             type="date"
