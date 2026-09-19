@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +7,7 @@ import { saveFeedLog } from '../db/logs'
 import type { FeedLog } from '../db/types'
 import { money } from '../lib/format'
 import { setRole } from '../sync/role'
-import { FARM, MAIZE, snapshot, TODAY } from '../test/fixtures'
+import { FARM, HAY, MAIZE, snapshot, TODAY } from '../test/fixtures'
 
 // The form's only database call. Everything else it uses (duplicate check, costing) is pure.
 vi.mock('../db/logs', async (importOriginal) => ({
@@ -46,6 +46,61 @@ afterEach(() => {
 })
 
 describe('FeedForm', () => {
+  it('offers a goat the feeds and a crop the inputs, never the other way round', async () => {
+    const urea = { id: 'in-urea', farmId: FARM.id, name: 'Urea', unit: 'kg' as const, category: 'fertilizer' as const }
+    const lot = {
+      id: 'lot-1',
+      farmId: FARM.id,
+      name: 'Groundnut',
+      species: 'crop' as const,
+      kind: 'crop' as const,
+      entryDate: TODAY,
+      initialCount: 1,
+      purchasePrice: 0,
+      status: 'active' as const,
+    }
+    const s = snapshot({ feedItems: [MAIZE, HAY, urea], batches: [lot] })
+    const { unmount } = render(
+      <MemoryRouter>
+        <FeedForm s={s} target={GOAT} onDone={vi.fn()} onCancel={vi.fn()} />
+      </MemoryRouter>,
+    )
+    const names = (label: string) =>
+      within(screen.getByLabelText(label))
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+    expect(names('Feed')).toEqual(['Maize', 'Hay'])
+    unmount()
+    render(
+      <MemoryRouter>
+        <FeedForm
+          s={s}
+          target={{ type: 'batch', id: 'lot-1', name: 'Groundnut' }}
+          onDone={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+    expect(names('Input')).toEqual(['Urea'])
+  })
+
+  it('tells a crop with no inputs yet to add one, not a feed', () => {
+    const lot = {
+      id: 'lot-1',
+      farmId: FARM.id,
+      name: 'Groundnut',
+      species: 'crop' as const,
+      kind: 'crop' as const,
+      entryDate: TODAY,
+      initialCount: 1,
+      purchasePrice: 0,
+      status: 'active' as const,
+    }
+    renderForm({ s: snapshot({ batches: [lot] }), target: { type: 'batch', id: 'lot-1', name: 'Groundnut' } })
+    expect(screen.getByText(/Add an input first/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add input' })).toBeInTheDocument()
+  })
+
   it("labels the quantity with the selected item's unit", async () => {
     renderForm()
     expect(screen.getByLabelText('Quantity (kg)')).toBeInTheDocument()

@@ -7,7 +7,7 @@ import { isGrownItem } from '../calc/fodder'
 import { dryEquivalentKg, isRation, rationCost, rationLogCost } from '../calc/ration'
 import { db } from '../db/db'
 import { findDuplicateFeed, saveFeedLog } from '../db/logs'
-import type { FeedLog, Session, TargetType } from '../db/types'
+import { categoryOf, isCropLot, isTree, type FeedLog, type Session, type TargetType } from '../db/types'
 import { useBusy } from '../hooks/useBusy'
 import { money, num } from '../lib/format'
 import { OwnerOnly } from './OwnerOnly'
@@ -58,9 +58,30 @@ export function FeedForm({
         .sort((a, b) => b.date.localeCompare(a.date))[0],
     [s, target],
   )
+  // A crop takes inputs and an animal takes feed (item 15): urea is not offered to a goat, nor
+  // maize to a groundnut lot. What is offered follows the target — a season, a grove, a tagged
+  // tree or a plot gets the inputs, everything else the feeds — and an entry being corrected
+  // keeps its item whichever list it is on.
+  const forCrop = useMemo(() => {
+    if (target.type === 'batch') return isCropLot(s.batches.find((b) => b.id === target.id) ?? {})
+    if (target.type === 'animal') return isTree(s.animals.find((a) => a.id === target.id) ?? {})
+    return s.pens.find((p) => p.id === target.id)?.kind === 'plot'
+  }, [s, target])
+  const items = useMemo(
+    () =>
+      s.feedItems.filter(
+        (f) => (forCrop ? categoryOf(f) !== 'feed' : categoryOf(f) === 'feed') || f.id === existing?.feedItemId,
+      ),
+    [s.feedItems, forCrop, existing],
+  )
   const [date, setDate] = useState(existing?.date ?? s.today)
   const [session, setSession] = useState<Session>(existing?.session ?? defaultSession())
-  const [itemId, setItemId] = useState(existing?.feedItemId ?? last?.feedItemId ?? s.feedItems[0]?.id ?? '')
+  const [itemId, setItemId] = useState(
+    existing?.feedItemId ??
+      (last && items.some((f) => f.id === last.feedItemId) ? last.feedItemId : undefined) ??
+      items[0]?.id ??
+      '',
+  )
   const [qty, setQty] = useState(existing ? String(existing.qty) : '')
   const [dup, setDup] = useState<{ row: FeedLog; goNext: boolean } | null>(null)
   const [busy, run] = useBusy()
@@ -109,14 +130,14 @@ export function FeedForm({
     return write(goNext)
   }
 
-  if (s.feedItems.length === 0) {
+  if (items.length === 0) {
     return (
       <div className="card">
         <p className="muted" style={{ marginTop: 0 }}>
-          {t('log.noFeedItems')}
+          {t(forCrop ? 'log.noInputs' : 'log.noFeedItems')}
         </p>
         <Link to="/feed" className="btn primary block">
-          {t('log.addFeedItem')}
+          {t(forCrop ? 'log.addInput' : 'log.addFeedItem')}
         </Link>
       </div>
     )
@@ -142,11 +163,11 @@ export function FeedForm({
         </button>
       )}
       <div className="field-row">
-        <Field label={t('log.feedItem')}>
+        <Field label={t(forCrop ? 'log.inputItem' : 'log.feedItem')}>
           <Select
             value={itemId}
             onChange={(e) => setItemId(e.target.value)}
-            options={s.feedItems.map((f) => ({ value: f.id, label: f.name }))}
+            options={items.map((f) => ({ value: f.id, label: f.name }))}
           />
         </Field>
         <Field label={`${t('log.qty')} (${unit})`}>

@@ -126,7 +126,7 @@ test('the groundnut season: cost per kg, break-even and profit', async ({ page }
   // Two applications of 50 kg, straight onto the crop: Rs 2,500 each.
   for (const [i, when] of [daysAgo(105), daysAgo(80)].entries()) {
     await page.goto(`/log?target=batch:${crop.split('/')[2]}`)
-    await select(page, 'Feed', { label: 'Urea' })
+    await select(page, 'Input', { label: 'Urea' })
     await fill(page, 'Quantity', '50')
     await fill(page, 'Date', when)
     await saveButton(page).click()

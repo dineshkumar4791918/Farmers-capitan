@@ -208,6 +208,8 @@ export const en = {
     saveNext: 'Save + next',
     noFeedItems: 'Add a feed item first.',
     addFeedItem: 'Add feed item',
+    noInputs: 'Add an input first: fertilizer, manure, pesticide, seed, fuel or water.',
+    addInput: 'Add input',
     cost: 'Cost',
     output: 'Milk / eggs',
     outputType: 'Output',
