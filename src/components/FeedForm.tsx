@@ -13,6 +13,7 @@ import { money, num } from '../lib/format'
 import { OwnerOnly } from './OwnerOnly'
 import { DuplicatePrompt, SheetActions } from './sheets'
 import { Field, Input, NumberInput, Select } from './ui'
+import { IconTile } from './SpeciesIcon'
 
 export interface FeedTarget {
   type: TargetType
@@ -21,6 +22,20 @@ export interface FeedTarget {
   sub?: string
   /** A season, a grove, a tagged tree or a plot: takes inputs, not feed, and has no feeding session. */
   crop?: boolean
+  /** The picture on its row and its form: a species or crop icon (docs/REDESIGN.md). */
+  icon?: string
+}
+
+/** How far one tap of the stepper moves the quantity: half a kilo or litre, one of anything counted. */
+export function stepOf(unit: string): number {
+  return unit === 'kg' || unit === 'litre' ? 0.5 : 1
+}
+
+/** The quantity after a step, never below zero, without the float noise of 0.1 + 0.2. */
+export function stepped(raw: string, by: number): string {
+  const n = parseFloat(raw)
+  const next = Math.max(0, (Number.isFinite(n) ? n : 0) + by)
+  return String(Math.round(next * 1000) / 1000)
 }
 
 export function defaultSession(): Session {
@@ -154,9 +169,12 @@ export function FeedForm({
     <>
       {/* The target name owns the row: it is what tells the worker who they are feeding, so it
           never shares the line with a button. "Same as last time" drops below it. */}
-      <div className="feed-target">
-        <div className="name">{target.name}</div>
-        {target.sub && <div className="muted small">{target.sub}</div>}
+      <div className="feed-target row">
+        {target.icon && <IconTile src={target.icon} />}
+        <div className="grow">
+          <div className="name">{target.name}</div>
+          {target.sub && <div className="muted small">{target.sub}</div>}
+        </div>
       </div>
       {!existing && last && (
         <button
@@ -169,14 +187,26 @@ export function FeedForm({
           {t('log.sameAsYesterday')}
         </button>
       )}
-      <div className="field-row">
-        <Field label={t(forCrop ? 'log.inputItem' : 'log.feedItem')}>
-          <Select
-            value={itemId}
-            onChange={(e) => setItemId(e.target.value)}
-            options={items.map((f) => ({ value: f.id, label: f.name }))}
-          />
-        </Field>
+      <Field label={t(forCrop ? 'log.inputItem' : 'log.feedItem')}>
+        <Select
+          value={itemId}
+          onChange={(e) => setItemId(e.target.value)}
+          options={items.map((f) => ({ value: f.id, label: f.name }))}
+        />
+      </Field>
+      <div className="stepper">
+        {/* A stepper around the quantity (docs/REDESIGN.md): the number stays a real input for
+            the keypad, and the buttons move it by the item's usual step. */}
+        <button
+          type="button"
+          aria-label="−"
+          onClick={() => {
+            setQty((v) => stepped(v, -stepOf(item?.unit ?? 'kg')))
+            setDup(null)
+          }}
+        >
+          −
+        </button>
         <Field label={`${t('log.qty')} (${unit})`}>
           <NumberInput
             value={qty}
@@ -187,6 +217,16 @@ export function FeedForm({
             autoFocus
           />
         </Field>
+        <button
+          type="button"
+          aria-label="+"
+          onClick={() => {
+            setQty((v) => stepped(v, stepOf(item?.unit ?? 'kg')))
+            setDup(null)
+          }}
+        >
+          +
+        </button>
       </div>
       <div className="field-row">
         {/* An application is not a feeding session: a crop's form keeps the date alone, and the

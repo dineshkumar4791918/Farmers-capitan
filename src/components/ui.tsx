@@ -233,6 +233,56 @@ export function PhotoField({
   )
 }
 
+/**
+ * A choice drawn as tiles or as a segmented control (docs/REDESIGN.md): the species of an animal
+ * as pictures, a two- or three-way question as segments. Radio inputs under the hood, inside a
+ * `.field` with the same `<span>` label as every other control, so a screen reader hears a
+ * labelled group and the browser tests find it where they find a select. With `icons` on the
+ * options the tiles are drawn; without, the segments.
+ */
+export function ChoiceField<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+  hint,
+  error,
+  name,
+}: {
+  label: string
+  value: T
+  onChange: (v: T) => void
+  options: { value: T; label: string; icon?: string }[]
+  hint?: string
+  error?: string
+  name?: string
+}) {
+  const group = useMemo(() => name ?? `choice-${Math.random().toString(36).slice(2, 8)}`, [name])
+  const tiles = options.some((o) => o.icon)
+  return (
+    <div className="field choice" role="radiogroup" aria-label={label}>
+      <span>{label}</span>
+      <div className={tiles ? 'choice-tiles' : 'seg-choice'}>
+        {options.map((o) => (
+          <label key={o.value} className={o.value === value ? 'on' : ''}>
+            <input
+              type="radio"
+              name={group}
+              value={o.value}
+              checked={o.value === value}
+              onChange={() => onChange(o.value)}
+            />
+            {o.icon && <img src={o.icon} alt="" width={32} height={32} />}
+            <span>{o.label}</span>
+          </label>
+        ))}
+      </div>
+      {hint && !error && <div className="hint">{hint}</div>}
+      {error && <div className="err">{error}</div>}
+    </div>
+  )
+}
+
 export function Select({
   options,
   ...rest

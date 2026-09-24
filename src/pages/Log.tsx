@@ -19,6 +19,9 @@ import { cropTypeName } from '../calc/crop'
 import { isCropBatch, isTree, keepsAnimals, keepsCrops } from '../db/types'
 import { useToast } from '../hooks/useToast'
 import { useSyncStatus } from '../sync/useSync'
+import { cropIcon, speciesIcon } from '../components/SpeciesIcon'
+import { IconTile } from '../components/SpeciesIcon'
+import type { Species } from '../db/types'
 
 type Pick = FeedTarget
 type Mode = 'feed' | 'output' | 'health' | 'today'
@@ -50,6 +53,17 @@ export default function Log({ s }: PageProps) {
         // A plot is described by the crops standing on it, not by a head count of plants: an
         // area-counted lot counts as one plant, which would read "1 nos" and mean nothing.
         const lots = members.filter((m) => m.type === 'batch' && isCropBatch(m.row)).length
+        // The pen's picture is what mostly lives in it; a plot's is its first crop.
+        const first = members[0]
+        const icon = isPlot(p)
+          ? cropIcon(
+              first && first.type === 'batch'
+                ? s.cropTypes.find((c) => c.id === first.row.cropTypeId)
+                : first && first.type === 'animal'
+                  ? s.cropTypes.find((c) => c.id === first.row.cropTypeId)
+                  : undefined,
+            )
+          : speciesIcon((first?.row.species as Species | undefined) ?? 'goat')
         out.push({
           type: 'pen',
           id: p.id,
@@ -58,6 +72,7 @@ export default function Log({ s }: PageProps) {
             ? `${t('pens.plot')} · ${lots} ${t('pens.crops')}`
             : `${t('common.pen')} · ${heads} ${t('common.count')}`,
           crop: isPlot(p),
+          icon,
         })
       }
     for (const x of targets) {
@@ -73,6 +88,7 @@ export default function Log({ s }: PageProps) {
             s.farm.language,
           ),
           crop: true,
+          icon: cropIcon(s.cropTypes.find((c) => c.id === x.row.cropTypeId)),
         })
       else if (x.type === 'batch')
         out.push({
@@ -80,6 +96,7 @@ export default function Log({ s }: PageProps) {
           id: x.row.id,
           name: x.row.name,
           sub: `${t(`species.${x.row.species}`)} · ${headsNow(s, x)} ${t('common.count')}`,
+          icon: speciesIcon(x.row.species),
         })
       else if (x.type === 'animal' && isTree(x.row))
         // A tagged palm is described by its crop, not by the word "tree" (item 16).
@@ -92,8 +109,16 @@ export default function Log({ s }: PageProps) {
             s.farm.language,
           ),
           crop: true,
+          icon: cropIcon(s.cropTypes.find((c) => c.id === x.row.cropTypeId)),
         })
-      else out.push({ type: 'animal', id: x.row.id, name: x.row.tagNo, sub: t(`species.${x.row.species}`) })
+      else
+        out.push({
+          type: 'animal',
+          id: x.row.id,
+          name: x.row.tagNo,
+          sub: t(`species.${x.row.species}`),
+          icon: speciesIcon(x.row.species),
+        })
     }
     return out
   }, [s, targets, mode, t])
@@ -246,21 +271,37 @@ export default function Log({ s }: PageProps) {
   )
 }
 
+/**
+ * Step one of the log (docs/REDESIGN.md): every pen and animal, the ones already fed this
+ * session ticked and greyed, and the first one still to feed marked as next.
+ */
 function TargetList({ items, onPick, done }: { items: Pick[]; onPick: (p: Pick) => void; done: (p: Pick) => boolean }) {
+  const { t } = useTranslation()
+  const next = items.find((p) => !done(p))
   return (
     <div className="card pad0">
       <ul className="list">
-        {items.map((p) => (
-          <li key={`${p.type}:${p.id}`} className="clickable">
-            <RowBody onClick={() => onPick(p)}>
-              <div className="grow">
-                <div className="title">{p.name}</div>
-                <div className="meta">{p.sub}</div>
-              </div>
-              {done(p) && <span className="pill ok">✓</span>}
-            </RowBody>
-          </li>
-        ))}
+        {items.map((p) => {
+          const fed = done(p)
+          return (
+            <li key={`${p.type}:${p.id}`} className={'clickable' + (p === next ? ' next' : '')}>
+              <RowBody onClick={() => onPick(p)}>
+                {p.icon && <IconTile src={p.icon} done={fed} />}
+                <div className="grow">
+                  <div className="title">{p.name}</div>
+                  <div className="meta">{p.sub}</div>
+                </div>
+                {fed ? (
+                  <span className="pill ok">✓ {t('home.markFed')}</span>
+                ) : p === next ? (
+                  <span className="pill info">{t('common.next')}</span>
+                ) : (
+                  <span className="muted">›</span>
+                )}
+              </RowBody>
+            </li>
+          )
+        })}
       </ul>
     </div>
   )

@@ -44,8 +44,19 @@ export function field(root: Root, label: string | RegExp): Locator {
 export async function fill(root: Root, label: string | RegExp, value: string): Promise<void> {
   await field(root, label).fill(value)
 }
+/**
+ * Picks an option: from the `<select>` of the field, or, where the redesign draws the question as
+ * tiles or segments (ChoiceField in src/components/ui.tsx), by tapping the radio with that value
+ * or that label.
+ */
 export async function select(root: Root, label: string | RegExp, value: string | { label: string }): Promise<void> {
-  await root.locator('label.field', { hasText: label }).first().locator('select').selectOption(value)
+  const f = root.locator('.field', { hasText: label }).first()
+  if (await f.locator('select').count()) return f.locator('select').selectOption(value)
+  const choice =
+    typeof value === 'string'
+      ? f.locator(`input[type=radio][value="${value}"]`)
+      : f.locator('label', { hasText: value.label }).first()
+  await choice.click({ force: true })
 }
 export const sheet = (page: Page): Locator => page.locator('.sheet')
 export const saveButton = (root: Root): Locator => root.getByRole('button', { name: 'Save', exact: true })
