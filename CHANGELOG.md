@@ -70,8 +70,36 @@ moves the Unreleased section under a new version and tags it.
   which is the number that says whether to plant more.
 - Workers cut grass and log the feed and never see a rupee; their phones hold
   no costs, so there is nothing to price.
-- Cloud: migrations `0011_crops.sql`, `0012_standing_crops.sql` and
-  `0013_fodder.sql` add the `crop_types` table and the new columns. Apply them
+- **Layers.** A batch can be kept for eggs. It shows its laying rate over four
+  weeks, eggs per hen, feed per dozen and whether the eggs pay for the feed,
+  in place of the growth curve and weight tiles a hen has no use for. Home
+  names a flock whose eggs are worth less than its feed.
+- **Dairy.** A cow or buffalo shows litres a day this week against the month,
+  days in milk and litres this lactation from her last calving, feed per
+  litre, whether the milk pays for the feed, and a lactation curve by week.
+  Fourteen days without a milk log reads as dry, on her page and on Home.
+- Reports rank goats by seller and by breed on profit per head, and pens by
+  gain per ₹100 of feed over the last month. Home raises a feed bought 15%
+  dearer this month than before, and deaths this month when they pile up.
+- A feed log can be marked spoiled or thrown away: it leaves the stock and
+  costs what it cost, and counts for nothing in an FCR. A feed log with a cost
+  of 0 is priced from the purchases; a worker's log the owner corrects keeps
+  its own date's price.
+- A cutting of fodder put in store is hay or silage, stock of its feed item. A
+  sale grade may say what one of it is worth in the crop's unit, and the grove
+  page then adds the year with all grades in. A grove may carry an area and
+  then shares its plot by land.
+- The server refuses a log against something the farm no longer has, and the
+  phone drops it rather than showing "?" for ever. A worker leaving a farm
+  gives up the membership on the server; the only owner cannot leave. Large
+  farms pull in pages. Changes refused during a push that died are still
+  reverted after an app restart.
+- Photos are in the backup file, and follow the farm through the cloud: one
+  photo per animal, read by every member, written by owners. A pulled row no
+  longer wipes the phone's photo.
+- Cloud: migrations `0011_crops.sql` through `0017_photos.sql` add the
+  `crop_types` table, the new columns, `leave_farm`, the paged `pull_changes`,
+  the referential checks in `push_changes` and the `photos` bucket. Apply them
   before this version reaches a phone that syncs.
 
 ## 0.2.0 - 2026-09-17

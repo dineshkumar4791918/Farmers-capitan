@@ -79,6 +79,20 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 
 29. **Fodder and the loop** (built): a crop type of shape `fodder` is grass grown to be fed, and names the feed item its cuttings go into (`crop_types.feed_item_id`, owner-only; made and named after the crop the first time one is planted if the owner picked none). It is planted as a season or as a stand, on the crop or grove form. A harvest logged **fed back** on such a lot is, on the owner's phone, a purchase of that feed item dated the day it was cut and priced at the lot's lifetime cost per kilo — planting, inputs, treatments, its own expenses and its share of shared ones, over every cutting whether fed or sold — and from then on it is ordinary feed: in stock, logged to a pen or a goat, and in every animal's feed cost, FCR, sell signal, timeline and the feed usage report at what it cost to grow. Nothing is stored for it (section 5 of DATA_MODEL, _Grown feed_): the purchases are derived every time the farm is priced, so a bill that arrives later reprices the grass already fed, and a feed log of a grown item carries no price of its own. The lot's page shows kilos cut, kilos fed and the cost per kilo as feed; the Feed screen shows grown beside bought for the item, each at its own price. Workers log cuttings and feed and never see a price: their phones hold no costs, so the derived purchases are ₹0 and nothing shows. Sync adds one non-money column (`supabase/migrations/0013_fodder.sql`).
 
+30. **Layers** (built): a batch kept for eggs (`kind: 'layer'`) shows its laying rate over four weeks of hen-days, eggs per hen since arrival, feed per dozen, and whether the eggs pay for the feed by the goat sell signal's rule; the growth-curve, weight, FCR and cost-per-kilo blocks give way to these. Home names a flock whose eggs are worth less than its feed.
+
+31. **Dairy** (built): a cow or buffalo, or any animal with milk logged, shows litres a day this week against the month, days in milk and litres this lactation from the last recorded calving, feed per litre, the same verdict, a dry flag after fourteen days without milk, and a lactation curve by week. Home names a cow costing more than her milk and one gone dry.
+
+32. **Decisions over the ledger** (built): Reports rank goats by seller and by breed on average profit per head (sold and standing alike) and pens by gain per ₹100 of feed over the last 30 days; Home raises a feed bought 15 % dearer this month than over the three before, and deaths this month when they outnumber last month's or reach three.
+
+33. **Spoilage and cost rules** (built): a feed log can be marked spoiled or thrown away (`feed_logs.wasted`): it draws the stock and charges the pen's occupants as feed would, and counts for nothing in an FCR. A log with a cost of 0 is repriced from the purchases like an unpriced one; a worker's unpriced log the owner corrects stays unpriced.
+
+34. **Crop gaps** (built): a cutting off a fodder lot put in store is hay or silage, stock of the crop's feed item from the day it was cut; a sale grade may carry what one of it is worth in the crop's unit, and with every grade convertible the grove page adds the year with all grades in; a grove may carry an area and then shares its plot by land.
+
+35. **Sync hardening** (built): the server refuses a new log against a missing or deleted target, feed item, batch or pen and the phone drops it (migration 0016); rejections carried by a failed run survive a restart; a worker leaving gives up the membership on the server and the only owner may not leave (`leave_farm`, migration 0015); a pull comes in pages with a per-table cursor (migration 0015).
+
+36. **Photos** (built): a backup file carries each photo as text and a restore brings it back; in the cloud a photo is one object per animal in the `photos` bucket, read by members and written by owners, with `animals.photo_at` saying when it last changed (migration 0017); a pulled row never wipes the phone's photo.
+
 ### Later
 
 24. Finer roles than owner and worker (for example a read-only accountant).

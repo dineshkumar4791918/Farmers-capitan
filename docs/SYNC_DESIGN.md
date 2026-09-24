@@ -74,11 +74,21 @@ Helper functions:
 
 - `my_role(p_farm_id text) returns text` – role of `auth.uid()` in the farm or
   null.
-- `pull_changes(p_farm_id text, p_since timestamptz) returns jsonb` –
+- `pull_changes(p_farm_id text, p_since timestamptz, p_limit integer, p_cursor jsonb) returns jsonb` –
   `{ "server_time": ..., "tables": { "animals": [rows...], ... } }` with rows
   where `updated_at > p_since` (including soft-deleted ones), money columns
   removed for workers, and `feed_purchases`/`expenses` omitted entirely for
-  workers. Raises if the caller is not a member.
+  workers. Raises if the caller is not a member. With `p_limit` (migration 0015) each table returns at most that many rows ordered by `(updated_at, id)`
+  and the result carries `"next": { "<table>": { "updated_at", "id" } }` for
+  every table cut short; the phone passes it back as `p_cursor` and asks again,
+  only for those tables, until `next` is empty. `server_time` is the first
+  page's, which is safe: a row that changes between pages gets a later
+  `updated_at` and comes next time.
+- `leave_farm(p_farm_id text) returns void` – the caller gives up their own
+  membership (migration 0015). The only owner may not: a farm with no owner
+  could never be invited to, managed or deleted again, so they delete the farm
+  instead. The phone calls it for a worker on "Leave this farm", best effort,
+  and clears itself either way; an owner signing out keeps the farm.
 - `push_changes(p_farm_id text, p_changes jsonb) returns jsonb` – input
   `{ "animals": [rows...], ... }`. For each row: upsert by id within the farm;
   a row is applied only if the incoming `client_updated_at` is newer than the
@@ -86,7 +96,11 @@ Helper functions:
   rule; the server then stamps its own `updated_at`). Workers: only the tables
   and columns in the role table above; any other table or a money column
   present in a worker's row raises `insufficient_privilege`. Returns
-  `{ "applied": n, "rejected": [ {table, id, reason} ] }`.
+  `{ "applied": n, "rejected": [ {table, id, reason} ] }`. A new log row
+  whose target, feed item, batch or pen is missing or soft-deleted in the farm
+  is rejected with `missing reference: <table>/<id>` (migration 0016,
+  `reference_missing`); edits are not checked, so a correction always lands.
+  The phone drops such a row: soft-deleted locally and no longer pending.
 - `create_farm(p_farm jsonb) returns text` – inserts the farm and an owner
   membership for the caller.
 - `invite_member(p_farm_id, p_email, p_role)` – owner only.
@@ -147,7 +161,10 @@ contract. A live round trip is verified once the owner configures Supabase.
 Where the client (`src/sync/*`, `src/db/db.ts`) departs from the section above,
 and why:
 
-- **syncState** is `{ farmId, lastPulledAt, lastPushedAt, role, userId?, dirty? }`.
+- **syncState** is `{ farmId, lastPulledAt, lastPushedAt, role, userId?, dirty?, carried? }`.
+  `carried` holds the rejections of a push that died mid-run, so a restart of
+  the app before the next run completes forgets nothing; the run that completes
+  reverts and reports them and clears it.
   There is no `pendingSince`: a row is pending when its `updatedAt` is after
   `lastPushedAt`, so the cursor alone says what is left to push. `userId` ties
   the link to the account that made it (sync runs only while that user is
@@ -291,3 +308,14 @@ and why:
   migrations alone (and runs every server test on it) and one from the snapshot, and fails on
   any difference in columns, constraints, indexes, triggers, policies, function bodies or
   grants. See docs/CLOUD.md for the rule when changing the schema.
+- **Photos** travel outside the rows (migration 0017). A photo is one object
+  per animal at `<farm id>/<animal id>` in the `photos` Storage bucket, read by
+  any member of the farm and written by its owners (policies on
+  `storage.objects` over `my_role`). The row carries `photo_at`, when the photo
+  was last set or cleared. After the rows of a run, the engine sends an owner's
+  pending photo (`photoPending`, set by the animal form) or removes the object
+  when the photo was cleared, and fetches a photo whose row version
+  (`photoAt`) is not the one this phone holds (`photoSynced`); a fetch that
+  finds nothing clears the local copy. A failure there is logged and never
+  fails the run. A pulled row keeps the phone's `photo`, `photoSynced` and
+  `photoPending`, which no pull carries.

@@ -192,6 +192,25 @@ so there is nothing here for a worker to be kept from: they push the cutting as 
 without a price and receive no purchases, as before. Apply it before a phone running this
 version syncs, or a crop type with the link is rejected with `unknown columns`.
 
+**Spoilage** (`supabase/migrations/0014_spoilage.sql`). One column, `feed_logs.wasted`: feed
+that spoiled or was thrown away. Not money; a worker writes it like any feed log.
+
+**Leaving, and pulling in pages** (`supabase/migrations/0015_leave_and_paged_pull.sql`,
+proved in `src/sync/sql.test.ts`). `leave_farm` lets a member give up their own membership,
+and refuses the only owner; `pull_changes` gains a page size and a per-table cursor, and the
+old two-argument call is unchanged. Apply it before a phone on this version syncs: the phone
+asks for pages, and a server without the new signature refuses the call.
+
+**Referential checks** (`supabase/migrations/0016_referential_checks.sql`, proved in
+`src/sync/sql.test.ts`). `push_changes` refuses a new log row whose target, feed item, batch
+or pen is missing or deleted in the farm, with reason `missing reference: <table>/<id>`; edits
+still land. The phone drops a refused row.
+
+**Photos** (`supabase/migrations/0017_photos.sql`). `animals.photo_at`, and a private Storage
+bucket `photos` with policies: any member of a farm reads its photos, only owners write them,
+paths are `<farm id>/<animal id>`. The bucket and policies are created only where the storage
+schema exists, which on Supabase it does; the PGlite tests skip them.
+
 **Crash reports** (`supabase/migrations/0009_error_reports.sql`). Off until a
 farmer switches them on in More → Privacy. `report_error()` is the only way in:
 members only, every field truncated, 20 entries a call and 100 a day per user.
@@ -297,7 +316,6 @@ Users>' where user_id = '<old id in the row>'`.
 
 ## Not included
 
-- Photos are not synced (same as file backups).
 - Fine-grained permissions beyond owner and worker (for example a
   read-only accountant) are not planned.
 - Merging two edits of the same record: the later edit replaces the earlier

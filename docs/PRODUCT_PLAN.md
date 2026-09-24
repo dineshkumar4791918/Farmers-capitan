@@ -764,90 +764,125 @@ Three reviews ran against items 1–9 after the backlog emptied. What they fixed
   downloads about 73 kB gzipped instead of 197 kB.
 - Test count 199 → 252.
 
-### Deferred (not scheduled)
+### 19. The Deferred list, built — on the feature branch
 
-Everything below is written down so it is not forgotten, not so it gets
-built. Items 1–17 are live; nothing is scheduled after them. The plan's next
-step is a week of real use by the owner and the worker, with friction noted as
-it happens, and only then is this list re-ranked. Each entry says what it is,
-why it waits, and what would bring it forward. Consolidated 2026-09-18 from the
-earlier Deferred list, the "not in scope" lines of items 9–17, the Tamil gaps
-and the owner's open chores.
+Reason: the owner asked for every deferred item (2026-09-24). The list below
+was written as things not to forget; it is now what was built, item by item,
+with the decision each one took. Migrations 0014–0017. Nothing on the list was
+dropped except what was decided against for now (platform, at the end) and the
+one performance watch item, which is not a feature.
 
-**Livestock shapes.** The crop items turned batch and animal into shapes with
-their own arithmetic (season, standing, fodder). Two livestock shapes are still
-missing:
+**Livestock shapes** (`src/calc/layers.ts`, `src/calc/dairy.ts`):
 
-- **Layers**: eggs per hen-day, feed per dozen, when a flock stops paying. The
-  egg log already exists (item 11 of the requirements); what is missing is the
-  per-hen-day figure and a verdict. Waits for a farm that keeps layers.
-- **Dairy**: milk per cow per day, lactation curve, feed cost per litre, dry-off.
-  The milk log exists; the shape does not. Waits for a farm that milks. If the
-  list is re-ranked with no new information, this pair is the first pick,
-  because it finishes the idea items 15–17 started.
+- **Layers.** A batch can be kept for eggs (`kind: 'layer'`, asked on the batch
+  form beside meat). It is read the way a dairy cow is and a broiler lot is
+  not: laying rate over four weeks of hen-days, eggs per hen since arrival,
+  feed per dozen, and whether the eggs pay for the feed by the sell signal's
+  rule (paying above 1.2×, break-even between, costing below). Home-used eggs
+  are priced at what the sold ones fetched. The batch page shows these in place
+  of the growth curve, weight, FCR and cost-per-kilo blocks, and a laying flock
+  defaults to no curve. Home names a flock whose eggs are worth less than its
+  feed. No new column: the egg log was requirements item 11.
+- **Dairy.** A cow or a buffalo, or any animal that has had milk logged, gets a
+  milk block on her page: litres a day over the last week against the last
+  four; days in milk and litres this lactation, from the last calving the app
+  recorded (a delivered breeding), else from the first milking; feed per litre
+  over the window and over her life; the same verdict; dry after fourteen days
+  without a milk log after milking, because dried off and not written down are
+  both worth a look; a lactation curve by week. Home names a cow costing more
+  than her milk and one gone dry unremarked.
 
-**Decisions on top of the ledger.** Each is a new verdict over data the app
-already holds, and each waits for enough real data to check the verdict
-against:
+**Decisions on top of the ledger** (`src/calc/decisions.ts`), none with a new
+row:
 
-- **Cull or buy-again ranking** by source and breed: which seller's goats and
-  which breed have earned their feed. Needs a few sale cycles from more than
-  one source.
-- **Ration comparison**: gain per rupee across pens on different rations.
-  Needs two pens on two rations for a month.
-- **Monthly money alerts**: feed price creep, mortality losses, an input that
-  cost more this season than last. Needs a year of purchases to compare.
+- **Cull or buy again.** Reports: goats by seller and by breed, best earners
+  first, average profit per head with sold and standing alike, gain and FCR
+  beside. A card waits for a second group, because one group is a list, not a
+  comparison.
+- **Ration comparison.** Reports: gain per ₹100 of feed by pen over the last 30
+  days, off the sell signal's own gain and feed, with what each pen was fed
+  most of.
+- **Monthly money alerts.** Home, Worth a look: a feed bought 15 % dearer this
+  month than over the three months before; deaths this month when they
+  outnumber last month's or reach three, with the purchase value they took.
 
-**Rations** (follow-ons to item 9, decided after real use):
+**Rations:**
 
-- **Cost rules.** Editing a recipe changes past logs' dry kg and stock but not
-  their cost; an owner's ration log before its grain was bought stays at cost
-  0; an owner correcting a worker's log re-prices it at today's average. Each
-  is a defensible rule and none has been tested by a real correction yet.
-- **Preparation batches and spoilage.** A ration is assumed used the day it is
-  logged; a soaked batch that went off is not recorded anywhere. Waits for it
-  to happen.
+- **Cost rules, settled.** A log stamped with a cost of 0 is priced from the
+  purchases like an unpriced one, so buying the grain next week prices last
+  week's feed. A worker's unpriced log the owner corrects stays unpriced, so it
+  keeps being priced as of its own date, not at today's average. Editing a
+  recipe still moves past logs' dry kg and stock and not their cost, because
+  the cost they carry is what was paid.
+- **Spoilage.** A feed log can be marked spoiled or thrown away
+  (`feed_logs.wasted`, migration 0014). It draws the stock and lands its cost
+  on the pen's occupants as the feed would have, and counts for nothing in the
+  kilos an animal is judged on. Preparation batches were not built as rows:
+  what mattered was that a batch gone off had nowhere to go, and now it has.
 
-**Crops** (the "not in scope" lines of items 15–17, kept out on purpose):
+**Crops:**
 
-- **Unit conversions** between grades: nuts to copra kg, bags to kg. Copra is
-  reported beside the nuts and never inside them; a conversion factor would
-  make a combined figure possible and would also make it wrong whenever the
-  factor is. Waits for someone to need the combined figure.
-- **Intercropping**: banana, fodder or cocoa under the palms sharing the
-  grove's water and labour. The plot-sharing split already fits it (two lots on
-  one plot share by area, a grove by palms); what is missing is a rule for
-  sharing between a grove and a season on the same plot, which today falls to
-  head count against acres. Waits for the owner to plant under the palms.
-- **Per-plant tracking of a season crop**, and reports beyond the cash-flow
-  and profit ranking.
-- **Fodder sold off the farm** as its own case (today it is a season crop sold
-  as any other, and item 17 prices it the same way), and **silage and hay** as
-  stock states distinct from fresh grass.
+- **Unit conversions between grades.** A grade in another unit may carry what
+  one of it is worth in the crop's unit (a kilo of copra from about five nuts).
+  With every grade convertible the grove page adds the year in nuts, all grades
+  in; the yield and the cost per nut stay nuts alone; without a factor nothing
+  is guessed.
+- **Intercropping.** A grove may carry an area. With one it shares its plot by
+  land, as a season does, so a banana or fodder planting under the palms and
+  the grove above it split the water by the land each takes rather than by
+  plants against palms. Without one it shares by palms, as before.
+- **Silage and hay.** A cutting off a fodder lot put in store is stock of the
+  crop's feed item from the day it was cut, priced like one fed back; the
+  harvest sheet on a fodder lot says "In store (hay, silage)". Fodder sold off
+  the farm needed nothing: it was a season sold as any other and priced the
+  same way already. Per-plant tracking of a season stays out: tagging brinjal
+  plants is not a thing a farmer does.
 
 **Sync and server:**
 
-- **Server-side referential checks** (hardening #1). A worker's log against a
-  pen, animal or feed item deleted meanwhile lands and shows as "?"; a log
-  against a deleted ration is priced 0 and left out of the feed-usage report.
-  Likely once pens get deleted while a worker is offline; the client survives
-  it, so it waits for it to happen.
-- **Persist carried push rejections across app restarts**; the **last-owner
-  rule** (an owner cannot leave a farm with no owner); **chunked pull** for
-  very large farms. None has been needed on the real farm.
+- **Referential checks** (migration 0016). A new log row whose target, feed
+  item, batch or pen is missing or deleted in the farm is refused with
+  'missing reference: <table>/<id>', and the phone that sent it drops it:
+  soft-deleted locally, no longer pending, counted among the refused changes
+  on the Cloud screen. Edits are not checked, so a correction always lands.
+- **Carried rejections survive a restart** (`syncState.carried`).
+- **A worker leaves for real** (`leave_farm`, migration 0015): the membership
+  goes with the phone's copy. The **last-owner rule** lives there: the only
+  owner of a farm may not leave it; they delete the farm instead. An owner
+  signing out of a phone keeps the farm.
+- **A pull comes in pages** (migration 0015): `pull_changes` takes a page size
+  and a per-table cursor and says where each table cut short continues; the
+  phone asks page by page, only for the tables that continue.
+- **Photos** (migration 0017): a backup file carries each photo as text beside
+  the row; in the cloud a photo is one object per animal in a Storage bucket,
+  read by any member and written by owners, and the row carries only when the
+  photo last changed. The engine sends an owner's pending photo after the
+  rows, fetches what it is owed and clears a copy the owner removed; a failure
+  there never fails the run. A pulled row no longer wipes the phone's photo,
+  which it did before on a linked farm.
+
+**Tamil.** The three gaps the list named (built-in schedule names, built-in
+curve names, the chart's month labels) were already translated in the code
+when the list was consolidated; the status was stale. Closed by reading.
+
+Two decisions worth recording.
+
+1. **A shape's verdict is the sell signal's rule, three times.** Goats, hens and
+   cows are all judged on what they gave against what they ate over a window,
+   paying above 1.2×, costing below 1×. One rule the farmer already knows,
+   rather than three thresholds to learn.
+2. **A refused log is dropped, not kept.** The alternative, keeping a row about
+   something the farm no longer has on the one phone that wrote it, showed
+   "?" for ever and was never worth keeping. The Cloud screen still counts it.
+
+### Deferred (not scheduled)
+
 - **The last lifetime scan.** Feed stock is streamed off the feed indexes
   rather than held in memory, but it still reads every feed log: 98 ms on the
   three-year farm of `src/db/scale.test.ts`. It holds no rows and never blocks
-  a tap, and it is the next thing to watch. Item 17 added a second scan of the
-  same shape for fed-back cuttings, on the output-log index, which is far
-  smaller.
-- **Photos in backups and cloud.** Photos are on the phone only.
-
-**Tamil.** Still English for a Tamil reader, and not scheduled: the built-in
-health schedule names (PPR, Enterotoxaemia, Deworming, FMD), the built-in
-growth curve names (Cobb 500, Generic broiler), and the month labels on the
-reports chart. Each is a translation of a fixed list rather than a feature;
-they wait for the Tamil reader who trips on one.
+  a tap, and it is the next thing to watch. An incremental total kept by the
+  write hooks would close it, at the risk of drifting from the logs; not worth
+  the risk at 98 ms.
 
 **Platform, decided against for now:** a Play Store build (the app is
 installed from the browser as a web app); a paid tier, analytics, a custom
@@ -856,7 +891,7 @@ repository, see the production review below).
 
 **Open on the owner's side**, not features but not done:
 
-- Cut a release: items 15–17 are all under Unreleased at 0.2.0
+- Cut a release: items 15–19 are all under Unreleased at 0.2.0
   (`npm run release -- minor` makes v0.3.0). Push the v0.2.0 tag from a machine
   that can push tags; the build environment's proxy cannot.
 - Item 5: watch one person who has never seen the app set up a farm and log a
@@ -908,7 +943,13 @@ Settled on 2026-09-17, in this order:
    only function an anonymous caller can execute. `0011_crops.sql` and
    `0012_standing_crops.sql` were both applied on 2026-09-18, each ahead of its
    branch reaching main, which is the order the runbook asks for; `0013_fodder.sql`
-   (one column, `crop_types.feed_item_id`) followed the same day, the same way. Checked on the
+   (one column, `crop_types.feed_item_id`) followed the same day, the same way.
+   `0014_spoilage.sql` to `0017_photos.sql` (item 19) were applied on
+   2026-09-24, ahead of the branch reaching main, and checked on the project:
+   `feed_logs.wasted` and `animals.photo_at` are there, `leave_farm`, the
+   four-argument `pull_changes` and `reference_missing` exist, the `photos`
+   bucket is private with its four policies, and `ping` is still the only
+   function a signed-out caller can execute. Checked on the
    project rather than assumed: `crop_types` has row-level security, four owner
    policies, its update trigger and no grant to `anon`; `sync_tables()` returns
    fifteen tables including it; it is not worker-writable; and every new column
