@@ -105,6 +105,9 @@ export const en = {
     deaths_other: '{{count}} deaths since yesterday',
     feedLow: 'Feed running out',
     worthLook: 'Worth a look',
+    feedPriceUp: '{{name}} costs {{pct}}% more this month',
+    deathsMonth_one: '{{count}} death this month',
+    deathsMonth_other: '{{count}} deaths this month',
     hideMoney: 'Hide money',
     showMoney: 'Show money',
   },
@@ -454,6 +457,17 @@ export const en = {
     exported: 'File ready.',
     noData: 'No data for this period.',
     cashHint: 'Cash basis: purchases, feed bought, health and expenses on the day paid; sales on the day sold.',
+    bySource: 'Goats by seller',
+    byBreed: 'Goats by breed',
+    groupUnknown: 'Not recorded',
+    groupHint:
+      'Average profit per head, sold and standing alike. Buy again from the top; think twice about the bottom.',
+    head: 'head',
+    adgShort: 'gain',
+    gainPerRupee: 'Gain per ₹100 of feed, by pen',
+    gainPerRupeeHint:
+      'Last 30 days: kilos gained by the goats in each pen against the feed they were given, with what they were fed most of.',
+    kgPer100: '{{kg}} kg / ₹100',
     // Twelve short month names, space separated, for the cash-flow chart's axis (src/pages/Reports.tsx).
     monthsShort: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec',
   },

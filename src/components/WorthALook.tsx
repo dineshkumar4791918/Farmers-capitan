@@ -1,5 +1,8 @@
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { moneyAlerts } from '../calc/decisions'
+import { num } from '../lib/format'
 import type { TargetSummary } from '../calc/summary'
 import { useFullSnapshot, useFullSummary } from '../hooks/useSnapshot'
 import { useDeferred } from '../hooks/useDeferred'
@@ -38,12 +41,14 @@ export function WorthALook({ hidden }: { hidden: boolean }) {
   const f = useFullSummary(!!full)
   const batches = useWatchBatches(full ?? undefined, f)
   const costing = useCostingLines(full ?? undefined, f)
+  // Feed bought dearer this month, deaths piling up: the money that moved (Deferred: monthly money alerts).
+  const alerts = useMemo(() => (full && owner ? moneyAlerts(full) : []), [full, owner])
   if (!full || !f) return null
   // Money rows are the owner's; a worker's phone never receives the prices behind them.
   const worst = owner && f.worst && f.worst.profitAfter < 0 ? f.worst : undefined
   const best = owner && f.best && f.best.profitAfter > 0 ? f.best : undefined
   const money = owner ? costing : []
-  if (batches.length === 0 && money.length === 0 && !worst && !best) return null
+  if (batches.length === 0 && money.length === 0 && !worst && !best && alerts.length === 0) return null
   const link = (x: TargetSummary) => (x.type === 'animal' ? `/animals/${x.id}` : `/batches/${x.id}`)
   const perfRow = (x: TargetSummary, label: string) => (
     <li className="clickable" key={label}>
@@ -70,6 +75,25 @@ export function WorthALook({ hidden }: { hidden: boolean }) {
         {money.map((line) => (
           <CostingRow key={line.species} line={line} />
         ))}
+        {alerts.map((a) =>
+          a.kind === 'feedPrice' ? (
+            <li key={`price:${a.itemId}`}>
+              <Link to="/feed" className="grow row between">
+                <span className="title neg">{t('home.feedPriceUp', { name: a.name, pct: num(a.pct, 0) })}</span>
+                <span className="muted">›</span>
+              </Link>
+            </li>
+          ) : (
+            <li key="deaths">
+              <Link to="/reports" className="grow row between">
+                <span className="title neg">{t('home.deathsMonth', { count: a.count })}</span>
+                <span className="amt">
+                  <HomeMoney v={-a.value} sign hidden={hidden} />
+                </span>
+              </Link>
+            </li>
+          ),
+        )}
         {worst && perfRow(worst, t('home.worst'))}
         {best && perfRow(best, t('home.best'))}
       </ul>

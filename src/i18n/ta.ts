@@ -114,6 +114,9 @@ export const ta: Translation = {
     deaths_other: 'நேற்றிலிருந்து {{count}} இறப்புகள்',
     feedLow: 'தீவனம் தீரப்போகிறது',
     worthLook: 'கவனிக்க வேண்டியவை',
+    feedPriceUp: '{{name}} இந்த மாதம் {{pct}}% விலை அதிகம்',
+    deathsMonth_one: 'இந்த மாதம் {{count}} இறப்பு',
+    deathsMonth_other: 'இந்த மாதம் {{count}} இறப்புகள்',
     hideMoney: 'பணத்தை மறை',
     showMoney: 'பணத்தைக் காட்டு',
   },
@@ -471,6 +474,17 @@ export const ta: Translation = {
     cashHint: 'பண அடிப்படை: வாங்கியது, தீவனம், மருத்துவம், செலவு கொடுத்த நாளில்; விற்பனை விற்ற நாளில்.',
     // Twelve short month names for the cash-flow axis. No trailing stops: every glyph costs width
     // on a 320-unit axis, and the chart drops whole labels rather than clip them (components/charts.tsx).
+    bySource: 'விற்றவர் வாரியாக ஆடுகள்',
+    byBreed: 'இனம் வாரியாக ஆடுகள்',
+    groupUnknown: 'பதிவில்லை',
+    groupHint:
+      'விற்றது, இருப்பது இரண்டும் சேர்த்து தலைக்கு சராசரி லாபம். மேலிருப்பவரிடம் மீண்டும் வாங்கலாம்; கீழிருப்பவரை யோசிக்கவும்.',
+    head: 'தலை',
+    adgShort: 'வளர்ச்சி',
+    gainPerRupee: 'கொட்டகை வாரியாக ₹100 தீவனத்திற்கு வளர்ச்சி',
+    gainPerRupeeHint:
+      'கடந்த 30 நாட்கள்: ஒவ்வொரு கொட்டகையின் ஆடுகள் கொடுத்த தீவனத்திற்கு எத்தனை கிலோ வளர்ந்தன, அதிகம் கொடுத்த தீவனத்துடன்.',
+    kgPer100: '{{kg}} kg / ₹100',
     monthsShort: 'ஜன பிப் மார் ஏப் மே ஜூன் ஜூலை ஆக செப் அக் நவ டிச',
   },
   cloud: {

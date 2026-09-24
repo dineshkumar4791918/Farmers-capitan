@@ -8,6 +8,8 @@ import { FullPage } from '../components/FullPage'
 import { Chips, Money, PageHead, RowBody, Tile } from '../components/ui'
 import { PairedBars } from '../components/charts'
 import { feedUsage, lastMonths, monthlyCashFlow, outputTotals, periodFrom } from '../calc/reports'
+import { gainPerRupeeByPen, rankByGroup } from '../calc/decisions'
+import { useSellSignals } from '../components/SellSignal'
 import { money, num } from '../lib/format'
 import { unitLabel } from '../lib/units'
 import { rupees, toCsv, type CsvRow } from '../lib/csv'
@@ -53,6 +55,11 @@ function ReportsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
     cost: 0,
   })
   // Feed used includes the farm's own grass at what it cost to grow (item 17).
+  const signals = useSellSignals(s, f)
+  // Cull or buy again, and which pen's ration pays (Deferred: decisions over the ledger).
+  const bySource = useMemo(() => rankByGroup(s, f.targets, 'source'), [s, f])
+  const byBreed = useMemo(() => rankByGroup(s, f.targets, 'breed'), [s, f])
+  const byPen = useMemo(() => gainPerRupeeByPen(s, signals), [s, signals])
   const usage = useMemo(
     () =>
       feedUsage(s, from, s.today, f.grownPurchases.length > 0 ? [...s.feedPurchases, ...f.grownPurchases] : undefined),
@@ -294,6 +301,61 @@ function ReportsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
         )}
       </div>
 
+      {/* A seller or a breed is judged on what its animals earned, sold and standing alike;
+          one group is a list, not a comparison, so the card waits for a second. */}
+      {(['source', 'breed'] as const).map((by) => {
+        const rows = by === 'source' ? bySource : byBreed
+        if (rows.length < 2) return null
+        return (
+          <div className="card" key={by}>
+            <h2>{t(by === 'source' ? 'reports.bySource' : 'reports.byBreed')}</h2>
+            <ul className="timeline">
+              {rows.map((r) => (
+                <li key={r.key || '~'}>
+                  <span className="d">
+                    {r.heads} {t('reports.head')}
+                  </span>
+                  <span>
+                    {r.key || t('reports.groupUnknown')}
+                    <span className="muted">
+                      {r.avgAdgKg !== undefined ? ` · ${t('reports.adgShort')} ${num(r.avgAdgKg * 1000, 0)} g` : ''}
+                      {r.avgFcr !== undefined ? ` · ${t('detail.fcr')} ${num(r.avgFcr, 1)}` : ''}
+                    </span>
+                  </span>
+                  <span className="right">
+                    <Money v={r.avgProfit} sign />
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="hint">{t('reports.groupHint')}</p>
+          </div>
+        )
+      })}
+      {byPen.length > 0 && (
+        <div className="card">
+          <h2>{t('reports.gainPerRupee')}</h2>
+          <ul className="timeline">
+            {byPen.map((r) => (
+              <li key={r.penId}>
+                <span className="d">
+                  {r.kgPer100 !== undefined ? t('reports.kgPer100', { kg: num(r.kgPer100, 2) }) : '–'}
+                </span>
+                <span>
+                  {r.name}
+                  <span className="muted">
+                    {' '}
+                    · {r.heads} {t('reports.head')}
+                    {r.fed.length ? ` · ${r.fed.join(', ')}` : ''}
+                  </span>
+                </span>
+                <span className="right">{money(r.feedCost)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="hint">{t('reports.gainPerRupeeHint')}</p>
+        </div>
+      )}
       {usage.length > 0 && (
         <div className="card">
           <h2>{t('reports.feedUsage')}</h2>
