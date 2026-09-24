@@ -122,8 +122,14 @@ function isRevertReason(reason: string): boolean {
     reason === 'deleted' ||
     reason === 'not created by caller' ||
     reason === 'workers cannot delete' ||
-    reason === 'missing client_updated_at'
+    reason === 'missing client_updated_at' ||
+    isMissingReference(reason)
   )
+}
+
+/** A new log against something the farm no longer has (migration 0016): the server never took it, and this phone lets it go. */
+function isMissingReference(reason: string): boolean {
+  return reason.startsWith('missing reference')
 }
 
 export class SyncEngine {
@@ -252,7 +258,10 @@ export class SyncEngine {
         const filtered: PullResult = { server_time: full.server_time, tables: {} }
         for (const t of SYNC_TABLES) filtered.tables[t] = (full.tables[t] ?? []).filter((r) => only.has(key(t, r.id)))
         const again = await this.apply(farmId, filtered, runStart, pushedUpTo, revert)
-        for (const k of missing) if (!again.seen.has(k)) await this.unpend(k, runStart)
+        const dropped = new Set(
+          result.rejected.filter((r) => r.id && isMissingReference(r.reason)).map((r) => key(r.table, r.id)),
+        )
+        for (const k of missing) if (!again.seen.has(k)) await this.unpend(k, runStart, dropped.has(k))
         skipped.push(...again.skipped)
       }
       this.carried.clear()
@@ -414,13 +423,17 @@ export class SyncEngine {
     return { applied, seen, skipped }
   }
 
-  /** A rejected row the server does not have: stop pushing it (the local change is dropped). */
-  private async unpend(k: string, runStart: string): Promise<void> {
+  /**
+   * A rejected row the server does not have: stop pushing it (the local change is dropped).
+   * With `tombstone`, the row is soft-deleted here too: a log against something the farm no
+   * longer has is not worth showing against "?" on this one phone for ever.
+   */
+  private async unpend(k: string, runStart: string, tombstone = false): Promise<void> {
     const [t, id] = k.split(':') as [SyncTable, string]
     const table = this.db.table(TABLES[t].local)
     await this.db.transaction('rw', table, async (tx) => {
       markRemote(tx)
-      await table.update(id, { updatedAt: runStart })
+      await table.update(id, { updatedAt: runStart, ...(tombstone ? { deletedAt: runStart } : {}) })
     })
   }
 

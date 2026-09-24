@@ -382,6 +382,55 @@ begin
          || case when v_next = '{}'::jsonb then '{}'::jsonb else jsonb_build_object('next', v_next) end;
 end $$;
 
+-- What a new log row points at that is not there (migration 0016): the live animal, batch or
+-- pen it targets, the feed item it names, the batch it counts, the pen it moves into. Returns
+-- '<table>/<id>' for the first thing missing, null when everything is there. Only the log
+-- tables are checked, and only on insert: an edit of a row already stored must always land, or
+-- a correction could be refused for a pen deleted since. A soft-deleted row counts as missing,
+-- because the phone that wrote the log had not yet heard of the delete.
+create or replace function public.reference_missing(p_farm_id text, p_table text, p_row jsonb) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_type text;
+  v_id text;
+  v_ok boolean;
+begin
+  if not (p_table = any(array['feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'pen_moves', 'batch_events'])) then
+    return null;
+  end if;
+  if p_table = 'batch_events' then
+    v_id := p_row->>'batch_id';
+    select exists (select 1 from public.batches b where b.farm_id = p_farm_id and b.id = v_id and b.deleted_at is null) into v_ok;
+    if not v_ok then return 'batches/' || coalesce(v_id, ''); end if;
+    return null;
+  end if;
+  v_type := p_row->>'target_type';
+  v_id := p_row->>'target_id';
+  if v_type = 'animal' then
+    select exists (select 1 from public.animals a where a.farm_id = p_farm_id and a.id = v_id and a.deleted_at is null) into v_ok;
+    if not v_ok then return 'animals/' || coalesce(v_id, ''); end if;
+  elsif v_type = 'batch' then
+    select exists (select 1 from public.batches b where b.farm_id = p_farm_id and b.id = v_id and b.deleted_at is null) into v_ok;
+    if not v_ok then return 'batches/' || coalesce(v_id, ''); end if;
+  elsif v_type = 'pen' then
+    select exists (select 1 from public.pens p where p.farm_id = p_farm_id and p.id = v_id and p.deleted_at is null) into v_ok;
+    if not v_ok then return 'pens/' || coalesce(v_id, ''); end if;
+  end if;
+  if p_table = 'feed_logs' then
+    v_id := p_row->>'feed_item_id';
+    select exists (select 1 from public.feed_items f where f.farm_id = p_farm_id and f.id = v_id and f.deleted_at is null) into v_ok;
+    if not v_ok then return 'feed_items/' || coalesce(v_id, ''); end if;
+  elsif p_table = 'pen_moves' then
+    v_id := p_row->>'pen_id';
+    select exists (select 1 from public.pens p where p.farm_id = p_farm_id and p.id = v_id and p.deleted_at is null) into v_ok;
+    if not v_ok then return 'pens/' || coalesce(v_id, ''); end if;
+  end if;
+  return null;
+end $$;
+
+revoke execute on function public.reference_missing(text, text, jsonb) from anon, public;
+grant execute on function public.reference_missing(text, text, jsonb) to authenticated;
+
 -- Applies rows from the phone: { "<table>": [ {row}, ... ], ... }.
 --
 -- Each row carries its columns in snake_case plus `client_updated_at` (the phone's
@@ -405,6 +454,10 @@ end $$;
 -- A row that would take the farm past max_rows_per_farm() is rejected with reason
 -- 'farm is full' (migration 0008). Only inserts are refused; edits and deletes always
 -- apply, so a farm at the ceiling can still be corrected and cleaned up.
+--
+-- A new log row whose target, feed item, batch or pen is missing or deleted in the farm is
+-- rejected with reason 'missing reference: <table>/<id>' (migration 0016, reference_missing);
+-- the phone drops it. Edits are not checked, so a correction always lands.
 --
 -- Returns { "applied": n, "rejected": [ { "table", "id", "reason" }, ... ] }.
 create or replace function public.push_changes(p_farm_id text, p_changes jsonb) returns jsonb
@@ -431,6 +484,7 @@ declare
   -- Null until this push's first insert; counted once then, and only if there is one.
   v_rows_used bigint;
   v_rows_max bigint := public.max_rows_per_farm();
+  v_missing text;
 begin
   if v_role is null then
     raise insufficient_privilege using message = 'insufficient_privilege: not a member of this farm';
@@ -522,6 +576,12 @@ begin
           if v_rows_used is null then v_rows_used := public.farm_row_count(p_farm_id); end if;
           if v_table <> 'farms' and v_rows_used >= v_rows_max then
             v_rejected := v_rejected || jsonb_build_object('table', v_table, 'id', v_id, 'reason', 'farm is full');
+            continue;
+          end if;
+          -- A log against something the farm no longer has (migration 0016).
+          v_missing := public.reference_missing(p_farm_id, v_table, v_row);
+          if v_missing is not null then
+            v_rejected := v_rejected || jsonb_build_object('table', v_table, 'id', v_id, 'reason', 'missing reference: ' || v_missing);
             continue;
           end if;
           execute format(

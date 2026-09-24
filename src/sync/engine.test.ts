@@ -535,7 +535,7 @@ describe('sync engine against the in-memory server', () => {
     expect(await db1.syncState.count()).toBe(1)
   })
 
-  it("references broken by a delete elsewhere: the server takes the worker's logs, the owner's calculations survive, the rows show as unknown", async () => {
+  it("references broken by a delete elsewhere: the server refuses the worker's logs, the phone drops them, and an edit still lands", async () => {
     const s = server()
     const ownerDb = freshDb('dangle-owner'),
       workerDb = freshDb('dangle-worker')
@@ -591,6 +591,18 @@ describe('sync engine against the in-memory server', () => {
     await owner.api.rpc(RPC.inviteMember, { p_farm_id: 'f', p_email: WORKER.email, p_role: 'worker' })
     await worker.api.rpc(RPC.acceptInvites)
     await worker.openFarm('f', 'worker', WORKER.id)
+    // One log of the worker's against pen B lands while the pen is still there, for the edit below.
+    await workerDb.feedLogs.add({
+      id: 'fl-old',
+      farmId: 'f',
+      date: '2026-09-10',
+      session: 'morning',
+      feedItemId: 'corn',
+      qty: 2,
+      targetType: 'pen',
+      targetId: 'pen-b',
+    })
+    await worker.sync('f')
 
     // The owner deletes the ration, pen B and goat 2 (the pen while empty; the others have no UI delete today).
     await sleep(5)
@@ -651,29 +663,51 @@ describe('sync engine against the in-memory server', () => {
       penId: 'pen-b',
     })
     await workerDb.animals.update('goat', { penId: 'pen-b' }) // what savePenMove also does; not pushed by a worker
+    // And the log that was on the server before the pen went: the worker corrects it.
+    await workerDb.feedLogs.update('fl-old', { qty: 3 })
     const w = await worker.sync('f')
-    expect(w.rejected).toEqual([]) // the server has no referential checks: every row lands
-    expect(w.pushed).toBe(5)
+    // The server checks what a new log points at (migration 0016): every row against the
+    // deleted ration, goat or pen is refused and named; the edit of fl-old is not a new row and lands.
+    expect(w.rejected.map((r) => [r.id, r.reason]).sort()).toEqual(
+      [
+        ['fl-goat2', 'missing reference: animals/goat2'],
+        ['fl-pen-b', 'missing reference: pens/pen-b'],
+        ['fl-ration', 'missing reference: feed_items/ration'],
+        ['pm', 'missing reference: pens/pen-b'],
+        ['wl-goat2', 'missing reference: animals/goat2'],
+      ].sort(),
+    )
+    expect(w.pushed).toBe(1)
     expect((await workerDb.feedItems.get('ration'))!.deletedAt).toBeTruthy() // the deletes arrive with the same run
+    // The refused rows are dropped on the worker's phone: soft-deleted, no longer pending, never shown against "?".
+    for (const id of ['fl-ration', 'fl-goat2', 'fl-pen-b'])
+      expect((await workerDb.feedLogs.get(id))!.deletedAt).toBeTruthy()
+    expect((await workerDb.weightLogs.get('wl-goat2'))!.deletedAt).toBeTruthy()
+    expect((await workerDb.penMoves.get('pm'))!.deletedAt).toBeTruthy()
+    expect(await worker.countPending('f')).toBe(0)
+    expect(worker.status.rejected).toHaveLength(5)
 
     await owner.sync('f')
     const snap = await snapshotOf(ownerDb, '2026-09-16')
-    expect(snap.feedLogs.map((l) => l.id).sort()).toEqual(['fl-goat2', 'fl-pen-b', 'fl-ration'])
+    // The owner never sees a row about something the farm no longer has; the edited old log is there.
+    expect(snap.feedLogs.map((l) => l.id)).toEqual(['fl-old'])
+    expect(snap.feedLogs[0].qty).toBe(3)
+    expect(snap.weightLogs).toEqual([])
+    expect(snap.penMoves).toEqual([])
     expect(snap.feedItems.map((f) => f.id)).toEqual(['corn'])
-    // No calculation throws on the dangling ids.
+    // And nothing dangles in the calculations: goat 1 is still in pen A, fed nothing but the old log.
     const summary = computeFarm(snap)
     expect(summary).toBeTruthy()
-    expect(feedStocks(snap).find((st) => st.item.id === 'corn')!.usedQty).toBe(4) // the two corn logs; the deleted ration's draw is not charged
-    expect(feedCoster(snap)(snap.feedLogs.find((l) => l.id === 'fl-ration')!)).toBe(0) // unknown item: no price
-    expect(feedUsage(snap, '2026-09-01', '2026-09-30').map((r) => r.itemId)).toEqual(['corn']) // the ration log is left out of the report
+    const goat = allTargets(snap).find((t) => t.row.id === 'goat')!
+    expect(penOn(snap, goat, '2026-09-16')).toBe('pen-a')
+    expect(feedStocks(snap).find((st) => st.item.id === 'corn')!.usedQty).toBe(3)
+    expect(feedUsage(snap, '2026-09-01', '2026-09-30').map((r) => r.itemId)).toEqual(['corn'])
     expect(
       entriesOn(snap, '2026-09-15')
         .map((e) => e.kind)
         .sort(),
-    ).toEqual(['feed', 'feed', 'feed', 'penMove', 'weight'])
-    const goat = allTargets(snap).find((t) => t.row.id === 'goat')!
-    expect(penOn(snap, goat, '2026-09-16')).toBe('pen-b') // a pen that no longer exists: shown as no pen
-    expect(snap.pens.find((p) => p.id === penOn(snap, goat, '2026-09-16'))).toBeUndefined()
+    ).toEqual([])
+    expect(feedCoster(snap)(snap.feedLogs[0])).toBe(9000) // 3 kg at ₹30
   })
 
   it('a pulled row that fails the row schema is skipped and counted; the good rows land and the run completes (item 11)', async () => {

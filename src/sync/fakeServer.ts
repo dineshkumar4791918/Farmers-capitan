@@ -20,6 +20,7 @@ import {
   type PushRejection,
   type PushResult,
   type SyncTable,
+  type PushRow,
 } from './contract'
 import type { SyncApi } from './engine'
 import { omit } from '../lib/omit'
@@ -318,6 +319,28 @@ export class FakeServer {
     return Object.keys(next).length ? { server_time, tables, next } : { server_time, tables }
   }
 
+  /** The SQL reference_missing (migration 0016): what a new log row points at that the farm does not have. */
+  private referenceMissing(f: Farm, t: SyncTable, row: PushRow): string | undefined {
+    const live = (table: SyncTable, id: unknown) => {
+      const r = typeof id === 'string' ? f.tables.get(table)!.get(id) : undefined
+      return !!r && !r.deleted_at
+    }
+    if (t === 'batch_events') return live('batches', row.batch_id) ? undefined : `batches/${row.batch_id ?? ''}`
+    if (!['feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'pen_moves'].includes(t)) return undefined
+    const target: SyncTable | undefined =
+      row.target_type === 'animal'
+        ? 'animals'
+        : row.target_type === 'batch'
+          ? 'batches'
+          : row.target_type === 'pen'
+            ? 'pens'
+            : undefined
+    if (target && !live(target, row.target_id)) return `${target}/${row.target_id ?? ''}`
+    if (t === 'feed_logs' && !live('feed_items', row.feed_item_id)) return `feed_items/${row.feed_item_id ?? ''}`
+    if (t === 'pen_moves' && !live('pens', row.pen_id)) return `pens/${row.pen_id ?? ''}`
+    return undefined
+  }
+
   private push(user: FakeUser, farmId: string, changes: PushChanges): PushResult {
     const role = this.role(user, farmId)
     if (!role) throw new PrivilegeError('not a member of this farm')
@@ -378,6 +401,13 @@ export class FakeServer {
           }
           if (ms(row.client_updated_at) <= ms(existing.updated_at)) {
             reject(t, id, 'stale')
+            continue
+          }
+        }
+        if (!existing) {
+          const missing = this.referenceMissing(f, t, row)
+          if (missing) {
+            reject(t, id, `missing reference: ${missing}`)
             continue
           }
         }

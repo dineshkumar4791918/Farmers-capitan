@@ -20,6 +20,7 @@ import standingMigrationSql from '../../supabase/migrations/0012_standing_crops.
 import fodderMigrationSql from '../../supabase/migrations/0013_fodder.sql?raw'
 import spoilageMigrationSql from '../../supabase/migrations/0014_spoilage.sql?raw'
 import leaveMigrationSql from '../../supabase/migrations/0015_leave_and_paged_pull.sql?raw'
+import referentialMigrationSql from '../../supabase/migrations/0016_referential_checks.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, SYNC_TABLES, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -1955,5 +1956,154 @@ describe('leaving a farm, and pulling in pages (migration 0015)', () => {
     expect((await pull(LEAVE_FARM)).tables.pens!.map((p) => p.id)).toEqual(pens.map((p) => p.id))
     await expect(pull(LEAVE_FARM, null, 0)).rejects.toThrow(/p_limit/)
     await signIn(OWNER)
+  })
+})
+
+describe('server-side referential checks (migration 0016)', () => {
+  const REF_FARM = 'farm-refs'
+  beforeAll(async () => {
+    await db.exec(referentialMigrationSql)
+    await db.exec(referentialMigrationSql)
+    await signIn(OWNER)
+    await db.query('select public.create_farm($1::jsonb) as id', [asJson({ id: REF_FARM, name: 'Refs' })])
+    await db.query(`insert into public.farm_members (farm_id, user_id, role) values ($1, $2, 'worker')`, [
+      REF_FARM,
+      WORKER.id,
+    ])
+    expect(
+      (
+        await push(REF_FARM, {
+          pens: [
+            { id: 'pen-live', client_updated_at: iso(HOUR), name: 'Live' },
+            { id: 'pen-gone', client_updated_at: iso(HOUR), name: 'Gone' },
+          ],
+          feed_items: [{ id: 'corn', client_updated_at: iso(HOUR), name: 'Corn', unit: 'kg' }],
+          animals: [
+            {
+              id: 'goat',
+              client_updated_at: iso(HOUR),
+              tag_no: 'G-1',
+              species: 'goat',
+              sex: 'female',
+              entry_date: '2026-08-01',
+              entry_type: 'purchased',
+              status: 'active',
+            },
+          ],
+          batches: [
+            {
+              id: 'lot',
+              client_updated_at: iso(HOUR),
+              name: 'Lot',
+              species: 'chicken',
+              entry_date: '2026-08-01',
+              initial_count: 100,
+              status: 'active',
+            },
+          ],
+        })
+      ).rejected,
+    ).toEqual([])
+    // A log against the pen while it is live, for the edit test below; then the pen goes.
+    expect(
+      (
+        await push(REF_FARM, {
+          feed_logs: [
+            {
+              id: 'fl-old',
+              client_updated_at: iso(HOUR),
+              date: '2026-09-10',
+              session: 'morning',
+              feed_item_id: 'corn',
+              qty: 2,
+              target_type: 'pen',
+              target_id: 'pen-gone',
+            },
+          ],
+        })
+      ).rejected,
+    ).toEqual([])
+    expect(
+      (await push(REF_FARM, { pens: [{ id: 'pen-gone', client_updated_at: iso(2 * HOUR), deleted_at: iso(0) }] }))
+        .rejected,
+    ).toEqual([])
+  })
+
+  it('refuses a new log against a deleted pen, a missing animal or a missing feed item, and names what is missing', async () => {
+    await signIn(WORKER)
+    const base = { client_updated_at: iso(3 * HOUR), date: '2026-09-15', session: 'morning', qty: 1 }
+    const r = await push(REF_FARM, {
+      feed_logs: [
+        { id: 'fl-pen', ...base, feed_item_id: 'corn', target_type: 'pen', target_id: 'pen-gone' },
+        { id: 'fl-animal', ...base, feed_item_id: 'corn', target_type: 'animal', target_id: 'nobody' },
+        { id: 'fl-item', ...base, feed_item_id: 'hay', target_type: 'animal', target_id: 'goat' },
+        { id: 'fl-ok', ...base, feed_item_id: 'corn', target_type: 'pen', target_id: 'pen-live' },
+      ],
+      weight_logs: [
+        {
+          id: 'wl-bad',
+          client_updated_at: iso(3 * HOUR),
+          date: '2026-09-15',
+          target_type: 'animal',
+          target_id: 'nobody',
+          weight_kg: 20,
+          method: 'scale',
+        },
+      ],
+      pen_moves: [
+        {
+          id: 'pm-bad',
+          client_updated_at: iso(3 * HOUR),
+          date: '2026-09-15',
+          target_type: 'animal',
+          target_id: 'goat',
+          from_pen_id: 'pen-live',
+          pen_id: 'pen-gone',
+        },
+        {
+          id: 'pm-ok',
+          client_updated_at: iso(3 * HOUR),
+          date: '2026-09-15',
+          target_type: 'animal',
+          target_id: 'goat',
+          from_pen_id: 'pen-gone',
+          pen_id: 'pen-live',
+        },
+      ],
+      batch_events: [
+        {
+          id: 'be-bad',
+          client_updated_at: iso(3 * HOUR),
+          batch_id: 'nolot',
+          date: '2026-09-15',
+          type: 'died',
+          count: 1,
+        },
+        { id: 'be-ok', client_updated_at: iso(3 * HOUR), batch_id: 'lot', date: '2026-09-15', type: 'died', count: 1 },
+      ],
+    })
+    expect(r.applied).toBe(3)
+    expect(r.rejected.map((x) => [x.id, x.reason]).sort()).toEqual(
+      [
+        ['fl-pen', 'missing reference: pens/pen-gone'],
+        ['fl-animal', 'missing reference: animals/nobody'],
+        ['fl-item', 'missing reference: feed_items/hay'],
+        ['wl-bad', 'missing reference: animals/nobody'],
+        ['pm-bad', 'missing reference: pens/pen-gone'],
+        ['be-bad', 'missing reference: batches/nolot'],
+      ].sort(),
+    )
+    const logs = (await pull(REF_FARM)).tables.feed_logs!.map((l) => l.id).sort()
+    expect(logs).toEqual(['fl-ok', 'fl-old'])
+    await signIn(OWNER)
+  })
+
+  it('still lands an edit of a log whose pen has since been deleted', async () => {
+    await signIn(OWNER)
+    const r = await push(REF_FARM, {
+      feed_logs: [{ id: 'fl-old', client_updated_at: iso(4 * HOUR), qty: 3 }],
+    })
+    expect(r.rejected).toEqual([])
+    expect((await pull(REF_FARM)).tables.feed_logs!.find((l) => l.id === 'fl-old')!.qty).toBe(3)
   })
 })
