@@ -379,6 +379,79 @@ describe('sync engine against the in-memory server', () => {
     expect(s.farms.get('f')!.tables.get('pens')!.size).toBe(10)
   })
 
+  it('a rejection carried by a failed run survives a restart of the app in between', async () => {
+    const s = server()
+    const db1 = freshDb('carried')
+    const base = s.as(OWNER)
+    let pushes = 0
+    const api: SyncApi = {
+      rpc: async (name, args) => {
+        if (name === RPC.pushChanges && ++pushes === 3) throw new Error('network dropped')
+        return base.rpc(name, args)
+      },
+    }
+    const p1 = new SyncEngine(db1, api, { ...quiet, pushChunkRows: 4 })
+    await db1.farms.add(farmRow)
+    await p1.uploadFarm(OWNER.id)
+    await sleep(5)
+    for (let i = 0; i < 6; i++) {
+      await db1.pens.add({ id: `pen-${i}`, farmId: 'f', name: `Pen ${i}` })
+      await sleep(3)
+    }
+    await base.rpc(RPC.pushChanges, {
+      p_farm_id: 'f',
+      p_changes: { pens: [{ id: 'pen-0', client_updated_at: new Date().toISOString(), name: 'from the other phone' }] },
+    })
+    await sleep(5)
+    await expect(p1.sync('f')).rejects.toMatchObject({ message: 'network dropped' })
+    // The stale pen-0 of chunk 1 is on disk, not only in the engine that died with the run.
+    expect((await db1.syncState.get('f'))!.carried).toEqual([{ table: 'pens', id: 'pen-0', reason: 'stale' }])
+    expect(await db1.pens.get('pen-0')).toMatchObject({ name: 'Pen 0' })
+
+    // The app restarts: a new engine, no memory of the last run.
+    const p2 = new SyncEngine(db1, base, { ...quiet, pushChunkRows: 4 })
+    const r = await p2.sync('f')
+    expect(r.rejected).toEqual([{ table: 'pens', id: 'pen-0', reason: 'stale' }])
+    expect(await db1.pens.get('pen-0')).toMatchObject({ name: 'from the other phone' })
+    expect((await db1.syncState.get('f'))!.carried).toBeUndefined()
+    expect(await p2.countPending('f')).toBe(0)
+  })
+
+  it('a large farm comes down in pages, every row once, and a worker leaving gives up the membership', async () => {
+    const s = server()
+    const ownerDb = freshDb('pages-owner')
+    const owner = new SyncEngine(ownerDb, s.as(OWNER), quiet)
+    await ownerDb.farms.add(farmRow)
+    for (let i = 0; i < 7; i++) await ownerDb.pens.add({ id: `pen-${i}`, farmId: 'f', name: `Pen ${i}` })
+    for (let i = 0; i < 4; i++)
+      await ownerDb.feedItems.add({ id: `feed-${i}`, farmId: 'f', name: `Feed ${i}`, unit: 'kg' })
+    await owner.uploadFarm(OWNER.id)
+    await owner.api.rpc(RPC.inviteMember, { p_farm_id: 'f', p_email: WORKER.email })
+    const workerDb = freshDb('pages-worker')
+    const worker = new SyncEngine(workerDb, s.as(WORKER), { ...quiet, pullPageRows: 3 })
+    await worker.api.rpc(RPC.acceptInvites, {})
+    const r = await worker.openFarm('f', 'worker', WORKER.id)
+    expect(r.pulled).toBe(12) // the farm, seven pens, four feed items
+    expect((await workerDb.pens.toArray()).map((p) => p.id).sort()).toEqual(
+      Array.from({ length: 7 }, (_, i) => `pen-${i}`),
+    )
+    expect(await workerDb.feedItems.count()).toBe(4)
+    const pulls = s.calls.filter((c) => c.name === RPC.pullChanges && c.user === WORKER.id)
+    expect(pulls.length).toBe(3) // pens need three pages of three; feed items two; the farm one
+    expect(pulls[0].args.p_cursor).toBeNull()
+    expect(pulls[1].args.p_cursor).toMatchObject({ pens: { id: 'pen-2' }, feed_items: { id: 'feed-2' } })
+    expect(pulls[2].args.p_cursor).toEqual({ pens: { updated_at: expect.any(String), id: 'pen-5' } })
+
+    // Leaving: the worker is no longer a member on the server, and the phone is clear.
+    await worker.leaveFarm()
+    expect(s.farms.get('f')!.members.has(WORKER.id)).toBe(false)
+    expect(await workerDb.pens.count()).toBe(0)
+    expect(await workerDb.syncState.count()).toBe(0)
+    // The owner signing out of a phone keeps the farm: leaveFarm never asks the server for an owner.
+    await owner.leaveFarm()
+    expect(s.farms.get('f')!.members.get(OWNER.id)).toBe('owner')
+  })
+
   it('a worker whose membership is removed: the push is refused, nothing on the phone is wiped or lost, and a re-invite pushes the held rows', async () => {
     const s = server()
     const ownerDb = freshDb('rm-owner'),

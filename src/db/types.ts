@@ -554,6 +554,13 @@ export interface GrowthCurve {
 export type Role = 'owner' | 'worker'
 
 /** One row per linked farm (one farm per phone): where this phone is in the sync exchange. */
+/** A row the server refused, as push_changes reports it (src/sync/contract.ts PushRejection). */
+export interface PushRejection {
+  table: string
+  id: string | null
+  reason: string
+}
+
 export interface SyncState {
   farmId: string
   /** server_time of the last successful pull; the next pull starts PULL_OVERLAP_MS before it. Null = never pulled. */
@@ -576,6 +583,11 @@ export interface SyncState {
    * the first few, as { table, id, path, reason }. Absent when the last run skipped nothing.
    */
   lastSkipped?: SkippedRow[]
+  /**
+   * Rejections returned by chunks of a push that then failed, kept until a run completes and
+   * reverts them (src/sync/engine.ts). Stored so a restart in between forgets nothing.
+   */
+  carried?: PushRejection[]
 }
 
 /** A pulled row the engine refused to store: which server table and row, and the field that failed. */

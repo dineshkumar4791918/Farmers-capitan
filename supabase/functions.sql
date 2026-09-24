@@ -284,6 +284,27 @@ begin
   delete from public.farm_members where farm_id = p_farm_id and user_id = p_user_id;
 end $$;
 
+-- Any member removes their own membership (migration 0015). The only owner may not leave: a
+-- farm with no owner could never be invited to, managed or deleted again; they delete the farm
+-- instead. An owner may leave when another owner remains.
+create or replace function public.leave_farm(p_farm_id text) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  v_role text := public.my_role(p_farm_id);
+  v_owners integer;
+begin
+  if v_role is null then
+    raise insufficient_privilege using message = 'insufficient_privilege: not a member of this farm';
+  end if;
+  if v_role = 'owner' then
+    select count(*) into v_owners from public.farm_members where farm_id = p_farm_id and role = 'owner';
+    if v_owners <= 1 then
+      raise exception 'leave_farm: the only owner cannot leave the farm; use delete_farm';
+    end if;
+  end if;
+  delete from public.farm_members where farm_id = p_farm_id and user_id = auth.uid();
+end $$;
+
 -- Owner only. Hard-deletes the farm and every row, member and invite in it.
 create or replace function public.delete_farm(p_farm_id text) returns void
 language plpgsql security definer set search_path = public as $$
@@ -302,18 +323,34 @@ end $$;
 --   { "server_time": <timestamptz>, "tables": { "<table>": [ {row}, ... ], ... } }
 -- Workers get money columns removed and never get the hidden tables. Store
 -- server_time as the next p_since. Rows are ordered by (updated_at, id).
-create or replace function public.pull_changes(p_farm_id text, p_since timestamptz default null) returns jsonb
+--
+-- In pages (migration 0015): with p_limit each table returns at most that many rows and the
+-- result carries "next": { "<table>": { "updated_at", "id" } } for every table cut short; pass
+-- it back as p_cursor and ask again until "next" is empty. server_time is the first page's.
+create or replace function public.pull_changes(
+  p_farm_id text,
+  p_since timestamptz default null,
+  p_limit integer default null,
+  p_cursor jsonb default null
+) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
   v_role text := public.my_role(p_farm_id);
   v_since timestamptz := coalesce(p_since, '-infinity'::timestamptz);
   v_tables jsonb := '{}'::jsonb;
+  v_next jsonb := '{}'::jsonb;
   v_table text;
   v_rows jsonb;
   v_strip text[];
+  v_after_at timestamptz;
+  v_after_id text;
+  v_n integer;
 begin
   if v_role is null then
     raise insufficient_privilege using message = 'insufficient_privilege: not a member of this farm';
+  end if;
+  if p_limit is not null and p_limit < 1 then
+    raise exception 'pull_changes: p_limit must be at least 1';
   end if;
 
   foreach v_table in array public.sync_tables() loop
@@ -321,15 +358,28 @@ begin
       continue;
     end if;
     v_strip := case when v_role = 'worker' then public.money_columns(v_table) else array[]::text[] end;
+    v_after_at := (p_cursor -> v_table ->> 'updated_at')::timestamptz;
+    v_after_id := p_cursor -> v_table ->> 'id';
+    -- One row past the page, to know whether there is more without a second count.
     execute format(
       'select coalesce(jsonb_agg((to_jsonb(t) - $3) order by t.updated_at, t.id), ''[]''::jsonb)
-         from public.%I t where t.%I = $1 and t.updated_at > $2',
+         from (select * from public.%I t where t.%I = $1 and t.updated_at > $2
+                 and ($4::timestamptz is null or (t.updated_at, t.id) > ($4, $5))
+               order by t.updated_at, t.id limit $6) t',
       v_table, case when v_table = 'farms' then 'id' else 'farm_id' end)
-      into v_rows using p_farm_id, v_since, v_strip;
+      into v_rows using p_farm_id, v_since, v_strip, v_after_at, v_after_id, p_limit + 1;
+    v_n := jsonb_array_length(v_rows);
+    if p_limit is not null and v_n > p_limit then
+      v_rows := (select coalesce(jsonb_agg(e.value order by e.ordinality), '[]'::jsonb)
+                   from jsonb_array_elements(v_rows) with ordinality e where e.ordinality <= p_limit);
+      v_next := v_next || jsonb_build_object(v_table, jsonb_build_object(
+        'updated_at', v_rows -> (p_limit - 1) ->> 'updated_at', 'id', v_rows -> (p_limit - 1) ->> 'id'));
+    end if;
     v_tables := v_tables || jsonb_build_object(v_table, v_rows);
   end loop;
 
-  return jsonb_build_object('server_time', now(), 'tables', v_tables);
+  return jsonb_build_object('server_time', now(), 'tables', v_tables)
+         || case when v_next = '{}'::jsonb then '{}'::jsonb else jsonb_build_object('next', v_next) end;
 end $$;
 
 -- Applies rows from the phone: { "<table>": [ {row}, ... ], ... }.

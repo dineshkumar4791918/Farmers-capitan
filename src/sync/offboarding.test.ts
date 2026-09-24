@@ -96,12 +96,26 @@ describe('leaving a farm', () => {
     expect(await rowCount(ownerDb)).toBe(0)
   })
 
-  it('does not call the server: the farm is not deleted, only unfollowed', async () => {
+  it('tells the server the worker has left, and never deletes the farm', async () => {
     const { server, worker } = await twoPhones()
     const before = server.calls.length
     await worker.leaveFarm()
-    expect(server.calls.slice(before)).toEqual([])
+    // One call: leave_farm, so the membership goes with the phone's copy (migration 0015).
+    expect(server.calls.slice(before).map((c) => c.name)).toEqual([RPC.leaveFarm])
     expect(server.farms.get(FARM)).toBeTruthy()
+    expect(server.farms.get(FARM)!.members.has(WORKER.id)).toBe(false)
+  })
+
+  it('still clears the phone when the server cannot be reached', async () => {
+    const { server, workerDb } = await twoPhones()
+    const offline = new SyncEngine(workerDb, {
+      rpc: async () => {
+        throw new TypeError('Failed to fetch')
+      },
+    })
+    await offline.leaveFarm()
+    expect(await rowCount(workerDb)).toBe(0)
+    expect(server.farms.get(FARM)!.members.has(WORKER.id)).toBe(true) // unreached; the owner can still remove them
   })
 })
 

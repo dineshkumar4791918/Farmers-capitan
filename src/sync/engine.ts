@@ -26,6 +26,7 @@ import {
   INSUFFICIENT_PRIVILEGE,
   PULL_OVERLAP_MS,
   PUSH_CHUNK_ROWS,
+  PULL_PAGE_ROWS,
   RPC,
   SYNC_TABLES,
   type PullResult,
@@ -84,6 +85,8 @@ interface Options {
   log?: (message: string, detail?: unknown) => void
   /** Rows per push_changes call (PUSH_CHUNK_ROWS). */
   pushChunkRows?: number
+  /** Rows per table per pull_changes page (PULL_PAGE_ROWS). */
+  pullPageRows?: number
 }
 
 const ms = (iso: string | null | undefined): number => (iso ? new Date(iso).getTime() : -Infinity)
@@ -131,7 +134,11 @@ export class SyncEngine {
   private readonly isOnline: () => boolean
   private readonly log: (message: string, detail?: unknown) => void
   private readonly chunkRows: number
-  /** Rejections returned by chunks of a run that then failed; reverted and reported by the next run that completes. */
+  private readonly pageRows: number
+  /**
+   * Rejections returned by chunks of a run that then failed; reverted and reported by the next
+   * run that completes. Mirrored in syncState.carried, so a restart in between forgets nothing.
+   */
   private carried = new Map<string, PushRejection>()
 
   constructor(
@@ -143,6 +150,7 @@ export class SyncEngine {
     this.isOnline = opts.isOnline ?? (() => (typeof navigator === 'undefined' ? true : navigator.onLine))
     this.log = opts.log ?? ((m, d) => console.warn('[sync]', m, d ?? ''))
     this.chunkRows = opts.pushChunkRows ?? PUSH_CHUNK_ROWS
+    this.pageRows = opts.pullPageRows ?? PULL_PAGE_ROWS
   }
 
   subscribe(fn: () => void): () => void {
@@ -181,6 +189,8 @@ export class SyncEngine {
       const state = await this.db.syncState.get(farmId)
       if (!state) throw new SyncError('error', 'farm not linked')
       const runStart = this.now().toISOString()
+      // What an earlier run on this phone was refused and never got to revert, restart or not.
+      for (const rej of state.carried ?? []) this.carried.set(key(rej.table, rej.id), rej as PushRejection)
 
       // Push, oldest first in chunks. After each chunk the cursor moves to its newest stamp, so
       // a run that dies on the wire resumes with the rest. Everything stamped up to `pushedUpTo`
@@ -198,15 +208,22 @@ export class SyncEngine {
         const r = await this.api.rpc<PushResult>(RPC.pushChanges, { p_farm_id: farmId, p_changes: changes })
         result.applied += r.applied
         result.rejected.push(...r.rejected)
+        let carriedMore = false
         for (const rej of r.rejected)
-          if (rej.id && isRevertReason(rej.reason)) this.carried.set(key(rej.table, rej.id), rej)
+          if (rej.id && isRevertReason(rej.reason)) {
+            this.carried.set(key(rej.table, rej.id), rej)
+            carriedMore = true
+          }
         // Every pending row stamped up to the chunk's newest stamp has now landed (rows sharing
-        // a stamp are never split), so the cursor can move there even if the run dies next.
+        // a stamp are never split), so the cursor can move there even if the run dies next. The
+        // rejections go with it, so a restart before the run completes still reverts them.
         const newest = chunk[chunk.length - 1].updatedAt
-        if (newest) {
-          cursor = newest
-          await this.db.syncState.update(farmId, { lastPushedAt: cursor })
-        }
+        if (newest) cursor = newest
+        if (newest || carriedMore)
+          await this.db.syncState.update(farmId, {
+            ...(newest ? { lastPushedAt: cursor } : {}),
+            ...(carriedMore ? { carried: [...this.carried.values()] } : {}),
+          })
       }
       // Nothing stamped before the run started is left to push; rows pulled below get runStart.
       const pushedUpTo = cursor && ms(cursor) > ms(runStart) ? cursor : runStart
@@ -220,7 +237,7 @@ export class SyncEngine {
       // clock is read against the phone's on the way, for the next push's client_updated_at.
       const since = state.lastPulledAt ? new Date(ms(state.lastPulledAt) - PULL_OVERLAP_MS).toISOString() : null
       const before = this.now().getTime()
-      const pull = await this.api.rpc<PullResult>(RPC.pullChanges, { p_farm_id: farmId, p_since: since })
+      const pull = await this.pullAll(farmId, since)
       const clockOffsetMs = ms(pull.server_time) - Math.round((before + this.now().getTime()) / 2)
       const revert = new Set(
         result.rejected.filter((r) => r.id && isRevertReason(r.reason)).map((r) => key(r.table, r.id)),
@@ -230,7 +247,7 @@ export class SyncEngine {
       // Rejected rows the incremental pull did not carry: fetch the server's version in full.
       const missing = [...revert].filter((k) => !seen.has(k))
       if (missing.length > 0) {
-        const full = await this.api.rpc<PullResult>(RPC.pullChanges, { p_farm_id: farmId, p_since: null })
+        const full = await this.pullAll(farmId, null)
         const only = new Set(missing)
         const filtered: PullResult = { server_time: full.server_time, tables: {} }
         for (const t of SYNC_TABLES) filtered.tables[t] = (full.tables[t] ?? []).filter((r) => only.has(key(t, r.id)))
@@ -246,6 +263,7 @@ export class SyncEngine {
         dirty: this.db.dirty,
         clockOffsetMs,
         lastSkipped: skipped.length ? skipped.slice(0, KEEP_SKIPPED) : undefined,
+        carried: undefined,
       })
       const outcome = {
         pushed: result.applied,
@@ -267,6 +285,38 @@ export class SyncEngine {
       this.setStatus({ ...this.status, state: err.kind, message: err.message })
       throw err
     }
+  }
+
+  /**
+   * The whole pull, page by page (migration 0015): the first page names the tables it cut short
+   * and where each continues; every later page asks for those tables only, from there, and
+   * only their rows are added. server_time is the first page's, which is safe: a row that
+   * changes between pages gets an updated_at after it and is pulled next time.
+   */
+  private async pullAll(farmId: string, since: string | null): Promise<PullResult> {
+    const first = await this.api.rpc<PullResult>(RPC.pullChanges, {
+      p_farm_id: farmId,
+      p_since: since,
+      p_limit: this.pageRows,
+      p_cursor: null,
+    })
+    let next = first.next
+    while (next && Object.keys(next).length > 0) {
+      const page = await this.api.rpc<PullResult>(RPC.pullChanges, {
+        p_farm_id: farmId,
+        p_since: since,
+        p_limit: this.pageRows,
+        p_cursor: next,
+      })
+      for (const t of Object.keys(next) as SyncTable[]) {
+        const rows = page.tables[t]
+        if (rows?.length) (first.tables[t] ??= []).push(...rows)
+      }
+      // Only the tables asked for can continue; the rest of the page is a repeat.
+      next = page.next ? Object.fromEntries(Object.entries(page.next).filter(([t]) => t in next!)) : undefined
+    }
+    delete first.next
+    return first
   }
 
   /** Number of local rows still to be pushed (what the next push would send). 0 when the farm is not linked. */
@@ -431,6 +481,18 @@ export class SyncEngine {
    * Unpushed rows die with it, so the caller warns first: status.pendingCount is that number.
    */
   async leaveFarm(): Promise<void> {
+    // A worker leaving gives up the membership on the server too (migration 0015), so a
+    // removed or departing worker is no longer a member anywhere. Best effort: offline, or
+    // already removed by the owner, the phone is still cleared. An owner keeps the farm — they
+    // are signing out of this phone, not giving the farm up; deleting it is its own action.
+    const state = await this.linked()
+    if (state && state.role === 'worker') {
+      try {
+        await this.api.rpc(RPC.leaveFarm, { p_farm_id: state.farmId })
+      } catch (e) {
+        this.log('leave_farm refused or unreachable; clearing the phone anyway', e)
+      }
+    }
     await wipeLocal(this.db)
     this.db.role = 'owner'
     this.setStatus({ state: 'idle' })

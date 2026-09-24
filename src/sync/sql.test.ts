@@ -19,6 +19,7 @@ import cropsMigrationSql from '../../supabase/migrations/0011_crops.sql?raw'
 import standingMigrationSql from '../../supabase/migrations/0012_standing_crops.sql?raw'
 import fodderMigrationSql from '../../supabase/migrations/0013_fodder.sql?raw'
 import spoilageMigrationSql from '../../supabase/migrations/0014_spoilage.sql?raw'
+import leaveMigrationSql from '../../supabase/migrations/0015_leave_and_paged_pull.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, SYNC_TABLES, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -70,8 +71,16 @@ async function signIn(user: User | null) {
 
 const asJson = (v: unknown) => JSON.stringify(v)
 
-async function pull(farmId: string, since: string | null = null): Promise<PullResult> {
-  const r = await db.query<{ r: PullResult }>('select public.pull_changes($1, $2::timestamptz) as r', [farmId, since])
+async function pull(
+  farmId: string,
+  since: string | null = null,
+  limit: number | null = null,
+  cursor: PullResult['next'] | null = null,
+): Promise<PullResult> {
+  const r = await db.query<{ r: PullResult }>(
+    'select public.pull_changes($1, $2::timestamptz, $3::integer, $4::jsonb) as r',
+    [farmId, since, limit, cursor ? asJson(cursor) : null],
+  )
   return r.rows[0].r
 }
 
@@ -1878,6 +1887,73 @@ describe('feed spoilage (migration 0014)', () => {
       wasted: true,
       qty: 20,
     })
+    await signIn(OWNER)
+  })
+})
+
+describe('leaving a farm, and pulling in pages (migration 0015)', () => {
+  const LEAVE_FARM = 'farm-leave'
+  beforeAll(async () => {
+    await db.exec(leaveMigrationSql)
+    await db.exec(leaveMigrationSql)
+    await signIn(OWNER)
+    await db.query('select public.create_farm($1::jsonb) as id', [asJson({ id: LEAVE_FARM, name: 'Leaving' })])
+    await db.query(`insert into public.farm_members (farm_id, user_id, role) values ($1, $2, 'worker')`, [
+      LEAVE_FARM,
+      WORKER.id,
+    ])
+  })
+
+  it('a worker leaves and is a member no more; a stranger cannot leave what they never joined', async () => {
+    await signIn(WORKER)
+    expect((await pull(LEAVE_FARM)).tables.farms).toHaveLength(1)
+    await db.query('select public.leave_farm($1)', [LEAVE_FARM])
+    await expect(pull(LEAVE_FARM)).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await signIn(STRANGER)
+    await expect(db.query('select public.leave_farm($1)', [LEAVE_FARM])).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await signIn(OWNER)
+    const members = await db.query<{ r: { members: { user_id: string }[] } }>('select public.list_members($1) as r', [
+      LEAVE_FARM,
+    ])
+    expect(members.rows[0].r.members.map((m) => m.user_id)).toEqual([OWNER.id])
+  })
+
+  it('the only owner cannot leave; with a second owner in place either can', async () => {
+    await signIn(OWNER)
+    await expect(db.query('select public.leave_farm($1)', [LEAVE_FARM])).rejects.toThrow(/only owner/)
+    await db.query(`insert into public.farm_members (farm_id, user_id, role) values ($1, $2, 'owner')`, [
+      LEAVE_FARM,
+      STRANGER.id,
+    ])
+    await db.query('select public.leave_farm($1)', [LEAVE_FARM])
+    await expect(pull(LEAVE_FARM)).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await signIn(STRANGER)
+    expect((await pull(LEAVE_FARM)).tables.farms).toHaveLength(1)
+    // And now the stranger is the only owner, and stuck with it.
+    await expect(db.query('select public.leave_farm($1)', [LEAVE_FARM])).rejects.toThrow(/only owner/)
+    await signIn(OWNER)
+  })
+
+  it('pulls a table in pages and says where each page stopped, until nothing is left', async () => {
+    await signIn(STRANGER)
+    const pens = Array.from({ length: 5 }, (_, i) => ({
+      id: `pen-${i}`,
+      client_updated_at: iso(HOUR + i * 1000),
+      name: `Pen ${i}`,
+    }))
+    expect((await push(LEAVE_FARM, { pens })).rejected).toEqual([])
+    const p1 = await pull(LEAVE_FARM, null, 2)
+    expect(p1.tables.pens!.map((p) => p.id)).toEqual(['pen-0', 'pen-1'])
+    expect(p1.next!.pens).toMatchObject({ id: 'pen-1' })
+    expect(p1.next!.farms).toBeUndefined() // one farm row fits a page of two
+    const p2 = await pull(LEAVE_FARM, null, 2, p1.next!)
+    expect(p2.tables.pens!.map((p) => p.id)).toEqual(['pen-2', 'pen-3'])
+    const p3 = await pull(LEAVE_FARM, null, 2, p2.next!)
+    expect(p3.tables.pens!.map((p) => p.id)).toEqual(['pen-4'])
+    expect(p3.next).toBeUndefined()
+    // Whole, the same five in the same order; and a bad page size is refused.
+    expect((await pull(LEAVE_FARM)).tables.pens!.map((p) => p.id)).toEqual(pens.map((p) => p.id))
+    await expect(pull(LEAVE_FARM, null, 0)).rejects.toThrow(/p_limit/)
     await signIn(OWNER)
   })
 })

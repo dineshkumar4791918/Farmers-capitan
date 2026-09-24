@@ -68,6 +68,7 @@ export const RPC = {
   acceptInvites: 'accept_invites',
   listMembers: 'list_members',
   removeMember: 'remove_member',
+  leaveFarm: 'leave_farm',
   deleteFarm: 'delete_farm',
   pullChanges: 'pull_changes',
   pushChanges: 'push_changes',
@@ -112,6 +113,14 @@ export interface PullResult {
   server_time: string
   /** One array per table. Workers do not get WORKER_HIDDEN_TABLES and their rows lack MONEY_COLUMNS. */
   tables: Partial<Record<SyncTable, PulledRow[]>>
+  /** Present when a page was cut short (p_limit): where the next page of each such table starts. Pass back as p_cursor. */
+  next?: Partial<Record<SyncTable, PullCursor>>
+}
+
+/** The (updated_at, id) of the last row a page carried for one table (migration 0015). */
+export interface PullCursor {
+  updated_at: string
+  id: string
 }
 
 /** push_changes(p_farm_id, p_changes) */
@@ -181,6 +190,12 @@ export const PULL_OVERLAP_MS = 60_000
  * advances its cursor after each, so a run that dies mid-way resumes where it stopped.
  */
 export const PUSH_CHUNK_ROWS = 500
+
+/**
+ * Rows per table per pull_changes page (migration 0015). A first pull of a large farm comes
+ * down in pages this size rather than as one response the phone must hold whole.
+ */
+export const PULL_PAGE_ROWS = 2000
 
 /** farm_usage(p_farm_id): what the farm is using against the quotas of migration 0008. */
 export interface FarmUsage {

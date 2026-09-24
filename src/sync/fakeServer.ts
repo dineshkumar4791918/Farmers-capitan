@@ -134,7 +134,15 @@ export class FakeServer {
       case RPC.deleteFarm:
         return this.deleteFarm(user, a.p_farm_id as string)
       case RPC.pullChanges:
-        return this.pull(user, a.p_farm_id as string, (a.p_since as string | null) ?? null)
+        return this.pull(
+          user,
+          a.p_farm_id as string,
+          (a.p_since as string | null) ?? null,
+          (a.p_limit as number | null | undefined) ?? null,
+          (a.p_cursor as PullResult['next'] | null | undefined) ?? null,
+        )
+      case RPC.leaveFarm:
+        return this.leaveFarm(user, a.p_farm_id as string)
       case RPC.pushChanges:
         return this.push(user, a.p_farm_id as string, a.p_changes as PushChanges)
       case RPC.farmUsage:
@@ -263,21 +271,51 @@ export class FakeServer {
     this.farms.delete(farmId)
   }
 
-  private pull(user: FakeUser, farmId: string, since: string | null): PullResult {
+  /** Any member gives up their own membership; the only owner may not (migration 0015). */
+  private leaveFarm(user: FakeUser, farmId: string): void {
+    const role = this.role(user, farmId)
+    if (!role) throw new PrivilegeError('not a member of this farm')
+    const f = this.farm(farmId)!
+    if (role === 'owner' && [...f.members.values()].filter((r) => r === 'owner').length <= 1)
+      throw new Error('leave_farm: the only owner cannot leave the farm; use delete_farm')
+    f.members.delete(user.id)
+  }
+
+  /** The pull, whole or in pages of `limit` rows per table with a cursor per table (migration 0015). */
+  private pull(
+    user: FakeUser,
+    farmId: string,
+    since: string | null,
+    limit: number | null = null,
+    cursor: PullResult['next'] | null = null,
+  ): PullResult {
     const role = this.role(user, farmId)
     if (!role) throw new PrivilegeError('not a member of this farm')
     const f = this.farm(farmId)!
     const server_time = this.now()
     const tables: PullResult['tables'] = {}
+    const next: NonNullable<PullResult['next']> = {}
     for (const t of SYNC_TABLES) {
       if (role === 'worker' && isHidden(t)) continue
       const strip = new Set(role === 'worker' ? (MONEY_COLUMNS[t] ?? []) : [])
-      tables[t] = [...f.tables.get(t)!.values()]
+      const after = cursor?.[t]
+      let rows = [...f.tables.get(t)!.values()]
         .filter((r) => ms(r.updated_at) > ms(since))
+        .filter(
+          (r) =>
+            !after ||
+            ms(r.updated_at) > ms(after.updated_at) ||
+            (ms(r.updated_at) === ms(after.updated_at) && r.id.localeCompare(after.id) > 0),
+        )
         .sort((x, y) => ms(x.updated_at) - ms(y.updated_at) || x.id.localeCompare(y.id))
-        .map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !strip.has(k))) as PulledRow)
+      if (limit !== null && rows.length > limit) {
+        rows = rows.slice(0, limit)
+        const last = rows[rows.length - 1]
+        next[t] = { updated_at: last.updated_at, id: last.id }
+      }
+      tables[t] = rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !strip.has(k))) as PulledRow)
     }
-    return { server_time, tables }
+    return Object.keys(next).length ? { server_time, tables, next } : { server_time, tables }
   }
 
   private push(user: FakeUser, farmId: string, changes: PushChanges): PushResult {
