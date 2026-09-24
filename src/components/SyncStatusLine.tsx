@@ -57,3 +57,37 @@ export function SyncStatusLine() {
     </div>
   )
 }
+
+/** The time of a sync as the pill shows it: 07:45. */
+const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+/**
+ * The sync pill in Home's header (docs/REDESIGN.md): a tick and the time of the last sync, or
+ * how many entries are waiting, or the one word that says why nothing moves. Nothing when no
+ * cloud farm is linked. Taps through to the cloud screen.
+ */
+export function SyncPill() {
+  const { t } = useTranslation()
+  const status = useSyncStatus()
+  const state = useSyncState()
+  if (!state?.userId) return null
+  const stuck = status.state === 'error' || status.state === 'privilege'
+  const last = status.at ?? state.lastPulledAt
+  const tone = stuck ? 'bad' : status.pendingCount || status.state === 'offline' ? 'warn' : 'ok'
+  const text = stuck
+    ? t(`sync.${status.state}`)
+    : status.state === 'syncing'
+      ? t('sync.syncing')
+      : status.pendingCount
+        ? t('home.syncWaiting', { count: status.pendingCount })
+        : status.state === 'offline'
+          ? t('sync.offline')
+          : last
+            ? `\u2713 ${clock(last)}`
+            : t('sync.idle')
+  return (
+    <Link to="/more/cloud" className={'pill ' + tone} aria-label={t('sync.title')}>
+      {text}
+    </Link>
+  )
+}

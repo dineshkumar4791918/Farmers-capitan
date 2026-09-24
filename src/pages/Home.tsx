@@ -1,17 +1,17 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { RowBody, Tile } from '../components/ui'
+import { RowBody, Seg, Tile } from '../components/ui'
 import { backupOverdue } from '../db/backup'
 import { OwnerOnly } from '../components/OwnerOnly'
-import { SyncStatusLine } from '../components/SyncStatusLine'
+import { SyncPill, SyncStatusLine } from '../components/SyncStatusLine'
 import { dateShort } from '../lib/format'
 import { expectedBirths } from '../calc/breeding'
 import { SellRatePrompt } from '../components/SellSignal'
 import { DemoBanner } from '../components/Demo'
 import { InstallCard } from '../components/InstallCard'
 import { INSTALL_HINT_KEY, installHint, readInstallEnv, useInstallPrompt } from '../lib/install'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { CollapsingBanner } from '../components/CollapsingBanner'
 import { DeathsCard, HealthDueCard } from '../components/DueToday'
 import { CropDueCard } from '../components/CropPlan'
@@ -19,41 +19,54 @@ import { WeakPalmsCard } from '../components/WeakPalms'
 import { FeedLowCard } from '../components/FeedLowCard'
 import { WorthALook } from '../components/WorthALook'
 import { MoneyToggle, useMoneyHidden } from '../components/MoneyToggle'
-import { activeCounts, feedLoggedToday } from '../calc/summary'
+import { activeCounts } from '../calc/summary'
 import { plotsOf } from '../calc/plots'
 import { feedStocksFrom } from '../calc/feed'
 import { useFeedTotals } from '../hooks/useSnapshot'
 import { HomeMoneyTile } from '../components/HomeMoneyTile'
-import { keepsAnimals, keepsCrops } from '../db/types'
+import { keepsAnimals, keepsCrops, type Session, type Species } from '../db/types'
+import { feedRound, sessionNow } from '../calc/round'
+import { IconTile, SpeciesIcon, speciesIcon } from '../components/SpeciesIcon'
+import { OwnerNote } from '../components/NoteCard'
+import { useLogAuthor } from '../components/LogEditor'
 
 /**
- * The morning screen (item 13). It answers, in this order, the four things a goat and broiler
- * farmer does between waking and finishing the first round:
+ * The morning screen (item 13), in the shape of the redesign (docs/REDESIGN.md). It answers, in
+ * this order, the four things a goat and broiler farmer does between waking and finishing the
+ * first round:
  *
- * 1. Feed — today's two sessions and the two log buttons, first and biggest.
- * 2. Anything wrong or due today — deaths since yesterday, then the two most urgent health items.
- * 3. Enough feed to get through — any item with under five days of cover.
- * 4. Anything to decide — one "Worth a look" card of what crossed a line.
+ * 1. Feed — the dark header: a greeting, the ring of pens fed this round, the two big actions;
+ *    then the round itself, who is still to feed and who has been.
+ * 2. Anything wrong — deaths since yesterday.
+ * 3. Enough feed to get through — every item as a bar of days left, shortest first.
+ * 4. What is due today — the two most urgent health items, and the crop calendar.
+ * 5. Anything to decide — one "Worth a look" card of what crossed a line.
  *
  * Then the numbers, then the banners, which collapse to one line once hidden (item 12). On a
- * 360x640 phone the first three answers begin above the fold with the demo farm loaded.
+ * 360x640 phone the header, the round and the feed stock begin above the fold with the demo
+ * farm loaded; the design (docs/REDESIGN.md) puts the stock before what is due, because a
+ * store that runs out today is a trip to town this morning.
  */
 export default function Home({ s }: PageProps) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const animals = keepsAnimals(s.farm)
   const crops = keepsCrops(s.farm)
-  const counts0 = useMemo(() => activeCounts(s), [s])
+  const counts = useMemo(() => activeCounts(s), [s])
   // "Anything on the farm at all": on a crop farm that is a season planted, not a goat bought.
-  const hasAny = animals ? s.animals.length + s.batches.length > 0 : counts0.activeCrops > 0
-  // The counts and today's sessions come off the window: both read the herd and today alone.
-  const counts = counts0
-  const loggedToday = useMemo(() => feedLoggedToday(s), [s])
+  const hasAny = animals ? s.animals.length + s.batches.length > 0 : counts.activeCrops > 0
+  // The round of the session the clock says; the segment switches it.
+  const [session, setSession] = useState<Session>(sessionNow)
+  const round = useMemo(
+    () =>
+      feedRound(s, session, { pen: t('common.pen'), count: t('common.count'), species: (sp) => t(`species.${sp}`) }),
+    [s, session, t],
+  )
+  const { label: who } = useLogAuthor()
   // Days of feed left is everything bought minus everything fed, which the window cannot hold.
   // Streamed off the feed indexes instead, so answer 3 is right without loading the logs behind it.
   const totals = useFeedTotals(s)
   const stocks = useMemo(() => (totals ? feedStocksFrom(s.feedItems, totals) : []), [s.feedItems, totals])
-  const sessions = ['morning', 'evening'] as const
   const births = useMemo(() => expectedBirths(s), [s])
   const installPrompt = useInstallPrompt()
   const installable = useMemo(() => installHint(readInstallEnv()) === 'ios', []) || !!installPrompt
@@ -62,37 +75,52 @@ export default function Home({ s }: PageProps) {
   // money at all (<OwnerOnly>, and the server sends no prices), so the control is not rendered
   // for one: this is a display preference, not the rule.
   const [hidden, toggleMoney] = useMoneyHidden()
+  const hour = new Date().getHours()
+  const greeting = t(hour < 12 ? 'home.greetingMorning' : hour < 17 ? 'home.greetingAfternoon' : 'home.greetingEvening')
+  const pct = round.total ? (round.fed / round.total) * 100 : 0
+  const todo = round.rows.filter((r) => !r.done)
+  const done = round.rows.filter((r) => r.done)
+  const openLog = (r: (typeof round.rows)[number]) => nav(`/log?target=${r.type}:${r.id}`)
+  const timeOf = (iso?: string) =>
+    iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
 
   return (
     <div className="page stack">
-      <div className="page-head">
-        <h1>{s.farm.name}</h1>
-        <OwnerOnly>
+      {/* 1. Feed. The header is the round: what is fed, and the two biggest targets on the screen. */}
+      <header className="hero bleed home-hero">
+        <div className="greeting">
+          <div className="grow">
+            <span className="eyebrow">{greeting}</span>
+            <h1>{s.farm.name}</h1>
+          </div>
           <div className="head-actions">
-            <MoneyToggle hidden={hidden} onToggle={toggleMoney} />
+            <SyncPill />
+            <OwnerOnly>
+              <MoneyToggle hidden={hidden} onToggle={toggleMoney} />
+            </OwnerOnly>
           </div>
-        </OwnerOnly>
-      </div>
-
-      {/* 1. Feed. The sessions and the two quick logs come first and keep the biggest targets. */}
-      {hasAny && (
-        <div className="card today-card">
-          <div className="muted small" style={{ marginBottom: 6 }}>
-            {t('home.todayTitle')}
-          </div>
-          {/* Morning and evening are a feed round. A crop is not fed twice a day, so a farm
-              without animals gets the two buttons and none of the pills (item 15). */}
-          {animals && (
-            <div className="today-sessions">
-              {sessions.map((sess) => (
-                <span key={sess} className={'pill ' + (loggedToday[sess] ? 'ok' : 'warn')}>
-                  <span className="who">{t(`session.${sess}`)}</span>
-                  {loggedToday[sess] ? t('home.logged') : t('home.notLogged')}
-                </span>
-              ))}
+        </div>
+        {hasAny && animals && round.total > 0 && (
+          <div className="row hero-line" style={{ gap: 'var(--sp-4)' }}>
+            <div className="ring" style={{ '--pct': pct } as React.CSSProperties} aria-hidden="true">
+              <span>
+                {round.fed}
+                <small>/ {round.total}</small>
+              </span>
             </div>
-          )}
-          <div className="btn-row">
+            <div className="grow">
+              <div className="eyebrow">
+                {t(`session.${session}`)} · {t('home.roundTitle')}
+              </div>
+              <div className="big-num">
+                {round.fed} / {round.total}
+              </div>
+              <div className="muted small">{t('home.pensFed')}</div>
+            </div>
+          </div>
+        )}
+        {hasAny && (
+          <div className="btn-row" style={{ marginTop: 'var(--sp-3)' }}>
             <button className="btn primary big" onClick={() => nav('/log')}>
               {animals ? t('home.logFeed') : t('home.logInput')}
             </button>
@@ -100,43 +128,145 @@ export default function Home({ s }: PageProps) {
               {animals ? t('home.logOutput') : t('home.logHarvest')}
             </button>
           </div>
-        </div>
-      )}
-
-      {!hasAny && (
-        <div className="card">
-          <p className="muted" style={{ margin: '0 0 12px' }}>
-            {animals ? t('home.noAnimals') : t('home.noCrops')}
+        )}
+        {!hasAny && (
+          <p className="muted" style={{ margin: 'var(--sp-3) 0 0' }}>
+            {animals ? t('home.emptyTitle') : t('home.noCrops')}
           </p>
-          <div className="btn-row">
-            {animals && (
-              <>
-                <Link to="/animals/new" className="btn primary">
-                  {t('animals.addAnimal')}
-                </Link>
-                <Link to="/batches/new" className="btn">
-                  {t('animals.addBatch')}
-                </Link>
-              </>
-            )}
-            {crops && (
-              <Link to="/crops/new" className={'btn' + (animals ? '' : ' primary')}>
-                {t('crops.addLot')}
-              </Link>
-            )}
+        )}
+      </header>
+
+      <OwnerNote farm={s.farm} />
+
+      {/* The round: still to feed, then fed. A crop farm has no round (item 15). */}
+      {hasAny && animals && round.total > 0 && (
+        <div className="card pad0 round-card">
+          <div style={{ padding: 'var(--sp-3) var(--sp-4) 0' }}>
+            <Seg
+              value={session}
+              onChange={setSession}
+              options={[
+                { value: 'morning', label: t('session.morning') },
+                { value: 'evening', label: t('session.evening') },
+              ]}
+            />
           </div>
+          <div className="section-label">
+            {t('home.todo')} ({todo.length})
+          </div>
+          {todo.length === 0 ? (
+            <p className="muted small" style={{ margin: '4px var(--sp-4) var(--sp-3)' }}>
+              {t('home.allFed')}
+            </p>
+          ) : (
+            <ul className="list">
+              {todo.map((r) => (
+                <li key={`${r.type}:${r.id}`} className="clickable">
+                  <RowBody onClick={() => openLog(r)}>
+                    {r.species ? (
+                      <SpeciesIcon species={r.species} />
+                    ) : (
+                      <IconTile src={speciesIcon('goat' as Species)} />
+                    )}
+                    <div className="grow">
+                      <div className="title">{r.name}</div>
+                      <div className="meta">{r.sub}</div>
+                    </div>
+                    <span className="muted">›</span>
+                  </RowBody>
+                </li>
+              ))}
+            </ul>
+          )}
+          {done.length > 0 && (
+            <>
+              <div className="section-label">
+                {t('home.done')} ({done.length})
+              </div>
+              <ul className="list">
+                {done.map((r) => {
+                  const by = r.log ? who(r.log) : undefined
+                  return (
+                    <li key={`${r.type}:${r.id}`}>
+                      {r.species ? (
+                        <SpeciesIcon species={r.species} done />
+                      ) : (
+                        <IconTile src={speciesIcon('goat')} done />
+                      )}
+                      <div className="grow">
+                        <div className="title">{r.name}</div>
+                        <div className="meta">
+                          {[by, timeOf(r.log?.updatedAt)].filter(Boolean).join(' · ') || r.sub}
+                        </div>
+                      </div>
+                      <span className="pill ok">{t('home.markFed')}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          )}
         </div>
       )}
 
-      {/* 2. Anything wrong or due today. */}
+      {/* The first day (6a): three ways to start, and the demo. */}
+      {!hasAny && (
+        <div className="start-cards">
+          {animals && (
+            <>
+              <Link to="/more/pens" className="card">
+                <IconTile src="/icons/other.svg" />
+                <div className="grow">
+                  <div className="title">{t('home.startPen')}</div>
+                  <div className="meta">{t('home.startPenSub')}</div>
+                </div>
+                <span className="muted">›</span>
+              </Link>
+              <Link to="/animals/new" className="card">
+                <IconTile src="/icons/goat.svg" />
+                <div className="grow">
+                  <div className="title">{t('home.startAnimals')}</div>
+                  <div className="meta">{t('home.startAnimalsSub')}</div>
+                </div>
+                <span className="muted">›</span>
+              </Link>
+              <Link to="/feed" className="card">
+                <IconTile src="/icons/maize.svg" />
+                <div className="grow">
+                  <div className="title">{t('home.startFeed')}</div>
+                  <div className="meta">{t('home.startFeedSub')}</div>
+                </div>
+                <span className="muted">›</span>
+              </Link>
+            </>
+          )}
+          {crops && (
+            <Link to="/crops/new" className="card">
+              <IconTile src="/icons/paddy.svg" />
+              <div className="grow">
+                <div className="title">{t('crops.addLot')}</div>
+                <div className="meta">{t('home.noCrops')}</div>
+              </div>
+              <span className="muted">›</span>
+            </Link>
+          )}
+        </div>
+      )}
+
+      {/* 2. Anything wrong. A death is the one thing that cannot wait, so it comes before the stock. */}
       <DeathsCard s={s} />
+
+      {/* 3. Enough feed to get through: every item as a bar of days left, shortest first. */}
+      <FeedLowCard stocks={stocks} />
+
+      {/* 4. What is due today. */}
       <HealthDueCard s={s} />
       {crops && <CropDueCard s={s} />}
       {crops && <WeakPalmsCard />}
 
       {births.length > 0 && (
         <div className="card pad0">
-          <div className="muted small" style={{ padding: '10px 14px 0' }}>
+          <div className="section-label">
             {t('breeding.births')} ({births.length})
           </div>
           <ul className="list">
@@ -159,32 +289,31 @@ export default function Home({ s }: PageProps) {
         </div>
       )}
 
-      {/* 3. Enough feed to get through. */}
-      <FeedLowCard stocks={stocks} />
-
-      {/* 4. Anything to decide. */}
-      {animals && <WorthALook hidden={hidden} />}
-
       {/* Then the numbers. The money tile keeps its shape when the figures are hidden, so
           toggling does not move anything below it. */}
-      <div className="tiles home-tiles">
-        {animals && (
-          <>
-            <Tile label={t('home.headcount')} value={counts.activeAnimals} sub={t('home.animals')} />
-            <Tile
-              label={t('animals.batches')}
-              value={counts.activeBatches}
-              sub={`${counts.activeBirds} ${t('home.birds')}`}
-            />
-          </>
-        )}
-        {crops && (
-          <Tile label={t('crops.title')} value={counts.activeCrops} sub={`${plotsOf(s).length} ${t('home.plots')}`} />
-        )}
-        <OwnerOnly>
-          <HomeMoneyTile hidden={hidden} />
-        </OwnerOnly>
-      </div>
+      {hasAny && (
+        <div className="tiles home-tiles">
+          {animals && (
+            <>
+              <Tile label={t('home.headcount')} value={counts.activeAnimals} sub={t('home.animals')} />
+              <Tile
+                label={t('animals.batches')}
+                value={counts.activeBatches}
+                sub={`${counts.activeBirds} ${t('home.birds')}`}
+              />
+            </>
+          )}
+          {crops && (
+            <Tile label={t('crops.title')} value={counts.activeCrops} sub={`${plotsOf(s).length} ${t('home.plots')}`} />
+          )}
+          <OwnerOnly>
+            <HomeMoneyTile hidden={hidden} />
+          </OwnerOnly>
+        </div>
+      )}
+
+      {/* 5. Anything to decide. */}
+      {animals && <WorthALook hidden={hidden} />}
 
       {/* Banners last. Each keeps its action after it is hidden, as one line. */}
       <SyncStatusLine />

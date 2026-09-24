@@ -41,7 +41,8 @@ create table if not exists public.farms (
   created_by      uuid        references auth.users (id) on delete set null,
   updated_at      timestamptz not null default now(),
   deleted_at      timestamptz,
-  keeps           text                         -- 'animals' | 'crops' | 'both' (migration 0011); null = animals
+  keeps           text,                        -- 'animals' | 'crops' | 'both' (migration 0011); null = animals
+  note            text                         -- the owner's note to the workers (migration 0018)
 );
 
 create table if not exists public.farm_members (

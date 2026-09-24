@@ -37,12 +37,13 @@ test('a worker sees only the language in Settings, and Save changes nothing else
   await page.goto('/more/settings')
   await expect(page.locator('h1')).toHaveText('Settings')
   await expect(page.getByText('Only the owner can change the farm name, currency and rates.')).toBeVisible()
-  await expect(page.locator('label.field > span')).toHaveText(['Language']) // the one and only field
+  // The language, and light or dark: the two things that are this phone's, not the farm's.
+  await expect(page.locator('label.field > span')).toHaveText(['Language', 'Appearance'])
   await expect(page.locator('input')).toHaveCount(0)
   await expect(page.locator('h2')).toHaveCount(0) // no Species weights, Market rates, Growth curves or Health schedules cards
   await expect(page.locator('.sched-card, .card')).toHaveCount(0)
 
-  await page.locator('label.field select').selectOption('ta')
+  await page.locator('label.field select').first().selectOption('ta')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.locator('.toast')).toBeVisible()
   const farm = await readFarm(page)

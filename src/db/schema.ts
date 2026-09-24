@@ -99,6 +99,7 @@ export const FarmSchema = v.object({
   ...syncFields,
   healthSchedules: opt(v.array(healthScheduleRow)),
   keeps: opt(v.picklist(['animals', 'crops', 'both'])),
+  note: opt(text),
 })
 
 export const PenSchema = v.object({

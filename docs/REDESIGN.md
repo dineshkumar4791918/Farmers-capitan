@@ -43,7 +43,7 @@ Done-state icon: `filter: grayscale(1); opacity: .55`.
 
 ## Tamil rules
 
-No letter-spacing on caps labels (Tamil has none). One type step smaller than English at the same slot, line-height 1.55+. Pills use short forms: நிலுவை (waiting), சேர்ந்தது (synced), இல்லை (not yet). Sync pill shows time + ✓ only. Numerals stay Latin.
+No letter-spacing on caps labels (Tamil has none). One type step smaller than English at the same slot, line-height 1.55+. Pills use the app's own short forms from `ta.ts`: காத்திருக்கிறது (pending), ஒத்திசைந்தது (synced), இல்லை (not yet). Sync pill shows time + ✓ only. Numerals stay Latin.
 
 ## Empty & error states (6a–6f)
 
@@ -63,4 +63,5 @@ Board uses the app's own `src/i18n/ta.ts` terms: கால்நடை (animal),
 
 ## Not designed
 
+None. Settings sub-editors are on the board as 7a (growth curve), 7b (health schedule), 7c (crop type) — full-page forms with the sticky Cancel/Save bar, same shell as the ration form (5f). Species pickers use `/icons/{species}.svg`; the Repeat control uses short labels (Once / 90 d / 180 d / Custom) to fit 360 px.
 Growth-curve editor, health-schedule editor, crop-type editor (Settings sub-forms) — follow the ration form pattern (5f).

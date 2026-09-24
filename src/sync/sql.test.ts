@@ -22,6 +22,7 @@ import spoilageMigrationSql from '../../supabase/migrations/0014_spoilage.sql?ra
 import leaveMigrationSql from '../../supabase/migrations/0015_leave_and_paged_pull.sql?raw'
 import referentialMigrationSql from '../../supabase/migrations/0016_referential_checks.sql?raw'
 import photosMigrationSql from '../../supabase/migrations/0017_photos.sql?raw'
+import ownerNoteMigrationSql from '../../supabase/migrations/0018_owner_note.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, SYNC_TABLES, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -2130,6 +2131,29 @@ describe('photos (migration 0017)', () => {
       "select count(*)::int as n from information_schema.schemata where schema_name = 'storage'",
     )
     expect(schemas.rows[0].n).toBe(0)
+    await signIn(OWNER)
+  })
+})
+
+describe("the owner's note (migration 0018)", () => {
+  it('an owner writes it, a worker receives it and may not write it; the migration is idempotent', async () => {
+    await db.exec(ownerNoteMigrationSql)
+    await db.exec(ownerNoteMigrationSql)
+    await signIn(STRANGER) // the owner of farm-refs
+    expect(
+      (
+        await push('farm-refs', {
+          farms: [{ id: 'farm-refs', client_updated_at: iso(5 * HOUR), note: 'Vet on Thursday' }],
+        })
+      ).rejected,
+    ).toEqual([])
+    await signIn(WORKER)
+    const farm = (await pull('farm-refs')).tables.farms![0]
+    expect(farm.note).toBe('Vet on Thursday')
+    expect(farm).not.toHaveProperty('market_rates')
+    await expect(
+      push('farm-refs', { farms: [{ id: 'farm-refs', client_updated_at: iso(6 * HOUR), note: 'no' }] }),
+    ).rejects.toThrow(/insufficient_privilege/)
     await signIn(OWNER)
   })
 })

@@ -152,10 +152,16 @@ describe('FeedLowCard', () => {
     expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()
   })
 
-  it('stays quiet about a well-stocked item, an unused one and a ration', () => {
-    // Nine days at 1 kg: 91 kg left, months of cover. Hay has never been fed at all.
+  it('shows a well-stocked item as feed stock, not as running out, and stays quiet about an unused one and a ration', () => {
+    // Nine days at 1 kg: 91 kg left, months of cover. Hay has never been fed at all, so it has
+    // no days left to draw and no row (docs/REDESIGN.md: every item with a rate is a bar).
     const plenty = feedLogs.map((l) => ({ ...l, qty: 1 }))
-    expect(show(<FeedLowCard stocks={stocksOf({ feedLogs: plenty })} />).container).toBeEmptyDOMElement()
+    const { unmount } = show(<FeedLowCard stocks={stocksOf({ feedLogs: plenty })} />)
+    expect(screen.getByText('Feed stock')).toBeInTheDocument()
+    expect(screen.queryByText('Feed running out')).not.toBeInTheDocument()
+    expect(screen.getByText('Maize')).toBeInTheDocument()
+    expect(screen.queryByText('Hay')).not.toBeInTheDocument()
+    unmount()
     // A ration is made to order and holds no stock (daysLeft: null), so it can never run out;
     // feeding it draws on its ingredients, which warn on their own line.
     // Ten buckets a day is ten dry kg of maize a day: the maize runs out, the ration cannot.

@@ -25,7 +25,15 @@ import { keyOf, singleFlight, type SaveResult } from './writePath'
 export type FarmSettingsChanges = Partial<
   Pick<
     Farm,
-    'name' | 'currency' | 'language' | 'speciesWeights' | 'marketRates' | 'growthCurves' | 'healthSchedules' | 'keeps'
+    | 'name'
+    | 'currency'
+    | 'language'
+    | 'speciesWeights'
+    | 'marketRates'
+    | 'growthCurves'
+    | 'healthSchedules'
+    | 'keeps'
+    | 'note'
   >
 >
 

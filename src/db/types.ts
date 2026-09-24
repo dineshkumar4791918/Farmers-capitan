@@ -51,6 +51,8 @@ export interface Farm {
   healthSchedules?: HealthScheduleRow[]
   /** What the farm keeps (item 15). Missing = 'animals'. Synced, so a worker's phone shows the same tabs. */
   keeps?: Keeps
+  /** The owner's note to the workers, shown at the top of a worker's screens (docs/REDESIGN.md). Not money. */
+  note?: string
 }
 
 /** A pen holds animals; a plot (item 15) holds crop lots. Both are places with costs shared by whoever is on them. */

@@ -32,6 +32,7 @@ export default function Settings({ s }: PageProps) {
   const toast = useToast()
   const role = useRole() // a worker may only change the language (item 7)
   const [name, setName] = useState(s.farm.name)
+  const [note, setNote] = useState(s.farm.note ?? '')
   const [currency, setCurrency] = useState(s.farm.currency)
   const [language, setLang] = useState<Language>(s.farm.language)
   const [keeps, setKeeps] = useState<Keeps>(s.farm.keeps ?? 'animals')
@@ -63,6 +64,7 @@ export default function Settings({ s }: PageProps) {
       speciesWeights,
       marketRates,
       keeps,
+      note: note.trim() || undefined,
     })
     // Switching crops on for the first time puts the built-in crops on the farm, so the planting
     // form has something to offer. It happens once: a crop deleted stays deleted (db/cropTypes.ts).
@@ -121,6 +123,11 @@ export default function Settings({ s }: PageProps) {
           }))}
         />
       </Field>
+      <OwnerOnly>
+        <Field label={t('settings.note')} hint={t('settings.noteHint')}>
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+        </Field>
+      </OwnerOnly>
       <OwnerOnly>
         <Field label={t('crops.keeps')} hint={t('crops.keepsHint')}>
           <Select
