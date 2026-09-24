@@ -181,6 +181,32 @@ describe('FeedForm', () => {
     })
   })
 
+  it('saves a spoiled log as wasted, and offers no such thing on a crop', () => {
+    renderForm()
+    expect(screen.getByLabelText(/Spoiled or thrown away/)).toBeInTheDocument()
+  })
+
+  it('writes the wasted flag with the log', async () => {
+    const { onDone } = renderForm()
+    await userEvent.type(screen.getByLabelText('Quantity (kg)'), '2')
+    await userEvent.click(screen.getByLabelText(/Spoiled or thrown away/))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onDone).toHaveBeenCalled()
+    expect(save.mock.calls[0][1]).toMatchObject({ qty: 2, wasted: true })
+  })
+
+  it("keeps a worker's unpriced log unpriced when the owner corrects it", async () => {
+    const workers: FeedLog = { ...morningLog, id: 'log-w', costAtLog: undefined }
+    renderForm({ s: snapshot({ feedLogs: [workers] }), existing: workers })
+    await userEvent.clear(screen.getByLabelText('Quantity (kg)'))
+    await userEvent.type(screen.getByLabelText('Quantity (kg)'), '5')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(save.mock.calls[0][1]).toMatchObject({ qty: 5 })
+    expect(save.mock.calls[0][1].costAtLog).toBeUndefined()
+    expect(save.mock.calls[0][2]).toEqual({ replaceId: 'log-w' })
+  })
+
   describe('duplicate prompt', () => {
     async function saveMorning() {
       renderForm({ s: snapshot({ feedLogs: [morningLog] }) })

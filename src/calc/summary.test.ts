@@ -186,6 +186,62 @@ describe('feed allocation', () => {
     expect(f.targets.get('animal:a1')!.feedCost).toBe(12000)
     expect(f.targets.get('animal:a2')!.feedCost).toBe(0)
   })
+  it('charges spoiled feed to the pen and counts it for nothing in the kilos eaten', () => {
+    const s = snap({
+      feedItems,
+      animals: [goat('a1')],
+      feedLogs: [
+        {
+          id: 'l1',
+          farmId,
+          date: '2026-03-10',
+          session: 'morning',
+          feedItemId: 'fi',
+          qty: 4,
+          costAtLog: 12000,
+          targetType: 'pen',
+          targetId: 'p1',
+        },
+        {
+          id: 'l2',
+          farmId,
+          date: '2026-03-11',
+          session: 'morning',
+          feedItemId: 'fi',
+          qty: 2,
+          costAtLog: 6000,
+          targetType: 'pen',
+          targetId: 'p1',
+          wasted: true,
+        },
+      ],
+    })
+    const a1 = computeFarm(s).targets.get('animal:a1')!
+    expect(a1.feedCost).toBe(18000)
+    expect(a1.feedQtyKg).toBe(4)
+  })
+  it('reprices a log stamped with a cost of 0 from the purchases, as it does an unpriced one', () => {
+    const s = snap({
+      feedItems,
+      animals: [goat('a1')],
+      // The grain was bought a week after the ration was first logged: the phone had no price then.
+      feedPurchases: [{ id: 'p', farmId, feedItemId: 'fi', date: '2026-03-15', qty: 100, totalCost: 300000 }],
+      feedLogs: [
+        {
+          id: 'l1',
+          farmId,
+          date: '2026-03-10',
+          session: 'morning',
+          feedItemId: 'fi',
+          qty: 4,
+          costAtLog: 0,
+          targetType: 'animal',
+          targetId: 'a1',
+        },
+      ],
+    })
+    expect(computeFarm(s).targets.get('animal:a1')!.feedCost).toBe(12000) // 4 kg at ₹30
+  })
   it('computes stock and weighted average cost', () => {
     const s = snap({
       feedItems,

@@ -18,6 +18,7 @@ import targetWeightMigrationSql from '../../supabase/migrations/0007_animal_targ
 import cropsMigrationSql from '../../supabase/migrations/0011_crops.sql?raw'
 import standingMigrationSql from '../../supabase/migrations/0012_standing_crops.sql?raw'
 import fodderMigrationSql from '../../supabase/migrations/0013_fodder.sql?raw'
+import spoilageMigrationSql from '../../supabase/migrations/0014_spoilage.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, SYNC_TABLES, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -1845,5 +1846,38 @@ describe('fodder and the loop (migration 0013)', () => {
     await db.exec(fodderMigrationSql)
     await db.exec(fodderMigrationSql)
     expect((await pull(FODDER_FARM)).tables.crop_types![0].feed_item_id).toBe(GRASS)
+  })
+})
+
+describe('feed spoilage (migration 0014)', () => {
+  const FARM = 'farm-fodder'
+  it('a worker logs feed that spoiled, flag and all, and it is not money', async () => {
+    await db.exec(spoilageMigrationSql)
+    await db.exec(spoilageMigrationSql)
+    await signIn(WORKER)
+    expect(
+      (
+        await push(FARM, {
+          feed_logs: [
+            {
+              id: 'fl-spoiled',
+              client_updated_at: iso(HOUR),
+              date: '2026-03-02',
+              session: 'morning',
+              feed_item_id: 'feed-grass',
+              qty: 20,
+              target_type: 'batch',
+              target_id: 'lot-co4',
+              wasted: true,
+            },
+          ],
+        })
+      ).rejected,
+    ).toEqual([])
+    expect((await pull(FARM)).tables.feed_logs!.find((l) => l.id === 'fl-spoiled')).toMatchObject({
+      wasted: true,
+      qty: 20,
+    })
+    await signIn(OWNER)
   })
 })

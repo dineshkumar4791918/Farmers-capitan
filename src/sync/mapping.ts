@@ -129,6 +129,7 @@ const FEED_LOGS: Columns<FeedLog> = {
   costAtLog: 'cost_at_log',
   targetType: 'target_type',
   targetId: 'target_id',
+  wasted: 'wasted',
 }
 const WEIGHT_LOGS: Columns<WeightLog> = {
   id: 'id',

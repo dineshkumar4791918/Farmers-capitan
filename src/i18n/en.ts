@@ -232,6 +232,8 @@ export const en = {
     noTargets: 'No animals or batches yet.',
     feedDone: 'Feed logged.',
     inputDone: 'Input logged.',
+    wasted: 'Spoiled or thrown away (nobody ate it)',
+    wastedShort: 'spoiled',
     grownPriced: 'Priced at what it cost to grow',
   },
   exit: {

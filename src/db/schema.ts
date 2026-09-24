@@ -212,6 +212,7 @@ export const FeedLogSchema = v.object({
   costAtLog: opt(num),
   targetType,
   targetId: id,
+  wasted: opt(v.boolean()),
   ...syncFields,
 })
 

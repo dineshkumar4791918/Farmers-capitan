@@ -281,10 +281,12 @@ export interface FeedLog {
   session: Session
   feedItemId: string
   qty: number
-  /** qty × cost per unit at logging time (paise). Missing when logged on a worker's phone, which has no purchase history; the owner's summary then prices it from the purchases on or before the log date (see calc/feed.ts). */
+  /** qty × cost per unit at logging time (paise). Missing when logged on a worker's phone, which has no purchase history, and treated as missing when 0 (a ration logged before its grain was bought); the owner's summary then prices it from the purchases on or before the log date (see calc/feed.ts). */
   costAtLog?: number
   targetType: TargetType
   targetId: string
+  /** Spoiled or thrown away: it left the stock and cost what it cost, but nobody ate it, so it counts for nothing in an FCR. */
+  wasted?: boolean
   /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
   updatedAt?: string
   /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */

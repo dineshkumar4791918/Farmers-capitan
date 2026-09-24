@@ -241,16 +241,17 @@ A ration's feed logs stay in trough units; `calc/ration.ts` derives the dry-equi
 
 ### FeedLog
 
-| field      | type                               | notes                                                                                                                        |
-| ---------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| id         | string                             |                                                                                                                              |
-| date       | date                               |                                                                                                                              |
-| session    | `'morning' \| 'noon' \| 'evening'` |                                                                                                                              |
-| feedItemId | string                             |                                                                                                                              |
-| qty        | number                             |                                                                                                                              |
-| costAtLog  | int?                               | qty × cost per unit at time of logging; missing when logged on a worker's phone (priced from purchases on the owner's phone) |
-| targetType | `'animal' \| 'batch' \| 'pen'`     |                                                                                                                              |
-| targetId   | string                             |                                                                                                                              |
+| field      | type                               | notes                                                                                                                                                                                                                                      |
+| ---------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| id         | string                             |                                                                                                                                                                                                                                            |
+| date       | date                               |                                                                                                                                                                                                                                            |
+| session    | `'morning' \| 'noon' \| 'evening'` |                                                                                                                                                                                                                                            |
+| feedItemId | string                             |                                                                                                                                                                                                                                            |
+| qty        | number                             |                                                                                                                                                                                                                                            |
+| costAtLog  | int?                               | qty × cost per unit at time of logging; missing when logged on a worker's phone, and read as missing when 0, so the owner's phone prices it from the purchases on or before the log date; a corrected log that was unpriced stays unpriced |
+| targetType | `'animal' \| 'batch' \| 'pen'`     |                                                                                                                                                                                                                                            |
+| targetId   | string                             |                                                                                                                                                                                                                                            |
+| wasted     | boolean?                           | spoiled or thrown away (migration 0014): draws the stock and charges the pen's occupants as feed would, but counts for nothing in an FCR                                                                                                   |
 
 ### WeightLog
 

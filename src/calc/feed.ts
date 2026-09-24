@@ -173,8 +173,10 @@ export type FeedCoster = (log: FeedLog) => number
 
 /**
  * Cost of a feed log. A log carries `costAtLog` when it was priced on the phone that logged
- * it. A log without it (logged on a worker's phone, which has no purchase history) is priced
- * here from the purchases of that feed item dated on or before the log date: the weighted
+ * it. A log without it (logged on a worker's phone, which has no purchase history), or with
+ * it at 0 (an owner's ration logged before its grain was bought, so the phone had no price to
+ * give it), is priced here from the purchases of that feed item dated on or before the log
+ * date: the weighted
  * average cost per unit of those purchases, falling back to the overall average when the log
  * predates every purchase, and 0 when the item was never bought. This makes the feed cost
  * independent of who logged the feed. A ration log is priced the same way through its
@@ -213,7 +215,7 @@ export function feedCoster(s: Snapshot, purchasesIn: FeedPurchase[] = s.feedPurc
     return ser.qty[i] > 0 ? ser.cost[i] / ser.qty[i] : 0
   }
   return (log) => {
-    if (log.costAtLog !== undefined) return log.costAtLog
+    if (log.costAtLog !== undefined && log.costAtLog > 0) return log.costAtLog
     const item = items.get(log.feedItemId)
     if (item && isRation(item)) {
       let cost = 0

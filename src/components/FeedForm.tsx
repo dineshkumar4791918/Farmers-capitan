@@ -85,6 +85,7 @@ export function FeedForm({
       '',
   )
   const [qty, setQty] = useState(existing ? String(existing.qty) : '')
+  const [wasted, setWasted] = useState(!!existing?.wasted)
   const [dup, setDup] = useState<{ row: FeedLog; goNext: boolean } | null>(null)
   const [busy, run] = useBusy()
   const item = s.feedItems.find((f) => f.id === itemId)
@@ -98,6 +99,9 @@ export function FeedForm({
   // month still reprices it. The same for a ration with a grown ingredient.
   const grown =
     !!item && (isGrownItem(s, item.id) || (ration && (item.recipe ?? []).some((r) => isGrownItem(s, r.feedItemId))))
+  // A log the owner is correcting that was never priced (a worker's) stays unpriced, so the
+  // summary keeps pricing it as of its own date rather than at today's average.
+  const unpriced = grown || (!!existing && existing.costAtLog === undefined)
   const dryKg = ration && item && q > 0 ? dryEquivalentKg(item, q) : 0
   const unit = item ? t(`units.${item.unit}`) : ''
 
@@ -112,9 +116,10 @@ export function FeedForm({
           session,
           feedItemId: item.id,
           qty: q,
-          costAtLog: grown ? undefined : cost,
+          costAtLog: unpriced ? undefined : cost,
           targetType: target.type,
           targetId: target.id,
+          wasted: wasted && !forCrop ? true : undefined,
         },
         { replaceId },
       )
@@ -215,6 +220,12 @@ export function FeedForm({
           />
         </Field>
       </div>
+      {!forCrop && (
+        <label className="check">
+          <input type="checkbox" checked={wasted} onChange={(e) => setWasted(e.target.checked)} />
+          <span>{t('log.wasted')}</span>
+        </label>
+      )}
       <OwnerOnly>
         <div className="muted small" style={{ marginBottom: 12 }}>
           {grown ? (

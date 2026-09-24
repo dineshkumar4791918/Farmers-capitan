@@ -36,7 +36,7 @@ export function entryText(s: Snapshot, e: LogEntry, t: TFunction): { target: str
       const item = s.feedItems.find((f) => f.id === e.row.feedItemId)
       return {
         target: targetName(e.row.targetType, e.row.targetId) ?? '?',
-        what: `${item?.name ?? '?'} ${num(e.row.qty)} ${item ? t(`units.${item.unit}`) : ''}`.trim(),
+        what: `${item?.name ?? '?'} ${num(e.row.qty)} ${item ? t(`units.${item.unit}`) : ''}${e.row.wasted ? ` · ${t('log.wastedShort')}` : ''}`.trim(),
         session: t(`session.${e.row.session}`),
       }
     }

@@ -209,6 +209,7 @@ create table if not exists public.feed_logs (
   created_by   uuid references auth.users (id) on delete set null,
   updated_at   timestamptz not null default now(),
   deleted_at   timestamptz,
+  wasted       boolean,                         -- spoiled or thrown away (migration 0014)
   primary key (farm_id, id)
 );
 

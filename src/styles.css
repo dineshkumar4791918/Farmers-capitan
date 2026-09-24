@@ -1751,3 +1751,19 @@ textarea.chip {
   overflow: visible;
   text-overflow: clip;
 }
+
+/* A single checkbox with its label, in the type scale of a field (item 12). */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 12px;
+  font-size: var(--fs-body, 15px);
+  min-height: 44px;
+}
+.check input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--green);
+  flex: none;
+}

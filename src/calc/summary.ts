@@ -118,8 +118,9 @@ export function allocateFeed(
   // that pen that day, so it is worked out once per pen and day. Undefined = nobody there.
   const penDay = new Map<string, { keys: string[]; shares: number[] } | undefined>()
   for (const log of logs) {
-    // Kg for FCR: the quantity of a kg item, the dry-equivalent kg of a ration, 0 for the rest.
-    const kg = feedLogDryKg(s, log)
+    // Kg for FCR: the quantity of a kg item, the dry-equivalent kg of a ration, 0 for the rest,
+    // and 0 for feed that spoiled: it cost what it cost, but nobody gained on it.
+    const kg = log.wasted ? 0 : feedLogDryKg(s, log)
     if (log.targetType === 'pen') {
       const k = `${log.targetId}|${log.date}`
       let pd = penDay.get(k)
