@@ -26,6 +26,8 @@ import { targetProgress } from '../calc/target'
 import { Link } from 'react-router-dom'
 import { Timeline } from '../components/Timeline'
 import { LineChart } from '../components/charts'
+import { DairyCard } from '../components/DairyCard'
+import { isDairy } from '../calc/dairy'
 import { SellSignalCard, useSellSignals } from '../components/SellSignal'
 import { HealthPlanCard } from '../components/HealthPlan'
 import { db } from '../db/db'
@@ -154,6 +156,9 @@ function AnimalDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           />
         </OwnerOnly>
       </div>
+
+      {/* A cow is judged on her milk, not her weight (Deferred: the dairy shape). */}
+      {isDairy(s, a) && <DairyCard s={s} animal={a} sum={sum} f={f} />}
 
       {target && (
         <div className="card">

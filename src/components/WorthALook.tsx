@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { moneyAlerts } from '../calc/decisions'
 import { layerYears } from '../calc/layers'
+import { dairyYears } from '../calc/dairy'
 import { num } from '../lib/format'
 import type { TargetSummary } from '../calc/summary'
 import { useFullSnapshot, useFullSummary } from '../hooks/useSnapshot'
@@ -45,6 +46,18 @@ export function WorthALook({ hidden }: { hidden: boolean }) {
   // Feed bought dearer this month, deaths piling up: the money that moved (Deferred: monthly money alerts).
   const alerts = useMemo(() => (full && owner ? moneyAlerts(full) : []), [full, owner])
   // A laying flock whose eggs are worth less than its feed (Deferred: the layers shape).
+  // A cow whose milk is worth less than her feed, or that has gone dry unremarked (Deferred: the dairy shape).
+  const dairy = useMemo(
+    () =>
+      full && f && owner
+        ? dairyYears(
+            full,
+            f.targets,
+            f.grownPurchases.length ? [...full.feedPurchases, ...f.grownPurchases] : undefined,
+          ).filter((y) => y.verdict === 'costing' || y.dry)
+        : [],
+    [full, f, owner],
+  )
   const costingLayers = useMemo(
     () =>
       full && f && owner
@@ -67,7 +80,8 @@ export function WorthALook({ hidden }: { hidden: boolean }) {
     !worst &&
     !best &&
     alerts.length === 0 &&
-    costingLayers.length === 0
+    costingLayers.length === 0 &&
+    dairy.length === 0
   )
     return null
   const link = (x: TargetSummary) => (x.type === 'animal' ? `/animals/${x.id}` : `/batches/${x.id}`)
@@ -95,6 +109,18 @@ export function WorthALook({ hidden }: { hidden: boolean }) {
         ))}
         {money.map((line) => (
           <CostingRow key={line.species} line={line} />
+        ))}
+        {dairy.map((y) => (
+          <li key={`dairy:${y.animal.id}`}>
+            <Link to={`/animals/${y.animal.id}`} className="grow row between">
+              <span className={'title' + (y.dry ? '' : ' neg')}>
+                {y.dry
+                  ? t('home.dairyDry', { name: y.animal.tagNo, days: y.daysDry })
+                  : t('home.dairyCosting', { name: y.animal.tagNo })}
+              </span>
+              <span className="muted">›</span>
+            </Link>
+          </li>
         ))}
         {costingLayers.map((y) => (
           <li key={`layer:${y.batch.id}`}>
