@@ -184,13 +184,15 @@ export interface Batch {
  * (item 16) — planted once, bearing for decades, harvested in rounds. Both are crops on a plot;
  * what separates them is that a season's arithmetic is a total and a grove's is a year.
  */
-export type BatchKind = 'flock' | 'crop' | 'grove'
+export type BatchKind = 'flock' | 'layer' | 'crop' | 'grove'
 
 /** A batch is a season of a crop when it says so (item 15); every batch from before is a flock. */
 export const isCropLot = (b: Pick<Batch, 'kind'>): boolean => b.kind === 'crop'
 
 /** A batch is a grove of trees counted as a whole (item 16). */
 export const isGrove = (b: Pick<Batch, 'kind'>): boolean => b.kind === 'grove'
+/** A flock kept for eggs (Deferred: the layers shape): judged on eggs against feed, not on weight against a curve. */
+export const isLayer = (b: Pick<Batch, 'kind'>): boolean => b.kind === 'layer'
 
 /** Either kind of crop: a season on a plot, or a stand of trees on one. */
 export const isCropBatch = (b: Pick<Batch, 'kind'>): boolean => isCropLot(b) || isGrove(b)

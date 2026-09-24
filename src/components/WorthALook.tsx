@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { moneyAlerts } from '../calc/decisions'
+import { layerYears } from '../calc/layers'
 import { num } from '../lib/format'
 import type { TargetSummary } from '../calc/summary'
 import { useFullSnapshot, useFullSummary } from '../hooks/useSnapshot'
@@ -43,12 +44,32 @@ export function WorthALook({ hidden }: { hidden: boolean }) {
   const costing = useCostingLines(full ?? undefined, f)
   // Feed bought dearer this month, deaths piling up: the money that moved (Deferred: monthly money alerts).
   const alerts = useMemo(() => (full && owner ? moneyAlerts(full) : []), [full, owner])
+  // A laying flock whose eggs are worth less than its feed (Deferred: the layers shape).
+  const costingLayers = useMemo(
+    () =>
+      full && f && owner
+        ? layerYears(
+            full,
+            f.targets,
+            f.grownPurchases.length ? [...full.feedPurchases, ...f.grownPurchases] : undefined,
+          ).filter((y) => y.verdict === 'costing')
+        : [],
+    [full, f, owner],
+  )
   if (!full || !f) return null
   // Money rows are the owner's; a worker's phone never receives the prices behind them.
   const worst = owner && f.worst && f.worst.profitAfter < 0 ? f.worst : undefined
   const best = owner && f.best && f.best.profitAfter > 0 ? f.best : undefined
   const money = owner ? costing : []
-  if (batches.length === 0 && money.length === 0 && !worst && !best && alerts.length === 0) return null
+  if (
+    batches.length === 0 &&
+    money.length === 0 &&
+    !worst &&
+    !best &&
+    alerts.length === 0 &&
+    costingLayers.length === 0
+  )
+    return null
   const link = (x: TargetSummary) => (x.type === 'animal' ? `/animals/${x.id}` : `/batches/${x.id}`)
   const perfRow = (x: TargetSummary, label: string) => (
     <li className="clickable" key={label}>
@@ -74,6 +95,14 @@ export function WorthALook({ hidden }: { hidden: boolean }) {
         ))}
         {money.map((line) => (
           <CostingRow key={line.species} line={line} />
+        ))}
+        {costingLayers.map((y) => (
+          <li key={`layer:${y.batch.id}`}>
+            <Link to={`/batches/${y.batch.id}`} className="grow row between">
+              <span className="title neg">{t('home.layersCosting', { name: y.batch.name })}</span>
+              <span className="muted">›</span>
+            </Link>
+          </li>
         ))}
         {alerts.map((a) =>
           a.kind === 'feedPrice' ? (

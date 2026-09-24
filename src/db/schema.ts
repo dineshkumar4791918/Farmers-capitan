@@ -158,7 +158,7 @@ export const BatchSchema = v.object({
   ageAtArrivalDays: opt(num),
   growthCurveId: opt(text),
   ...syncFields,
-  kind: opt(v.picklist(['flock', 'crop', 'grove'])),
+  kind: opt(v.picklist(['flock', 'layer', 'crop', 'grove'])),
   cropTypeId: opt(text),
   areaPlanted: opt(num),
   areaUnit: opt(areaUnit),

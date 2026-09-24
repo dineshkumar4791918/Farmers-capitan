@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
+import { isLayer } from '../db/types'
 import type { FullSnapshot } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
@@ -10,6 +11,7 @@ import { MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
 import { healthLogPath } from '../components/HealthFields'
 import { Timeline } from '../components/Timeline'
 import { OnTrackTiles } from '../components/OnTrack'
+import { LayerTiles } from '../components/LayerTiles'
 import { CostPerKiloCard } from '../components/SaleCalculator'
 import { BatchEventSheet } from '../components/BatchEventSheet'
 import { HealthPlanCard } from '../components/HealthPlan'
@@ -81,7 +83,7 @@ function BatchDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
         </div>
       </div>
 
-      <OnTrackTiles s={s} batch={b} sum={sum} />
+      {isLayer(b) ? <LayerTiles s={s} batch={b} sum={sum} f={f} /> : <OnTrackTiles s={s} batch={b} sum={sum} />}
 
       <div className="tiles">
         <Tile
@@ -89,20 +91,25 @@ function BatchDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           value={`${num(sum.mortalityPct ?? 0)} %`}
           sub={`${sum.deaths} ${t('batchEvent.died').toLowerCase()} · ${sum.soldCount} ${t('batchEvent.sold').toLowerCase()}`}
         />
-        <Tile
-          label={t('detail.avgWeight')}
-          value={sum.lastWeight ? `${num(sum.lastWeight.kg, 2)} kg` : '–'}
-          sub={
-            sum.liveWeightEstimateKg !== undefined
-              ? `${t('detail.liveWeight')} ${num(sum.liveWeightEstimateKg)} kg`
-              : t('animals.noWeight')
-          }
-        />
-        <Tile
-          label={t('detail.fcr')}
-          value={sum.fcr !== undefined ? num(sum.fcr, 2) : '–'}
-          sub={sum.adgKg !== undefined ? `${t('detail.adg')} ${num(sum.adgKg * 1000, 0)} g` : t('detail.fcrHint')}
-        />
+        {/* A laying flock is not weighed for the table: its weight and FCR tiles would mean nothing. */}
+        {!isLayer(b) && (
+          <Tile
+            label={t('detail.avgWeight')}
+            value={sum.lastWeight ? `${num(sum.lastWeight.kg, 2)} kg` : '–'}
+            sub={
+              sum.liveWeightEstimateKg !== undefined
+                ? `${t('detail.liveWeight')} ${num(sum.liveWeightEstimateKg)} kg`
+                : t('animals.noWeight')
+            }
+          />
+        )}
+        {!isLayer(b) && (
+          <Tile
+            label={t('detail.fcr')}
+            value={sum.fcr !== undefined ? num(sum.fcr, 2) : '–'}
+            sub={sum.adgKg !== undefined ? `${t('detail.adg')} ${num(sum.adgKg * 1000, 0)} g` : t('detail.fcrHint')}
+          />
+        )}
         <OwnerOnly>
           <Tile
             label={t('animals.profit')}
@@ -119,7 +126,7 @@ function BatchDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
       </div>
 
       <OwnerOnly>
-        <CostPerKiloCard s={s} batch={b} sum={sum} />
+        {!isLayer(b) && <CostPerKiloCard s={s} batch={b} sum={sum} />}
 
         <div className="card">
           <h2>{t('detail.costs')}</h2>

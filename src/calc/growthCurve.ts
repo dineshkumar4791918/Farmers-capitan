@@ -89,15 +89,16 @@ export function curvesFor(farm: Pick<Farm, 'growthCurves'>): GrowthCurve[] {
   return out
 }
 
-/** The curve id a batch is compared against, before resolving it: chicken defaults to Cobb 500. */
-export function curveIdFor(batch: Pick<Batch, 'species' | 'growthCurveId'>): string {
+/** The curve id a batch is compared against, before resolving it: chicken defaults to Cobb 500; a laying flock to none, it is not growing for the table. */
+export function curveIdFor(batch: Pick<Batch, 'species' | 'growthCurveId' | 'kind'>): string {
   if (batch.growthCurveId) return batch.growthCurveId
+  if (batch.kind === 'layer') return NO_CURVE_ID
   return batch.species === 'chicken' ? COBB500_ID : NO_CURVE_ID
 }
 
 export function curveForBatch(
   farm: Pick<Farm, 'growthCurves'>,
-  batch: Pick<Batch, 'species' | 'growthCurveId'>,
+  batch: Pick<Batch, 'species' | 'growthCurveId' | 'kind'>,
 ): GrowthCurve | undefined {
   const id = curveIdFor(batch)
   if (id === NO_CURVE_ID) return undefined

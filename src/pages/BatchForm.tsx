@@ -46,6 +46,7 @@ export default function BatchForm({ s }: PageProps) {
         notes: v.notes?.trim() || undefined,
         ageAtArrivalDays: parseInt(age, 10) >= 0 ? parseInt(age, 10) : undefined,
         growthCurveId: v.growthCurveId,
+        kind: v.kind === 'layer' ? 'layer' : undefined,
       },
       { replaceId: existing?.id },
     )
@@ -90,13 +91,27 @@ export default function BatchForm({ s }: PageProps) {
           </Field>
         </OwnerOnly>
       </div>
+      {/* Meat or eggs decides how the flock is read: a broiler lot against a growth curve, a
+          laying flock on eggs against feed (Deferred: the layers shape). */}
       <div className="field-row">
+        <Field label={t('animals.keptFor')}>
+          <Select
+            value={v.kind === 'layer' ? 'layer' : 'flock'}
+            onChange={(e) => set('kind', e.target.value === 'layer' ? 'layer' : undefined)}
+            options={[
+              { value: 'flock', label: t('animals.forMeat') },
+              { value: 'layer', label: t('animals.forEggs') },
+            ]}
+          />
+        </Field>
         <Field label={t('onTrack.ageAtArrival')} hint={t('onTrack.ageHint')}>
           <NumberInput step="1" value={age} onChange={(e) => setAge(e.target.value)} />
         </Field>
+      </div>
+      {v.kind !== 'layer' && (
         <Field label={t('onTrack.curve')}>
           <Select
-            value={curveIdFor({ species: v.species as BatchSpecies, growthCurveId: v.growthCurveId })}
+            value={curveIdFor({ species: v.species as BatchSpecies, growthCurveId: v.growthCurveId, kind: v.kind })}
             onChange={(e) => set('growthCurveId', e.target.value)}
             options={[
               { value: NO_CURVE_ID, label: t('common.none') },
@@ -104,7 +119,7 @@ export default function BatchForm({ s }: PageProps) {
             ]}
           />
         </Field>
-      </div>
+      )}
       <Field label={t('common.pen')}>
         <Select
           value={v.penId ?? ''}
