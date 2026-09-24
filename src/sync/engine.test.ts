@@ -9,7 +9,7 @@ import { feedUsage } from '../calc/reports'
 import { allTargets, type Snapshot } from '../calc/snapshot'
 import { computeFarm } from '../calc/summary'
 import { RPC, type PushChanges } from './contract'
-import { SyncEngine, SyncError, type SyncApi } from './engine'
+import { SyncEngine, SyncError, type PhotoStore, type SyncApi } from './engine'
 import { FakeServer } from './fakeServer'
 import { roleFromState } from './role'
 import {
@@ -377,6 +377,67 @@ describe('sync engine against the in-memory server', () => {
       .flatMap((c) => ((c.args.p_changes as PushChanges).pens ?? []).map((p) => p.id))
     expect([...sent].sort()).toEqual(['pen-0', ...Array.from({ length: 10 }, (_, i) => `pen-${i}`)].sort()) // pen-0 once from each phone
     expect(s.farms.get('f')!.tables.get('pens')!.size).toBe(10)
+  })
+
+  it("an owner's photo reaches the worker, a cleared one leaves, and a pulled row never wipes the local copy", async () => {
+    const s = server()
+    const store = new Map<string, Blob>()
+    const photos: PhotoStore = {
+      put: async (p, b) => void store.set(p, b),
+      get: async (p) => store.get(p) ?? null,
+      remove: async (p) => void store.delete(p),
+    }
+    const ownerDb = freshDb('photo-owner'),
+      workerDb = freshDb('photo-worker')
+    const owner = new SyncEngine(ownerDb, s.as(OWNER), { ...quiet, photos })
+    const worker = new SyncEngine(workerDb, s.as(WORKER), { ...quiet, photos })
+    const jpeg = new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/jpeg' })
+    await ownerDb.farms.add(farmRow)
+    await ownerDb.animals.add({
+      id: 'g',
+      farmId: 'f',
+      tagNo: 'G-1',
+      species: 'goat',
+      sex: 'female',
+      entryDate: '2026-09-01',
+      entryType: 'purchased',
+      purchasePrice: 1000,
+      status: 'active',
+      photo: jpeg,
+      photoAt: '2026-09-01T10:00:00.000Z',
+      photoPending: true,
+    })
+    const up = await owner.uploadFarm(OWNER.id)
+    expect(up.photos).toBe(1)
+    expect(store.has('f/g')).toBe(true)
+    const mine = (await ownerDb.animals.get('g'))!
+    expect(mine.photo).toBeInstanceOf(Blob) // the pull of its own row did not wipe it
+    expect(mine.photoSynced).toBe('2026-09-01T10:00:00.000Z')
+    expect(mine.photoPending).toBe(false)
+    expect(s.farms.get('f')!.tables.get('animals')!.get('g')).not.toHaveProperty('photo_synced')
+
+    await owner.api.rpc(RPC.inviteMember, { p_farm_id: 'f', p_email: WORKER.email })
+    await worker.api.rpc(RPC.acceptInvites, {})
+    const first = await worker.openFarm('f', 'worker', WORKER.id)
+    expect(first.photos).toBe(1)
+    const theirs = (await workerDb.animals.get('g'))!
+    expect(new Uint8Array(await theirs.photo!.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3, 4]))
+    expect(theirs.photoSynced).toBe('2026-09-01T10:00:00.000Z')
+    expect(await worker.countPending('f')).toBe(0) // fetching a photo is not a change to push
+
+    // The owner clears it: the object goes, and the worker's copy goes on the next pull.
+    await sleep(5)
+    await ownerDb.animals.update('g', { photo: undefined, photoAt: '2026-09-02T10:00:00.000Z', photoPending: true })
+    const cleared = await owner.sync('f')
+    expect(cleared.photos).toBe(1)
+    expect(store.has('f/g')).toBe(false)
+    const after = await worker.sync('f')
+    expect(after.photos).toBe(1)
+    expect((await workerDb.animals.get('g'))!.photo).toBeUndefined()
+    expect((await workerDb.animals.get('g'))!.photoSynced).toBe('2026-09-02T10:00:00.000Z')
+    // Without a store, nothing moves and nothing fails.
+    const plain = new SyncEngine(freshDb('photo-none'), s.as(WORKER), quiet)
+    expect((await plain.openFarm('f', 'worker', WORKER.id)).photos).toBe(0)
   })
 
   it('a rejection carried by a failed run survives a restart of the app in between', async () => {

@@ -2,6 +2,7 @@ import { db, TABLE_NAMES } from './db'
 import { setRole } from '../sync/role'
 import { omit } from '../lib/omit'
 import { BackupFileSchema, check, type Check } from './schema'
+import { blobToDataUrl, dataUrlToBlob } from '../lib/blob'
 
 export interface BackupFile {
   app: 'farmers-captain'
@@ -46,9 +47,22 @@ export async function exportBackup(): Promise<BackupFile> {
   const tables: Record<string, unknown[]> = {}
   for (const name of TABLE_NAMES) {
     const rows = await db.table(name).toArray()
-    // Photos are Blobs; JSON cannot carry them, so they are dropped from backups in phase 1.
+    // A photo is a Blob, which JSON cannot carry: it goes as a data URL under `photoData` and
+    // comes back a Blob on restore (Deferred: photos in backups). The phone's own bookkeeping
+    // of the photo store (photoSynced, photoPending) stays behind; a restored phone re-sends.
     // Soft-deleted rows and the sync fields (updatedAt, deletedAt, createdBy) are kept as they are.
-    tables[name] = rows.map((r) => omit(r as { photo?: Blob }, 'photo'))
+    tables[name] = await Promise.all(
+      rows.map(async (r) => {
+        const row = omit(
+          r as { photo?: Blob; photoSynced?: string; photoPending?: boolean },
+          'photo',
+          'photoSynced',
+          'photoPending',
+        )
+        const photo = (r as { photo?: Blob }).photo
+        return photo instanceof Blob ? { ...row, photoData: await blobToDataUrl(photo) } : row
+      }),
+    )
   }
   return {
     app: 'farmers-captain',
@@ -74,7 +88,12 @@ export async function importBackup(file: BackupFile | unknown): Promise<void> {
     await db.syncState.clear()
     for (const name of TABLE_NAMES) {
       await db.table(name).clear()
-      const rows = checked.value[name]
+      const rows = checked.value[name].map((row) => {
+        const { photoData, ...rest } = row as { photoData?: string }
+        const photo = photoData ? dataUrlToBlob(photoData) : undefined
+        // A photo restored here is owed to the cloud again if the farm is ever relinked.
+        return photo ? { ...rest, photo, photoPending: true } : rest
+      })
       if (rows.length) await db.table(name).bulkAdd(rows as never[])
     }
   })

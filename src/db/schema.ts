@@ -127,6 +127,9 @@ export const AnimalSchema = v.object({
   motherId: opt(text),
   penId: opt(text),
   photo: opt(v.instance(Blob)),
+  photoAt: opt(text),
+  photoSynced: opt(text),
+  photoPending: opt(v.boolean()),
   notes: opt(text),
   status: v.picklist(['active', 'sold', 'dead', 'transferred']),
   exitDate: opt(date),
@@ -347,7 +350,13 @@ export const BackupFileSchema = v.object({
   appVersion: opt(text),
   tables: v.pipe(
     v.object(
-      Object.fromEntries(Object.entries(TABLE_SCHEMAS).map(([t, s]) => [t, opt(v.array(s))])) as {
+      Object.fromEntries(
+        Object.entries(TABLE_SCHEMAS).map(([t, s]) => [
+          t,
+          // A backup carries a photo as text (src/lib/blob.ts), beside the row's own fields.
+          opt(v.array(t === 'animals' ? v.object({ ...AnimalSchema.entries, photoData: opt(text) }) : s)),
+        ]),
+      ) as {
         [K in TableName]: v.OptionalSchema<v.ArraySchema<(typeof TABLE_SCHEMAS)[K], undefined>, undefined>
       },
     ),

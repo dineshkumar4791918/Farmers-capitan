@@ -115,6 +115,7 @@ create table if not exists public.animals (
   created_by        uuid references auth.users (id) on delete set null,
   updated_at        timestamptz not null default now(),
   deleted_at        timestamptz,
+  photo_at          text,                       -- when the photo was last set or cleared (migration 0017); the photo is in storage
   primary key (farm_id, id)
 );
 

@@ -95,6 +95,12 @@ export interface Animal {
   motherId?: string
   penId?: string
   photo?: Blob
+  /** When the photo was last set or cleared (ISO). Synced; the photo itself travels through the cloud's photo store (src/cloud/photos.ts). */
+  photoAt?: string
+  /** Local only: the photoAt whose photo this phone holds and the cloud has; differs from photoAt while a copy is owed. */
+  photoSynced?: string
+  /** Local only: this phone set or cleared the photo and has not sent it yet. */
+  photoPending?: boolean
   notes?: string
   status: AnimalStatus
   exitDate?: string

@@ -43,6 +43,19 @@ export interface SyncApi {
   rpc<T = unknown>(name: string, args?: Record<string, unknown>): Promise<T>
 }
 
+/**
+ * Where photos live in the cloud (src/cloud/photos.ts over Supabase Storage; a Map in tests).
+ * Paths are `<farm id>/<animal id>`. `get` answers null for a photo that is not there.
+ */
+export interface PhotoStore {
+  put(path: string, blob: Blob): Promise<void>
+  get(path: string): Promise<Blob | null>
+  remove(path: string): Promise<void>
+}
+
+/** Fields of a local row the cloud never carries and a pulled row must not wipe. */
+const LOCAL_ONLY_FIELDS = ['photo', 'photoSynced', 'photoPending'] as const
+
 export type SyncStateName = 'idle' | 'syncing' | 'ok' | 'offline' | 'error' | 'privilege'
 
 export interface SyncStatus {
@@ -74,6 +87,8 @@ export interface SyncOutcome {
   /** Pulled rows that failed the row schema and were not stored (the first few are in syncState.lastSkipped). */
   skipped: number
   serverTime: string
+  /** Photos uploaded or fetched this run (Deferred: photos in the cloud). */
+  photos: number
 }
 
 /** How many skipped rows syncState.lastSkipped keeps. */
@@ -87,6 +102,8 @@ interface Options {
   pushChunkRows?: number
   /** Rows per table per pull_changes page (PULL_PAGE_ROWS). */
   pullPageRows?: number
+  /** The cloud's photo store; without one, photos stay on the phone. */
+  photos?: PhotoStore
 }
 
 const ms = (iso: string | null | undefined): number => (iso ? new Date(iso).getTime() : -Infinity)
@@ -141,6 +158,7 @@ export class SyncEngine {
   private readonly log: (message: string, detail?: unknown) => void
   private readonly chunkRows: number
   private readonly pageRows: number
+  private readonly photos: PhotoStore | undefined
   /**
    * Rejections returned by chunks of a run that then failed; reverted and reported by the next
    * run that completes. Mirrored in syncState.carried, so a restart in between forgets nothing.
@@ -157,6 +175,7 @@ export class SyncEngine {
     this.log = opts.log ?? ((m, d) => console.warn('[sync]', m, d ?? ''))
     this.chunkRows = opts.pushChunkRows ?? PUSH_CHUNK_ROWS
     this.pageRows = opts.pullPageRows ?? PULL_PAGE_ROWS
+    this.photos = opts.photos
   }
 
   subscribe(fn: () => void): () => void {
@@ -274,11 +293,21 @@ export class SyncEngine {
         lastSkipped: skipped.length ? skipped.slice(0, KEEP_SKIPPED) : undefined,
         carried: undefined,
       })
+      // Photos travel outside the rows (Deferred: photos in the cloud): the rows say when each
+      // was last changed, and the store holds the bytes. A failure here is logged and never
+      // fails the run: the rows are what must land.
+      let photos = 0
+      try {
+        photos = await this.syncPhotos(farmId, state.role)
+      } catch (e) {
+        this.log('photo sync failed; the rows are in, the photos will follow', e)
+      }
       const outcome = {
         pushed: result.applied,
         rejected: result.rejected,
         pulled: applied,
         skipped: skipped.length,
+        photos,
         serverTime: pull.server_time,
       }
       const pendingCount = await this.countPending(farmId)
@@ -294,6 +323,44 @@ export class SyncEngine {
       this.setStatus({ ...this.status, state: err.kind, message: err.message })
       throw err
     }
+  }
+
+  /**
+   * Every animal whose photo this phone owes or is owed. An owner's own change (photoPending)
+   * goes up, or the object is removed when the photo was cleared; any phone whose copy is not
+   * the row's version (photoSynced ≠ photoAt) fetches it, and a fetch that finds nothing clears
+   * the local copy, because the owner cleared it. Returns how many photos moved.
+   */
+  private async syncPhotos(farmId: string, role: Role): Promise<number> {
+    if (!this.photos) return 0
+    let moved = 0
+    const animals = await this.db.animals.where('farmId').equals(farmId).toArray()
+    for (const a of animals) {
+      if (a.deletedAt || !a.photoAt) continue
+      const path = `${farmId}/${a.id}`
+      if (a.photoPending && role === 'owner') {
+        if (a.photo) await this.photos.put(path, a.photo)
+        else await this.photos.remove(path)
+        await this.notePhoto(a.id, { photoSynced: a.photoAt, photoPending: false })
+        moved++
+      } else if (!a.photoPending && a.photoSynced !== a.photoAt) {
+        const blob = await this.photos.get(path)
+        await this.notePhoto(a.id, { photo: blob ?? undefined, photoSynced: a.photoAt, photoPending: false })
+        moved++
+      }
+    }
+    return moved
+  }
+
+  /** Records a photo's arrival or departure without it counting as a local change to push. */
+  private async notePhoto(
+    id: string,
+    mods: { photo?: Blob; photoSynced: string; photoPending: boolean },
+  ): Promise<void> {
+    await this.db.transaction('rw', this.db.animals, async (tx) => {
+      markRemote(tx)
+      await this.db.animals.update(id, mods)
+    })
   }
 
   /**
@@ -412,7 +479,10 @@ export class SyncEngine {
             skipped.push({ table: t, id: String(r.id), path: checked.path, reason: checked.reason })
             return
           }
-          puts.push(checked.value as LocalRow)
+          const value = checked.value as LocalRow
+          // The photo and its bookkeeping are this phone's: a pulled row replaces everything else.
+          if (local) for (const f of LOCAL_ONLY_FIELDS) if (f in local && !(f in value)) value[f] = local[f]
+          puts.push(value)
         })
         if (puts.length) {
           await table.bulkPut(puts)

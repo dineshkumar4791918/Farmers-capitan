@@ -30,7 +30,11 @@ import { MONEY_COLUMNS, WORKER_WRITABLE_TABLES, type PulledRow, type PushRow, ty
 
 /** The fields of a row type that travel to the server: everything except farmId, the photo and the sync metadata. */
 /** `demo` marks the sample farm on this phone only and is never synced. */
-type Synced<T> = Exclude<keyof T, 'farmId' | 'photo' | 'updatedAt' | 'deletedAt' | 'createdBy' | 'demo'>
+/** `photoSynced` and `photoPending` are this phone's bookkeeping of the photo store and never synced either. */
+type Synced<T> = Exclude<
+  keyof T,
+  'farmId' | 'photo' | 'photoSynced' | 'photoPending' | 'updatedAt' | 'deletedAt' | 'createdBy' | 'demo'
+>
 type Columns<T> = Readonly<Record<Synced<T>, string>>
 
 const FARMS: Columns<Farm> = {
@@ -72,6 +76,7 @@ const ANIMALS: Columns<Animal> = {
   kind: 'kind',
   cropTypeId: 'crop_type_id',
   bearingFrom: 'bearing_from',
+  photoAt: 'photo_at',
 }
 const BATCHES: Columns<Batch> = {
   id: 'id',

@@ -209,6 +209,38 @@ describe('importBackup checks the file against the schema before writing anythin
     expect(checkBackup({ ...good(), tables: undefined })).toMatchObject({ ok: false, path: 'tables' })
   })
 
+  it('carries a photo as text and brings it back as the same bytes, owed to the cloud again', async () => {
+    await db.farms.put(farm)
+    const photo = new Blob([new Uint8Array([255, 216, 255, 224, 0, 16, 74, 70])], { type: 'image/jpeg' })
+    await db.animals.put({
+      id: 'p',
+      farmId: 'f',
+      tagNo: 'P-1',
+      species: 'goat',
+      sex: 'female',
+      entryDate: '2026-09-01',
+      entryType: 'purchased',
+      purchasePrice: 1,
+      status: 'active',
+      photo,
+      photoAt: '2026-09-02T00:00:00.000Z',
+      photoSynced: '2026-09-02T00:00:00.000Z',
+    })
+    const file = await exportBackup()
+    const row = file.tables.animals.find((a) => (a as { id: string }).id === 'p') as Record<string, unknown>
+    expect(row.photo).toBeUndefined()
+    expect(row.photoSynced).toBeUndefined()
+    expect(row.photoData).toMatch(/^data:image\/jpeg;base64,/)
+    expect(row.photoAt).toBe('2026-09-02T00:00:00.000Z')
+    await importBackup(JSON.parse(JSON.stringify(file)))
+    const back = (await db.animals.get('p'))!
+    expect(back.photo).toBeInstanceOf(Blob)
+    expect(new Uint8Array(await back.photo!.arrayBuffer())).toEqual(new Uint8Array(await photo.arrayBuffer()))
+    expect(back.photo!.type).toBe('image/jpeg')
+    expect(back.photoPending).toBe(true)
+    expect((back as { photoData?: string }).photoData).toBeUndefined()
+  })
+
   it('what exportBackup writes passes the check unchanged (money fields optional, sync fields kept)', async () => {
     await importBackup(good())
     const file = await exportBackup()

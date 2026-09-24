@@ -21,6 +21,7 @@ import fodderMigrationSql from '../../supabase/migrations/0013_fodder.sql?raw'
 import spoilageMigrationSql from '../../supabase/migrations/0014_spoilage.sql?raw'
 import leaveMigrationSql from '../../supabase/migrations/0015_leave_and_paged_pull.sql?raw'
 import referentialMigrationSql from '../../supabase/migrations/0016_referential_checks.sql?raw'
+import photosMigrationSql from '../../supabase/migrations/0017_photos.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, SYNC_TABLES, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -1894,10 +1895,12 @@ describe('feed spoilage (migration 0014)', () => {
 
 describe('leaving a farm, and pulling in pages (migration 0015)', () => {
   const LEAVE_FARM = 'farm-leave'
+  // The owner of the earlier blocks already owns the three farms the quota allows, so the
+  // stranger founds this one and the owner joins it later as a second owner.
   beforeAll(async () => {
     await db.exec(leaveMigrationSql)
     await db.exec(leaveMigrationSql)
-    await signIn(OWNER)
+    await signIn(STRANGER)
     await db.query('select public.create_farm($1::jsonb) as id', [asJson({ id: LEAVE_FARM, name: 'Leaving' })])
     await db.query(`insert into public.farm_members (farm_id, user_id, role) values ($1, $2, 'worker')`, [
       LEAVE_FARM,
@@ -1910,33 +1913,32 @@ describe('leaving a farm, and pulling in pages (migration 0015)', () => {
     expect((await pull(LEAVE_FARM)).tables.farms).toHaveLength(1)
     await db.query('select public.leave_farm($1)', [LEAVE_FARM])
     await expect(pull(LEAVE_FARM)).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
-    await signIn(STRANGER)
-    await expect(db.query('select public.leave_farm($1)', [LEAVE_FARM])).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
     await signIn(OWNER)
+    await expect(db.query('select public.leave_farm($1)', [LEAVE_FARM])).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    await signIn(STRANGER)
     const members = await db.query<{ r: { members: { user_id: string }[] } }>('select public.list_members($1) as r', [
       LEAVE_FARM,
     ])
-    expect(members.rows[0].r.members.map((m) => m.user_id)).toEqual([OWNER.id])
+    expect(members.rows[0].r.members.map((m) => m.user_id)).toEqual([STRANGER.id])
   })
 
   it('the only owner cannot leave; with a second owner in place either can', async () => {
-    await signIn(OWNER)
+    await signIn(STRANGER)
     await expect(db.query('select public.leave_farm($1)', [LEAVE_FARM])).rejects.toThrow(/only owner/)
     await db.query(`insert into public.farm_members (farm_id, user_id, role) values ($1, $2, 'owner')`, [
       LEAVE_FARM,
-      STRANGER.id,
+      OWNER.id,
     ])
     await db.query('select public.leave_farm($1)', [LEAVE_FARM])
     await expect(pull(LEAVE_FARM)).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
-    await signIn(STRANGER)
-    expect((await pull(LEAVE_FARM)).tables.farms).toHaveLength(1)
-    // And now the stranger is the only owner, and stuck with it.
-    await expect(db.query('select public.leave_farm($1)', [LEAVE_FARM])).rejects.toThrow(/only owner/)
     await signIn(OWNER)
+    expect((await pull(LEAVE_FARM)).tables.farms).toHaveLength(1)
+    // And now the owner is the only owner here, and stuck with it.
+    await expect(db.query('select public.leave_farm($1)', [LEAVE_FARM])).rejects.toThrow(/only owner/)
   })
 
   it('pulls a table in pages and says where each page stopped, until nothing is left', async () => {
-    await signIn(STRANGER)
+    await signIn(OWNER)
     const pens = Array.from({ length: 5 }, (_, i) => ({
       id: `pen-${i}`,
       client_updated_at: iso(HOUR + i * 1000),
@@ -1955,16 +1957,16 @@ describe('leaving a farm, and pulling in pages (migration 0015)', () => {
     // Whole, the same five in the same order; and a bad page size is refused.
     expect((await pull(LEAVE_FARM)).tables.pens!.map((p) => p.id)).toEqual(pens.map((p) => p.id))
     await expect(pull(LEAVE_FARM, null, 0)).rejects.toThrow(/p_limit/)
-    await signIn(OWNER)
   })
 })
 
 describe('server-side referential checks (migration 0016)', () => {
   const REF_FARM = 'farm-refs'
+  // Founded by the stranger, who owns nothing else by now (see the leaving block above).
   beforeAll(async () => {
     await db.exec(referentialMigrationSql)
     await db.exec(referentialMigrationSql)
-    await signIn(OWNER)
+    await signIn(STRANGER)
     await db.query('select public.create_farm($1::jsonb) as id', [asJson({ id: REF_FARM, name: 'Refs' })])
     await db.query(`insert into public.farm_members (farm_id, user_id, role) values ($1, $2, 'worker')`, [
       REF_FARM,
@@ -2095,15 +2097,39 @@ describe('server-side referential checks (migration 0016)', () => {
     )
     const logs = (await pull(REF_FARM)).tables.feed_logs!.map((l) => l.id).sort()
     expect(logs).toEqual(['fl-ok', 'fl-old'])
-    await signIn(OWNER)
   })
 
   it('still lands an edit of a log whose pen has since been deleted', async () => {
-    await signIn(OWNER)
+    await signIn(STRANGER)
     const r = await push(REF_FARM, {
       feed_logs: [{ id: 'fl-old', client_updated_at: iso(4 * HOUR), qty: 3 }],
     })
     expect(r.rejected).toEqual([])
     expect((await pull(REF_FARM)).tables.feed_logs!.find((l) => l.id === 'fl-old')!.qty).toBe(3)
+  })
+})
+
+describe('photos (migration 0017)', () => {
+  it('an animal carries when its photo changed, which a worker receives, and the bucket waits for Supabase', async () => {
+    await db.exec(photosMigrationSql)
+    await db.exec(photosMigrationSql)
+    await signIn(STRANGER) // the owner of farm-refs
+    expect(
+      (
+        await push('farm-refs', {
+          animals: [{ id: 'goat', client_updated_at: iso(5 * HOUR), photo_at: '2026-09-24T10:00:00.000Z' }],
+        })
+      ).rejected,
+    ).toEqual([])
+    await signIn(WORKER)
+    const goat = (await pull('farm-refs')).tables.animals!.find((a) => a.id === 'goat')!
+    expect(goat.photo_at).toBe('2026-09-24T10:00:00.000Z')
+    expect(goat).not.toHaveProperty('purchase_price')
+    // No storage schema here, so no bucket and no policy were made, and nothing failed.
+    const schemas = await db.query<{ n: number }>(
+      "select count(*)::int as n from information_schema.schemata where schema_name = 'storage'",
+    )
+    expect(schemas.rows[0].n).toBe(0)
+    await signIn(OWNER)
   })
 })

@@ -4,6 +4,7 @@
 import { db, wipeLocal } from '../db/db'
 import { SyncEngine } from './engine'
 import { supabaseApi } from './supabaseApi'
+import { supabasePhotos } from '../cloud/photos'
 
 export { SyncEngine, SyncError, type SyncApi, type SyncOutcome, type SyncStatus, type SyncStateName } from './engine'
 export { useIsOwner, useRole } from './role'
@@ -14,7 +15,7 @@ let engine: SyncEngine | undefined
 
 /** The one engine of the app, over the app database and Supabase. */
 export function getEngine(): SyncEngine {
-  if (!engine) engine = new SyncEngine(db, supabaseApi)
+  if (!engine) engine = new SyncEngine(db, supabaseApi, { photos: supabasePhotos })
   return engine
 }
 

@@ -49,6 +49,8 @@ export default function AnimalForm({ s }: PageProps) {
     existing?.targetWeightKg !== undefined ? String(existing.targetWeightKg) : '',
   )
   const [err, setErr] = useState<string>()
+  // Set or cleared on this phone: the row says when, and the engine sends the photo itself.
+  const [photoDirty, setPhotoDirty] = useState(false)
   const set = <K extends keyof Animal>(k: K, val: Animal[K]) => setV((o) => ({ ...o, [k]: val }))
 
   /** A typed number field: undefined when left empty, so an optional field stays optional. */
@@ -75,6 +77,9 @@ export default function AnimalForm({ s }: PageProps) {
         motherId: v.motherId || undefined,
         penId: v.penId || undefined,
         photo: v.photo,
+        photoAt: photoDirty ? new Date().toISOString() : existing?.photoAt,
+        photoSynced: photoDirty ? undefined : existing?.photoSynced,
+        photoPending: photoDirty ? true : existing?.photoPending,
         notes: v.notes?.trim() || undefined,
         targetWeightKg: numOf(targetWeight),
         entryWeightKg: numOf(entryWeight),
@@ -185,8 +190,14 @@ export default function AnimalForm({ s }: PageProps) {
       <PhotoField
         label={`${t('animals.photo')} (${t('common.optional')})`}
         value={v.photo}
-        onPick={async (f) => set('photo', await shrinkPhoto(f))}
-        onClear={() => set('photo', undefined)}
+        onPick={async (f) => {
+          set('photo', await shrinkPhoto(f))
+          setPhotoDirty(true)
+        }}
+        onClear={() => {
+          set('photo', undefined)
+          setPhotoDirty(true)
+        }}
       />
       <Field label={t('common.notes')}>
         <textarea value={v.notes ?? ''} onChange={(e) => set('notes', e.target.value)} />
