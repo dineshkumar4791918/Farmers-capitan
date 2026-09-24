@@ -92,6 +92,7 @@ buffalo) that answers one question per animal or flock: **is it making money?**
 35. **Sync hardening** (built): the server refuses a new log against a missing or deleted target, feed item, batch or pen and the phone drops it (migration 0016); rejections carried by a failed run survive a restart; a worker leaving gives up the membership on the server and the only owner may not leave (`leave_farm`, migration 0015); a pull comes in pages with a per-table cursor (migration 0015).
 
 36. **Photos** (built): a backup file carries each photo as text and a restore brings it back; in the cloud a photo is one object per animal in the `photos` bucket, read by members and written by owners, with `animals.photo_at` saying when it last changed (migration 0017); a pulled row never wipes the phone's photo.
+37. **The redesign** (built): every screen in the shape of `docs/REDESIGN.md`, in both languages, light and dark, owner and worker; the owner's note to the workers on the farm row (migration 0018), shown on a worker's Home and lists.
 
 ### Later
 

@@ -9,6 +9,16 @@ moves the Unreleased section under a new version and tags it.
 
 ### Added
 
+- **The redesign.** Every screen in the shape of the mobile app design of
+  2026-09-24 (`docs/REDESIGN.md`): a dark header on Home with the feed round
+  as a ring and the pens still to feed under it; pictures of the species and
+  crops on every row; a dark hero and an action grid on an animal, batch,
+  season or grove page; a stepper on the feed quantity; species as pictures
+  and two-way questions as segments on the forms; days of feed left as bars.
+  Nunito and Noto Sans Tamil, self-hosted. Light and dark, under Settings →
+  Appearance or following the phone.
+- **A note for the workers.** An owner writes it under Settings; it shows at
+  the top of Home and the list pages on every worker's phone.
 - **Crops.** A farm now says what it keeps — animals, crops, or both — and the
   app becomes that farm. A farm of crops has Crops where Animals was and Inputs
   where Feed was, no morning and evening pills, no pens, no growth curves and

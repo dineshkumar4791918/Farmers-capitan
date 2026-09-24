@@ -875,6 +875,54 @@ Two decisions worth recording.
    something the farm no longer has on the one phone that wrote it, showed
    "?" for ever and was never worth keeping. The Cloud screen still counts it.
 
+### 20. The redesign — built, on the feature branch; cloud migration applied
+
+**What.** The mobile app design handed over on 2026-09-24 (`docs/REDESIGN.md`, the
+route-by-route list; the board files stay in the design project), applied to every screen.
+
+**Done line.** Every route on the board reads as the board draws it, in English and Tamil,
+light and dark, owner and worker; every browser test still passes; nothing that worked
+before works differently underneath.
+
+**Built.**
+
+- **Tokens, type and theme.** The design's token sheet is the app's `:root`
+  (`src/styles.tokens.css`); every old name kept. Nunito and Noto Sans Tamil are
+  self-hosted (the content policy allows nothing from another origin, and the app is
+  offline first). Tamil takes one type step smaller and taller lines through `:lang(ta)`.
+  Dark applies through `data-theme` on the document, chosen under Settings → Appearance and
+  kept on the phone (`src/lib/theme.ts`), or from the phone's own setting.
+- **Shapes.** Cards, tiles, rows, buttons, fields, pills, chips, the sheet, the toast, the
+  tab bar with Log raised in the middle (and in the middle on a farm that keeps both). The
+  species and crop icons (`public/icons`, `src/components/SpeciesIcon.tsx`) sit in a 44 px
+  tile on every row, form and hero.
+- **Home.** The dark header: greeting, farm, sync pill, the ring of pens fed this session,
+  two big actions. The round under it (`src/calc/round.ts`): Morning / Evening, who is still
+  to feed with a tap into the log, who has been and by whom. Then deaths, the feed stock as
+  bars of days left, what is due, the numbers, what is worth a look. The first day is three
+  start cards. The stock now comes before what is due, as the board orders it; the morning
+  spec measures the header, the round and the stock above the fold.
+- **The owner's note** to the workers (migration 0018, `farms.note`): written under
+  Settings, shown in the info tint at the top of a worker's Home and list pages.
+- **Lists.** Animals with the picture, the verdict, a pregnant pill and two empty states
+  (nothing yet; nothing matches, with "Add G-07"). Feed with the quantity leading, a cover
+  bar and Buy. Crops grouped into groves, seasons and fodder.
+- **Detail pages.** One dark hero (`src/components/DetailHero.tsx`) for an animal, a batch, a
+  season and a grove; an action grid of glyphs; the ending action alone in red.
+- **Log.** Pictures on the rows, the fed ones ticked, the next one outlined; a stepper
+  around the quantity.
+- **Forms.** Species as pictures; two- and three-way questions as segments
+  (`ChoiceField` in `src/components/ui.tsx`, radio inputs underneath); the schedule's
+  repeat as Once / 90 d / 180 d / Custom; what the farm keeps as three tiles on setup.
+- **More, Reports, Cloud, first run.** Profile card and glyph rows; a dark profit hero and
+  an export grid; the quota as a bar and the access-removed card; a dark welcome; the offline
+  line above every screen while entries wait.
+
+**Not built, and why.** Swipe right to mark a pen fed: a gesture on a list row fights the
+page's own scroll on a phone, and a tap on the row opens the log already filled in, which is
+one more tap and no ambiguity. The Tamil strings the design added (`docs/design/ta.redesign.ts`
+and the ones marked "native review pending" in `src/i18n/ta.ts`) still want a native reader.
+
 ### Deferred (not scheduled)
 
 - **The last lifetime scan.** Feed stock is streamed off the feed indexes
@@ -949,7 +997,8 @@ Settled on 2026-09-17, in this order:
    `feed_logs.wasted` and `animals.photo_at` are there, `leave_farm`, the
    four-argument `pull_changes` and `reference_missing` exist, the `photos`
    bucket is private with its four policies, and `ping` is still the only
-   function a signed-out caller can execute. Checked on the
+   function a signed-out caller can execute. `0018_owner_note.sql` (one column,
+   `farms.note`, item 20) followed the same day, the same way. Checked on the
    project rather than assumed: `crop_types` has row-level security, four owner
    policies, its update trigger and no grant to `anon`; `sync_tables()` returns
    fifteen tables including it; it is not worker-writable; and every new column

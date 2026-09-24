@@ -1,5 +1,11 @@
 # Farmers Captain — redesign handoff
 
+> **Status (2026-09-24): applied.** Every route below is built on the feature branch; see
+> `docs/PRODUCT_PLAN.md` item 20 for what was built, what was not (swipe to mark fed) and
+> why. The icons live in `public/icons`, the tokens in `src/styles.tokens.css`, the fonts in
+> `public/fonts` (self-hosted: the content policy allows nothing from another origin). The
+> Tamil strings the design added are in `src/i18n/ta.ts`, marked for a native review.
+
 Board: open `Farmers Captain Index.dc.html` — index grid (flows × variants) + design system. One file per variant: EN Light, EN Dark, TA Light, TA Dark, Worker. Inside each, sections are flows in user order (First run → Home → Log → Animals → Batches → Crops → Health → Feed → More).
 Ids are stable across files: `2b` = animal detail; suffixes `-d` dark, `-t` Tamil, `-td` Tamil dark, `-w` worker, `-tw` Tamil worker. `6a–6f` are empty / offline / revoked / no-result states.
 

@@ -211,6 +211,10 @@ bucket `photos` with policies: any member of a farm reads its photos, only owner
 paths are `<farm id>/<animal id>`. The bucket and policies are created only where the storage
 schema exists, which on Supabase it does; the PGlite tests skip them.
 
+**The owner's note** (`supabase/migrations/0018_owner_note.sql`). One column, `farms.note`:
+the owner's note to the workers, shown at the top of a worker's screens. Not money; a
+worker receives it and cannot write it, because a worker may not write `farms` at all.
+
 **Crash reports** (`supabase/migrations/0009_error_reports.sql`). Off until a
 farmer switches them on in More → Privacy. `report_error()` is the only way in:
 members only, every field truncated, 20 entries a call and 100 a day per user.

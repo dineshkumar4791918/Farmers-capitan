@@ -142,7 +142,7 @@ describe('a member whose access was withdrawn', () => {
     expect(screen.getByText('No access to this farm', { selector: 'h2' })).toBeInTheDocument()
     expect(screen.getByText(/The owner removed this phone from the farm/)).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Remove this farm from this phone' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Clear this phone' }))
     await waitFor(() => expect(leaveFarm).toHaveBeenCalledOnce())
     expect(signOut).not.toHaveBeenCalled() // leaving the farm is not signing out of the account
   })
