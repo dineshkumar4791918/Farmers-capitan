@@ -15,7 +15,8 @@ import {
 import { useBusy } from '../hooks/useBusy'
 import { useToast } from '../hooks/useToast'
 import { useRole } from '../sync/role'
-import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
+import { ChoiceField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
+import { speciesIcon } from '../components/SpeciesIcon'
 
 export const SPECIES_ORDER: readonly Species[] = [
   ...ANIMAL_SPECIES.filter((x) => x !== 'other'),
@@ -49,6 +50,10 @@ export default function ScheduleForm({ s }: PageProps) {
   const [first, setFirst] = useState(row ? String(row.firstDueDays) : '30')
   const [basis, setBasis] = useState<HealthScheduleBasis>(row?.basis ?? 'birth')
   const [repeat, setRepeat] = useState(row?.repeatDays ? String(row.repeatDays) : '')
+  // The repeat as short labels (docs/REDESIGN.md): once, 90 days, 180 days, or a number typed.
+  const REPEATS = ['0', '90', '180'] as const
+  const [custom, setCustom] = useState(() => !!row?.repeatDays && !REPEATS.includes(String(row.repeatDays) as never))
+  const repeatChoice = custom ? 'custom' : repeat && REPEATS.includes(repeat as never) ? repeat : '0'
   const [err, setErr] = useState<string>()
   const [busy, run] = useBusy()
   const close = () => nav('/more/settings')
@@ -82,22 +87,18 @@ export default function ScheduleForm({ s }: PageProps) {
   return (
     <div className="page form-page">
       <PageHead title={isNew ? t('schedule.add') : t('schedule.edit')} back />
-      <div className="field-row">
-        <Field label={t('schedule.species')}>
-          <Select
-            value={species}
-            onChange={(e) => setSpecies(e.target.value as Species)}
-            options={SPECIES_ORDER.map((x) => ({ value: x, label: t(`species.${x}`) }))}
-          />
-        </Field>
-        <Field label={t('schedule.type')}>
-          <Select
-            value={type}
-            onChange={(e) => setType(e.target.value as HealthScheduleType)}
-            options={TYPES.map((x) => ({ value: x, label: t(`health.${x}`) }))}
-          />
-        </Field>
-      </div>
+      <ChoiceField
+        label={t('schedule.species')}
+        value={species}
+        onChange={setSpecies}
+        options={SPECIES_ORDER.map((x) => ({ value: x, label: t(`species.${x}`), icon: speciesIcon(x) }))}
+      />
+      <ChoiceField
+        label={t('schedule.type')}
+        value={type}
+        onChange={setType}
+        options={TYPES.map((x) => ({ value: x, label: t(`health.${x}`) }))}
+      />
       <Field label={t('schedule.name')} error={err}>
         <Input
           value={name}
@@ -109,14 +110,32 @@ export default function ScheduleForm({ s }: PageProps) {
           placeholder={healthScheduleName(DEFAULT_HEALTH_SCHEDULES[0].name)}
         />
       </Field>
-      <div className="field-row">
-        <Field label={t('schedule.firstDue')}>
-          <NumberInput value={first} onChange={(e) => setFirst(e.target.value)} />
-        </Field>
-        <Field label={t('schedule.repeat')} hint={!(parseFloat(repeat) > 0) ? t('schedule.once') : undefined}>
+      <Field label={t('schedule.firstDue')}>
+        <NumberInput value={first} onChange={(e) => setFirst(e.target.value)} />
+      </Field>
+      <ChoiceField
+        label={t('schedule.repeat')}
+        value={repeatChoice}
+        onChange={(x) => {
+          if (x === 'custom') {
+            setCustom(true)
+            return
+          }
+          setCustom(false)
+          setRepeat(x === '0' ? '' : x)
+        }}
+        options={[
+          { value: '0', label: t('schedule.repeatOnce') },
+          { value: '90', label: t('schedule.repeatDays', { n: 90 }) },
+          { value: '180', label: t('schedule.repeatDays', { n: 180 }) },
+          { value: 'custom', label: t('schedule.repeatCustom') },
+        ]}
+      />
+      {custom && (
+        <Field label={t('schedule.repeatEvery')} hint={!(parseFloat(repeat) > 0) ? t('schedule.once') : undefined}>
           <NumberInput value={repeat} placeholder="0" onChange={(e) => setRepeat(e.target.value)} />
         </Field>
-      </div>
+      )}
       <Field label={t('schedule.basis')}>
         <Select
           value={basis}

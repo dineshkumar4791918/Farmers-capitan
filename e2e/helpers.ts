@@ -51,6 +51,7 @@ export async function fill(root: Root, label: string | RegExp, value: string): P
  */
 export async function select(root: Root, label: string | RegExp, value: string | { label: string }): Promise<void> {
   const f = root.locator('.field', { hasText: label }).first()
+  await f.waitFor() // a form page loads lazily; count() below does not wait on its own
   if (await f.locator('select').count()) return f.locator('select').selectOption(value)
   const choice =
     typeof value === 'string'

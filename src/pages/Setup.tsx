@@ -4,7 +4,7 @@ import { db } from '../db/db'
 import { createFarm } from '../db/farm'
 import { seedCropTypes } from '../db/cropTypes'
 import { KEEPS, type Keeps, type Language } from '../db/types'
-import { Field, Input, Select } from '../components/ui'
+import { ChoiceField, Field, Input, Select } from '../components/ui'
 import { savedLanguage, setLanguage } from '../i18n'
 import { markWalkthroughPending } from '../components/Walkthrough'
 import { Link } from 'react-router-dom'
@@ -70,16 +70,17 @@ export default function Setup({ onBack }: { onBack: () => void }) {
             ]}
           />
         </Field>
-        <Field label={t('crops.keeps')} hint={t('crops.keepsHint')}>
-          <Select
-            value={keeps}
-            onChange={(e) => setKeeps(e.target.value as Keeps)}
-            options={KEEPS.map((k) => ({
-              value: k,
-              label: t(k === 'animals' ? 'crops.keepsAnimals' : k === 'crops' ? 'crops.keepsCrops' : 'crops.keepsBoth'),
-            }))}
-          />
-        </Field>
+        <ChoiceField
+          label={t('crops.keeps')}
+          hint={t('crops.keepsHint')}
+          value={keeps}
+          onChange={setKeeps}
+          options={KEEPS.map((k) => ({
+            value: k,
+            label: t(k === 'animals' ? 'crops.keepsAnimals' : k === 'crops' ? 'crops.keepsCrops' : 'crops.keepsBoth'),
+            icon: k === 'animals' ? '/icons/goat.svg' : k === 'crops' ? '/icons/paddy.svg' : '/icons/cow.svg',
+          }))}
+        />
         <Field label={t('setup.currency')}>
           <Select
             value={currency}

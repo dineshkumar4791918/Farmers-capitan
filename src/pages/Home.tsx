@@ -29,6 +29,7 @@ import { feedRound, sessionNow } from '../calc/round'
 import { IconTile, SpeciesIcon, speciesIcon } from '../components/SpeciesIcon'
 import { OwnerNote } from '../components/NoteCard'
 import { useLogAuthor } from '../components/LogEditor'
+import { useSyncStatus } from '../sync/useSync'
 
 /**
  * The morning screen (item 13), in the shape of the redesign (docs/REDESIGN.md). It answers, in
@@ -63,6 +64,7 @@ export default function Home({ s }: PageProps) {
     [s, session, t],
   )
   const { label: who } = useLogAuthor()
+  const sync = useSyncStatus()
   // Days of feed left is everything bought minus everything fed, which the window cannot hold.
   // Streamed off the feed indexes instead, so answer 3 is right without loading the logs behind it.
   const totals = useFeedTotals(s)
@@ -136,6 +138,18 @@ export default function Home({ s }: PageProps) {
         )}
       </header>
 
+      {sync.state === 'privilege' && (
+        // Access removed (docs/REDESIGN.md, 6e): the cloud screen has the way to clear this phone.
+        <div className="card empty-card">
+          <h2>{t('sync.revokedTitle')}</h2>
+          <p>{t('sync.revokedBody')}</p>
+          <div className="btn-row">
+            <Link to="/more/cloud" className="btn primary">
+              {t('sync.revokedClear')}
+            </Link>
+          </div>
+        </div>
+      )}
       <OwnerNote farm={s.farm} />
 
       {/* The round: still to feed, then fed. A crop farm has no round (item 15). */}

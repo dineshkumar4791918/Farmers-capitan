@@ -16,7 +16,7 @@ import {
 import { unitLabel } from '../lib/units'
 import { useBusy } from '../hooks/useBusy'
 import { useToast } from '../hooks/useToast'
-import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
+import { ChoiceField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { ensureFodderFeedItem } from '../db/fodder'
 import { isRation } from '../calc/ration'
 
@@ -131,13 +131,13 @@ export default function CropTypeForm({ s }: PageProps) {
         </Field>
       </div>
       <div className="field-row">
-        <Field label={t('crops.shape')} hint={shape === 'season' ? undefined : t('crops.shapeHint')}>
-          <Select
-            value={shape}
-            onChange={(e) => setShape(e.target.value as CropShape)}
-            options={CROP_SHAPES.map((x) => ({ value: x, label: t(`crops.${x}`) }))}
-          />
-        </Field>
+        <ChoiceField
+          label={t('crops.shape')}
+          hint={shape === 'season' ? undefined : t('crops.shapeHint')}
+          value={shape}
+          onChange={setShape}
+          options={CROP_SHAPES.map((x) => ({ value: x, label: t(`crops.${x}`) }))}
+        />
         <Field label={t('crops.unit')}>
           <Select
             value={unitPick}

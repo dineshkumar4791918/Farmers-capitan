@@ -5,7 +5,8 @@ import type { PageProps } from '../App'
 import { db } from '../db/db'
 import { saveBatch } from '../db/batches'
 import { BATCH_SPECIES, type Batch, type BatchSpecies } from '../db/types'
-import { DateField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
+import { ChoiceField, DateField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
+import { speciesIcon } from '../components/SpeciesIcon'
 import { fromPaise, toPaise } from '../lib/format'
 import { curveIdFor, curveName, curvesFor, NO_CURVE_ID } from '../calc/growthCurve'
 import { OwnerOnly } from '../components/OwnerOnly'
@@ -69,18 +70,15 @@ export default function BatchForm({ s }: PageProps) {
           placeholder={t('animals.batchNameEg')}
         />
       </Field>
-      <div className="field-row">
-        <Field label={t('animals.species')}>
-          <Select
-            value={v.species}
-            onChange={(e) => set('species', e.target.value as BatchSpecies)}
-            options={BATCH_SPECIES.map((x) => ({ value: x, label: t(`species.${x}`) }))}
-          />
-        </Field>
-        <Field label={t('animals.entryDate')}>
-          <DateField value={v.entryDate ?? ''} max={s.today} onChange={(e) => set('entryDate', e.target.value)} />
-        </Field>
-      </div>
+      <ChoiceField
+        label={t('animals.species')}
+        value={(v.species ?? 'chicken') as BatchSpecies}
+        onChange={(x) => set('species', x)}
+        options={BATCH_SPECIES.map((x) => ({ value: x, label: t(`species.${x}`), icon: speciesIcon(x) }))}
+      />
+      <Field label={t('animals.entryDate')}>
+        <DateField value={v.entryDate ?? ''} max={s.today} onChange={(e) => set('entryDate', e.target.value)} />
+      </Field>
       <div className="field-row">
         <Field label={t('animals.initialCount')}>
           <NumberInput step="1" value={count} onChange={(e) => setCount(e.target.value)} />
@@ -93,21 +91,18 @@ export default function BatchForm({ s }: PageProps) {
       </div>
       {/* Meat or eggs decides how the flock is read: a broiler lot against a growth curve, a
           laying flock on eggs against feed (Deferred: the layers shape). */}
-      <div className="field-row">
-        <Field label={t('animals.keptFor')}>
-          <Select
-            value={v.kind === 'layer' ? 'layer' : 'flock'}
-            onChange={(e) => set('kind', e.target.value === 'layer' ? 'layer' : undefined)}
-            options={[
-              { value: 'flock', label: t('animals.forMeat') },
-              { value: 'layer', label: t('animals.forEggs') },
-            ]}
-          />
-        </Field>
-        <Field label={t('onTrack.ageAtArrival')} hint={t('onTrack.ageHint')}>
-          <NumberInput step="1" value={age} onChange={(e) => setAge(e.target.value)} />
-        </Field>
-      </div>
+      <ChoiceField
+        label={t('animals.keptFor')}
+        value={v.kind === 'layer' ? 'layer' : 'flock'}
+        onChange={(x) => set('kind', x === 'layer' ? 'layer' : undefined)}
+        options={[
+          { value: 'flock', label: t('animals.forMeat') },
+          { value: 'layer', label: t('animals.forEggs') },
+        ]}
+      />
+      <Field label={t('onTrack.ageAtArrival')} hint={t('onTrack.ageHint')}>
+        <NumberInput step="1" value={age} onChange={(e) => setAge(e.target.value)} />
+      </Field>
       {v.kind !== 'layer' && (
         <Field label={t('onTrack.curve')}>
           <Select

@@ -5,7 +5,7 @@ import type { PageProps } from '../App'
 import type { FullSnapshot } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
-import { Chips, Money, PageHead, RowBody, Tile } from '../components/ui'
+import { Chips, Money, PageHead, RowBody } from '../components/ui'
 import { PairedBars } from '../components/charts'
 import { feedUsage, lastMonths, monthlyCashFlow, outputTotals, periodFrom } from '../calc/reports'
 import { gainPerRupeeByPen, rankByGroup } from '../calc/decisions'
@@ -229,14 +229,33 @@ function ReportsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           { value: 'all', label: t('reports.all') },
         ]}
       />
-      <div className="tiles">
-        <Tile label={t('reports.revenue')} value={money(totals.revenue)} />
-        <Tile label={t('reports.cost')} value={money(totals.cost)} />
-      </div>
-      <div className="tile">
-        <div className="label">{t('reports.profit')}</div>
-        <div className="value">
+      {/* The profit hero (docs/REDESIGN.md): the one figure, big, with what went in and out under it. */}
+      <div className="hero">
+        <div className="eyebrow">
+          {t('reports.profitHero', {
+            period: t(
+              period === 'all'
+                ? 'reports.all'
+                : period === '3'
+                  ? 'reports.m3'
+                  : period === '6'
+                    ? 'reports.m6'
+                    : 'reports.m12',
+            ),
+          })}
+        </div>
+        <div className="big-num">
           <Money v={totals.revenue - totals.cost} sign />
+        </div>
+        <div className="hero-stats">
+          <div>
+            <div className="k">{t('reports.revenue')}</div>
+            <div className="v">{money(totals.revenue)}</div>
+          </div>
+          <div>
+            <div className="k">{t('reports.cost')}</div>
+            <div className="v">{money(totals.cost)}</div>
+          </div>
         </div>
       </div>
 
@@ -410,18 +429,18 @@ function ReportsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
 
       <div className="card">
         <h2>{t('reports.export')}</h2>
-        <div className="stack">
-          <button className="btn block" onClick={exportAnimals}>
-            {t('reports.exportAnimals')}
+        <div className="action-grid plain">
+          <button className="btn" onClick={exportAnimals}>
+            <span className="u-1line">{t('reports.exportAnimals')}</span>
           </button>
-          <button className="btn block" onClick={exportFeed}>
-            {t('reports.exportFeed')}
+          <button className="btn" onClick={exportFeed}>
+            <span className="u-1line">{t('reports.exportFeed')}</span>
           </button>
-          <button className="btn block" onClick={exportOutputs}>
-            {t('reports.exportOutputs')}
+          <button className="btn" onClick={exportOutputs}>
+            <span className="u-1line">{t('reports.exportOutputs')}</span>
           </button>
-          <button className="btn block" onClick={exportMoney}>
-            {t('reports.exportMoney')}
+          <button className="btn" onClick={exportMoney}>
+            <span className="u-1line">{t('reports.exportMoney')}</span>
           </button>
         </div>
       </div>

@@ -1162,7 +1162,7 @@ textarea.chip {
    line wraps to two rather than dropping the repeat behind an ellipsis; `--lines: 2` is what tells
    the wrap guard (e2e/no-wrap.spec.ts) that the second line is deliberate. */
 .sched-card .sched-row .meta {
-  --lines: 2;
+  --lines: 3;
   overflow-wrap: anywhere;
   white-space: normal;
   overflow: visible;
@@ -2312,4 +2312,36 @@ textarea.chip {
 }
 .field.choice .choice-tiles {
   margin-bottom: 0;
+}
+
+/* The welcome (docs/REDESIGN.md): dark, the name and two buttons. */
+.page.welcome.dark {
+  background: var(--hero);
+  color: var(--on-hero);
+}
+.page.welcome.dark .welcome-line,
+.page.welcome.dark .muted {
+  color: var(--on-hero-muted);
+}
+.page.welcome.dark .btn:not(.primary) {
+  background: var(--hero-2);
+  border-color: var(--hero-2);
+  color: var(--on-hero);
+}
+.page.welcome.dark img {
+  border-radius: 24px;
+}
+
+/* A grid of ordinary buttons (the CSV exports): two columns, one line each. */
+.action-grid.plain .btn {
+  flex-direction: row;
+  min-height: var(--btn);
+  padding: 10px var(--sp-3);
+}
+.profile-card .meta {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

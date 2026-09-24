@@ -58,6 +58,23 @@ export function SyncStatusLine() {
   )
 }
 
+/**
+ * Offline with entries waiting (docs/REDESIGN.md, 6d): one amber line above every screen while
+ * the phone is linked, cannot reach the cloud and holds entries the cloud has not seen. Nothing
+ * on a phone that is not linked, or that has nothing waiting.
+ */
+export function OfflineBar() {
+  const { t } = useTranslation()
+  const status = useSyncStatus()
+  const state = useSyncState()
+  if (!state?.userId || status.state !== 'offline' || !status.pendingCount) return null
+  return (
+    <div className="offline-bar" role="status">
+      {t('sync.offlineBanner', { count: status.pendingCount })}
+    </div>
+  )
+}
+
 /** The time of a sync as the pill shows it: 07:45. */
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 

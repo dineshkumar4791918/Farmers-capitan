@@ -247,11 +247,29 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
           </div>
 
           {linked && s && status.state === 'privilege' && (
-            <div className="card">
-              <h2 style={{ marginTop: 0 }}>{t('sync.revokedTitle')}</h2>
-              <p className="muted small">{t('sync.revokedBody')}</p>
+            // Access removed (docs/REDESIGN.md, 6e): the one card, with the way to clear this phone.
+            <div className="card empty-card">
+              <div className="trio" aria-hidden="true">
+                <span className="tile-icon">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="28"
+                    height="28"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                </span>
+              </div>
+              <h2>{t('sync.revokedTitle')}</h2>
+              <p>{t('sync.revokedBody')}</p>
               <button className="btn danger block" disabled={busy} onClick={leaveNow}>
-                {t('sync.leaveFarm')}
+                {t('sync.revokedClear')}
               </button>
             </div>
           )}
@@ -277,16 +295,30 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
                 </div>
               )}
               {room && (
-                <div
-                  className={room.rows >= room.max_rows * USAGE_WARN_AT ? 'small neg' : 'muted small'}
-                  style={{ marginTop: 6 }}
-                >
-                  {room.rows >= room.max_rows
-                    ? t('sync.usageFull')
-                    : room.rows >= room.max_rows * USAGE_WARN_AT
-                      ? t('sync.usageNear', { used: room.rows, max: room.max_rows })
-                      : t('sync.usage', { used: room.rows, max: room.max_rows })}
-                </div>
+                <>
+                  {/* How full the farm is, as a bar (docs/REDESIGN.md): amber near the ceiling, red at it. */}
+                  <div
+                    className={
+                      'cover' +
+                      (room.rows >= room.max_rows ? ' bad' : room.rows >= room.max_rows * USAGE_WARN_AT ? ' warn' : '')
+                    }
+                  >
+                    <div className="bar">
+                      <span style={{ width: `${Math.min(100, (room.rows / Math.max(1, room.max_rows)) * 100)}%` }} />
+                    </div>
+                    <span className="days">{Math.round((room.rows / Math.max(1, room.max_rows)) * 100)}%</span>
+                  </div>
+                  <div
+                    className={room.rows >= room.max_rows * USAGE_WARN_AT ? 'small neg' : 'muted small'}
+                    style={{ marginTop: 6 }}
+                  >
+                    {room.rows >= room.max_rows
+                      ? t('sync.usageFull')
+                      : room.rows >= room.max_rows * USAGE_WARN_AT
+                        ? t('sync.usageNear', { used: room.rows, max: room.max_rows })
+                        : t('sync.usage', { used: room.rows, max: room.max_rows })}
+                  </div>
+                </>
               )}
               <button
                 className="btn primary block"

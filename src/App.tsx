@@ -25,6 +25,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { redactNamesFrom, setRedactNames } from './lib/errorLog'
 import { useAppUpdate } from './lib/appUpdate'
 import { useToast } from './hooks/useToast'
+import { OfflineBar } from './components/SyncStatusLine'
 import type { WindowedSnapshot } from './calc/snapshot'
 
 // The More screens load on first visit: their code (reports, charts, backup, settings) stays out
@@ -156,6 +157,7 @@ export default function App() {
   return (
     <div className="shell">
       <UpdateBanner />
+      <OfflineBar />
       <main className="shell-main" ref={mainRef}>
         <ErrorBoundary key={loc.pathname} screen={loc.pathname} names={redactNames}>
           <Routes>

@@ -5,7 +5,8 @@ import type { PageProps } from '../App'
 import { db } from '../db/db'
 import { findEntryWeightLog, saveAnimal } from '../db/animals'
 import { ANIMAL_SPECIES, type Animal, type AnimalSpecies } from '../db/types'
-import { DateField, Field, Input, NumberInput, PageHead, PhotoField, Select } from '../components/ui'
+import { ChoiceField, DateField, Field, Input, NumberInput, PageHead, PhotoField, Select } from '../components/ui'
+import { speciesIcon } from '../components/SpeciesIcon'
 import { fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
 
@@ -111,25 +112,22 @@ export default function AnimalForm({ s }: PageProps) {
       <Field label={t('animals.tag')} error={err}>
         <Input value={v.tagNo ?? ''} onChange={(e) => set('tagNo', e.target.value)} autoFocus />
       </Field>
-      <div className="field-row">
-        <Field label={t('animals.species')}>
-          <Select
-            value={v.species}
-            onChange={(e) => set('species', e.target.value as AnimalSpecies)}
-            options={ANIMAL_SPECIES.map((x) => ({ value: x, label: t(`species.${x}`) }))}
-          />
-        </Field>
-        <Field label={t('animals.sex')}>
-          <Select
-            value={v.sex}
-            onChange={(e) => set('sex', e.target.value as 'male' | 'female')}
-            options={[
-              { value: 'female', label: t('sex.female') },
-              { value: 'male', label: t('sex.male') },
-            ]}
-          />
-        </Field>
-      </div>
+      {/* The species as pictures and the two-way questions as segments (docs/REDESIGN.md). */}
+      <ChoiceField
+        label={t('animals.species')}
+        value={(v.species ?? 'goat') as AnimalSpecies}
+        onChange={(x) => set('species', x)}
+        options={ANIMAL_SPECIES.map((x) => ({ value: x, label: t(`species.${x}`), icon: speciesIcon(x) }))}
+      />
+      <ChoiceField
+        label={t('animals.sex')}
+        value={v.sex ?? 'female'}
+        onChange={(x) => set('sex', x)}
+        options={[
+          { value: 'female', label: t('sex.female') },
+          { value: 'male', label: t('sex.male') },
+        ]}
+      />
       <div className="field-row">
         <Field label={t('animals.breed')}>
           <Input value={v.breed ?? ''} onChange={(e) => set('breed', e.target.value)} />
@@ -138,22 +136,19 @@ export default function AnimalForm({ s }: PageProps) {
           <DateField value={v.dob ?? ''} max={s.today} onChange={(e) => set('dob', e.target.value)} />
         </Field>
       </div>
-      <div className="field-row">
-        <Field label={t('animals.entryType')}>
-          <Select
-            value={v.entryType}
-            onChange={(e) => set('entryType', e.target.value as Animal['entryType'])}
-            options={[
-              { value: 'purchased', label: t('animals.purchased') },
-              { value: 'born', label: t('animals.born') },
-              { value: 'transferred', label: t('animals.transferred') },
-            ]}
-          />
-        </Field>
-        <Field label={t('animals.entryDate')}>
-          <DateField value={v.entryDate ?? ''} max={s.today} onChange={(e) => set('entryDate', e.target.value)} />
-        </Field>
-      </div>
+      <ChoiceField
+        label={t('animals.entryType')}
+        value={v.entryType ?? 'purchased'}
+        onChange={(x) => set('entryType', x)}
+        options={[
+          { value: 'purchased', label: t('animals.purchased') },
+          { value: 'born', label: t('animals.born') },
+          { value: 'transferred', label: t('animals.transferred') },
+        ]}
+      />
+      <Field label={t('animals.entryDate')}>
+        <DateField value={v.entryDate ?? ''} max={s.today} onChange={(e) => set('entryDate', e.target.value)} />
+      </Field>
       <div className="field-row">
         <Field label={v.entryType === 'born' ? t('animals.birthWeight') : t('animals.entryWeight')}>
           <NumberInput value={entryWeight} onChange={(e) => setEntryWeight(e.target.value)} />

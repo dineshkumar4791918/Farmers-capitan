@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PageProps } from '../App'
-import { Field, Input, NumberInput, PageHead, Select } from '../components/ui'
+import { ChoiceField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { db } from '../db/db'
 import {
   DEFAULT_SPECIES_WEIGHTS,
@@ -129,16 +129,17 @@ export default function Settings({ s }: PageProps) {
         </Field>
       </OwnerOnly>
       <OwnerOnly>
-        <Field label={t('crops.keeps')} hint={t('crops.keepsHint')}>
-          <Select
-            value={keeps}
-            onChange={(e) => setKeeps(e.target.value as Keeps)}
-            options={KEEPS.map((k) => ({
-              value: k,
-              label: t(k === 'animals' ? 'crops.keepsAnimals' : k === 'crops' ? 'crops.keepsCrops' : 'crops.keepsBoth'),
-            }))}
-          />
-        </Field>
+        <ChoiceField
+          label={t('crops.keeps')}
+          hint={t('crops.keepsHint')}
+          value={keeps}
+          onChange={setKeeps}
+          options={KEEPS.map((k) => ({
+            value: k,
+            label: t(k === 'animals' ? 'crops.keepsAnimals' : k === 'crops' ? 'crops.keepsCrops' : 'crops.keepsBoth'),
+            icon: k === 'animals' ? '/icons/goat.svg' : k === 'crops' ? '/icons/paddy.svg' : '/icons/cow.svg',
+          }))}
+        />
       </OwnerOnly>
       <OwnerOnly>
         {keepsAnimals(s.farm) && (

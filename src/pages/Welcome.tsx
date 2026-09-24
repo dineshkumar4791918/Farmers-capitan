@@ -25,7 +25,7 @@ export default function Welcome() {
   if (step === 'farm') return <Setup onBack={() => setStep('welcome')} />
 
   return (
-    <div className="page welcome">
+    <div className="page welcome dark">
       <div className="welcome-card">
         <img src="/icon.svg" alt="" width={88} height={88} />
         <h1>{t('app.name')}</h1>
@@ -34,6 +34,9 @@ export default function Welcome() {
           {t('setup.startMine')}
         </button>
         <DemoStart />
+        <p className="muted small" style={{ margin: 0 }}>
+          {t('onboard.demoHint')}
+        </p>
       </div>
     </div>
   )

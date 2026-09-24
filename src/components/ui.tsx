@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -257,7 +258,8 @@ export function ChoiceField<T extends string>({
   error?: string
   name?: string
 }) {
-  const group = useMemo(() => name ?? `choice-${Math.random().toString(36).slice(2, 8)}`, [name])
+  const autoName = useId()
+  const group = name ?? autoName
   const tiles = options.some((o) => o.icon)
   return (
     <div className="field choice" role="radiogroup" aria-label={label}>
