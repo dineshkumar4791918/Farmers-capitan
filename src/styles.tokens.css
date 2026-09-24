@@ -1,0 +1,104 @@
+/* Farmers Captain — design tokens (redesign, Sep 2026)
+   Drop-in for src/styles.css :root. Existing names kept; new ones added.
+   Light is the default; dark applies via [data-theme="dark"] or prefers-color-scheme. */
+:root {
+  /* surfaces */
+  --bg: #f1f4ec; /* paper (was #f6f4ee) */
+  --card: #ffffff;
+  --card-2: #e6ede0; /* segmented track, dim pill */
+  --line: #dfe6d8; /* borders (was #e3e0d6) */
+  --hair: #eef2e9; /* row dividers inside a card */
+  --tile: #e5f6c2; /* icon tile behind a species icon */
+  --hero: #0b1a11; /* dark green header / hero cards */
+  --hero-2: #1a3324; /* chips and buttons on the hero */
+  --hero-line: #274a34;
+
+  /* ink */
+  --ink: #0b1a11; /* (was #1d221b) */
+  --muted: #5d6f62; /* (was #6b7266) */
+  --muted-2: #9aa89d; /* timestamps, who-logged */
+  --on-hero: #ffffff;
+  --on-hero-muted: #9db39f;
+
+  /* accent */
+  --accent: #c8f04a; /* lime — primary action, progress, active tab */
+  --on-accent: #0b1a11;
+  --green: #2a5a13; /* ok text (was #2f6b3a) */
+  --green-soft: #e5f6c2;
+  --amber: #7a4f06;
+  --amber-soft: #fdeec9;
+  --red: #8f2418;
+  --red-soft: #ffe1dd;
+  --info-soft: #eef8cf; /* owner note card */
+  --info-line: #d6ec9e;
+
+  /* type — Nunito + Noto Sans Tamil, 12 / 14 / 16 / 20 / 30 */
+  --font: Nunito, 'Noto Sans Tamil', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --fs-xs: 0.75rem; /* 12  meta, section labels */
+  --fs-sm: 0.875rem; /* 14  secondary */
+  --fs-md: 1rem; /* 16  body, row titles, inputs (iOS zoom floor) */
+  --fs-lg: 1.25rem; /* 20  card titles */
+  --fs-xl: 1.625rem; /* 26  page titles */
+  --fs-num: 1.875rem; /* 30  money hero */
+  --lh: 1.45;
+  --lh-ta: 1.55; /* Tamil: taller lines, no letter-spacing, one step smaller */
+
+  /* shape */
+  --r-sm: 12px; /* icon buttons, inputs inside rows */
+  --r-md: 14px; /* inputs, chips, icon tiles, segmented */
+  --r-lg: 16px; /* buttons */
+  --r-xl: 20px; /* cards */
+  --r-hero: 22px; /* hero cards */
+  --r-sheet: 28px;
+
+  /* size */
+  --tap: 48px; /* min touch target (was 44) */
+  --btn: 50px;
+  --btn-big: 56px;
+  --row: 68px;
+  --tab-h: 78px;
+  --fab: 56px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --shadow-fab: 0 8px 20px rgba(11, 26, 17, 0.25);
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  --bg: #0b1a11;
+  --card: #12261a;
+  --card-2: #12261a;
+  --line: #1f3d2a;
+  --hair: #1f3d2a;
+  --tile: #1f3d2a;
+  --hero: #123322;
+  --hero-2: #1a3324;
+  --ink: #f1f5ec;
+  --muted: #9db39f;
+  --muted-2: #6f8a76;
+  --green: #c8f04a;
+  --green-soft: #1f3d2a;
+  --amber: #f2b84b;
+  --amber-soft: #3a2c0f;
+  --red: #ff6b5e;
+  --red-soft: #3a1a16;
+  --info-soft: #2a3a12;
+  --info-line: #3d5418;
+  --shadow-fab: 0 8px 20px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    /* same values as [data-theme="dark"] */
+  }
+}
+:lang(ta) {
+  --fs-md: 0.9375rem;
+  --fs-xl: 1.5rem;
+  --lh: var(--lh-ta);
+  letter-spacing: 0;
+}

@@ -1,0 +1,33 @@
+// Tamil strings for the redesign board (Sep 2026). Merge into src/i18n/ta.ts.
+// Machine-mapped from the design; a native speaker should review before release.
+export const taRedesign = {
+  'home.noteFrom': 'குறிப்பு',
+  'home.emptyTitle': 'இன்னும் தீவனம் போட எதுவும் இல்லை',
+  'home.emptyBody': 'கொட்டகையைச் சேர்த்தால் காலைச் சுற்று இங்கே வரும்.',
+  'home.startPen': 'கொட்டகை சேர்',
+  'home.startAnimals': 'கால்நடை அல்லது தொகுதி சேர்',
+  'home.startFeed': 'தீவனம் சேர்',
+  'home.tryDemo': 'மாதிரி பண்ணையைப் பார்',
+  'animals.emptyTitle': 'இன்னும் கால்நடைகள் இல்லை',
+  'animals.emptyBody': 'ஆடு, செம்மறி, பசுவுக்கு ஒரு குறி எண்; கோழி, வாத்து, காடை ஒரு தொகுதி.',
+  'animals.noMatch': '{{tag}} என்ற குறி எண் இல்லை.',
+  'animals.addTag': '{{tag}} சேர்',
+  'feed.emptyTitle': 'இன்னும் தீவனம் இல்லை',
+  'feed.emptyBody':
+    'கொடுக்கும் தீவனத்தைச் சேர்த்து முதல் கொள்முதலைப் பதிவு செய்யுங்கள்; இருப்பு, விலை, நாட்கள் தானாக வரும்.',
+  'sync.offlineBanner': 'நீங்கள் ஆஃப்லைனில். {{count}} பதிவுகள் இந்த போனில் சேமிப்பில் — இணைப்பு வந்ததும் ஒத்திசையும்.',
+  'sync.waitingPill': '{{count}} காத்திருக்கிறது',
+  'sync.revokedClear': 'இந்த போனை காலி செய்',
+  'sync.contactOwner': 'உரிமையாளரைத் தொடர்பு கொள்',
+  'home.roundTitle': 'காலைச் சுற்று நடக்கிறது',
+  'home.pensFed': 'ஊட்டிய கொட்டகைகள்',
+  'home.markFed': 'ஊட்டியது',
+  'home.swipeHint': '→ ஸ்வைப்',
+  'home.todo': 'இன்றைய வேலை',
+  'home.done': 'முடிந்தது',
+  'sell.homeSignal': '{{tag}} {{kg}} கிலோ தாண்டியது · விற்க நேரம் · ₹{{rate}}/கிலோ · ≈ ₹{{value}}',
+  'sell.marginClosing': 'இனி ஒவ்வொரு கிலோவும் ₹{{feed}} தீவனம் செலவு, ₹{{rate}} வருமானம் — இடைவெளி குறைகிறது.',
+  'batch.sellWindow': '₹{{be}}/கிலோவில் சமநிலை. ₹{{rate}} விலையில் 2 கிலோ பறவை ₹{{margin}} தரும். விற்க நாள் ~{{day}}.',
+  'crops.weakestHint': 'பலவீனம் முதலில். கீழ் கால் பகுதி மாற்றுவதற்குக் குறி.',
+  'walk.feedRound': 'ஒரே சுற்றில் தீவனப் பதிவு',
+}
