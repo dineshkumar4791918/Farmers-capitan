@@ -269,7 +269,8 @@ test('a season counted in plants loses some and replants the gaps', async ({ pag
   await fill(sheet(page), /How many/, '20')
   await saveButton(sheet(page)).click()
   await expect(sheet(page)).toHaveCount(0)
-  expect(await bodyText(page)).toMatch(/180 plants · 20 lost/)
+  // The hero shows the count as a figure and what was lost and added on the line under it.
+  expect(await bodyText(page)).toMatch(/180 plants[\s\S]{0,40}20 lost/)
 
   await page.getByRole('button', { name: 'Plants added' }).click()
   await expect(sheet(page)).toContainText('Plants added')
@@ -280,7 +281,7 @@ test('a season counted in plants loses some and replants the gaps', async ({ pag
 
   // Back to 200, and the replacements are planting cost: Rs 1,000 + Rs 300.
   const body = await bodyText(page)
-  expect(body).toMatch(/200 plants · 20 lost · 20 added/)
+  expect(body).toMatch(/200 plants[\s\S]{0,40}20 lost · 20 added/)
   expect(body).toMatch(/Seed and planting cost ₹1,300/)
   expect(body).toMatch(/Profit -₹1,300/)
   await noHorizontalOverflow(page)

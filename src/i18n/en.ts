@@ -1055,6 +1055,7 @@ export const en = {
     plantsAdded: 'Plants added',
     replantCost: 'Cost of the plants',
     plantsCount: '{{n}} plants',
+    plantsShort: 'Plants',
     addedSoFar: 'added',
     endSeason: 'End season',
     reopen: 'Reopen',

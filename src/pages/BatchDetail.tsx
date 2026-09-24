@@ -6,7 +6,7 @@ import { isLayer } from '../db/types'
 import type { FullSnapshot } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
-import { CostBar, Money, PageHead, Pill, Tile } from '../components/ui'
+import { CostBar, Money, Pill, Tile } from '../components/ui'
 import { MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
 import { healthLogPath } from '../components/HealthFields'
 import { Timeline } from '../components/Timeline'
@@ -20,6 +20,9 @@ import { closeBatch, reopenBatch } from '../db/batches'
 import { num } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { OwnerOnly } from '../components/OwnerOnly'
+import { Action, DetailHero } from '../components/DetailHero'
+import { speciesIcon } from '../components/SpeciesIcon'
+import { useIsOwner } from '../sync/role'
 
 /**
  * Lifetime figures (one batch's whole run, and its timeline of every log), so this screen reads the whole history rather than the
@@ -34,13 +37,16 @@ function BatchDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const nav = useNavigate()
   const toast = useToast()
   const { id = '' } = useParams()
+  const isOwner = useIsOwner()
   const b = s.batches.find((x) => x.id === id)
   const sum = f.targets.get(`batch:${id}`)
   const [sheet, setSheet] = useState<'weight' | 'output' | 'pen' | 'died' | 'sold' | 'added' | 'health' | null>(null)
   if (!b || !sum)
     return (
       <div className="page">
-        <PageHead title="?" back />
+        <button className="btn ghost" aria-label="back" onClick={() => nav(-1)}>
+          ‹ {t('common.back')}
+        </button>
       </div>
     )
   const pen = s.pens.find((p) => p.id === b.penId)
@@ -55,33 +61,22 @@ function BatchDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
 
   return (
     <div className="page stack">
-      <PageHead
+      <DetailHero
+        icon={speciesIcon(b.species)}
         title={b.name}
-        back
-        right={
-          <OwnerOnly>
-            <button className="btn ghost" onClick={() => nav(`/batches/${id}/edit`)}>
-              {t('common.edit')}
-            </button>
-          </OwnerOnly>
-        }
-      />
-      <div className="card">
-        <div className="row between">
-          <div>
-            <div>
-              {t(`species.${b.species}`)} · {sum.currentCount} / {b.initialCount + (sum.addedCount ?? 0)}{' '}
-              {t('common.count')}
-            </div>
-            <div className="muted">
-              {pen?.name ?? t('common.none')} · {t('animals.daysOnFarm')}: {sum.daysOnFarm}
-            </div>
-          </div>
+        sub={`${t(`species.${b.species}`)}${isLayer(b) ? ` · ${t('animals.forEggs')}` : ''}`}
+        pill={
           <Pill tone={b.status === 'active' ? 'ok' : 'dim'}>
             {b.status === 'active' ? t('animals.active') : t('animals.closed')}
           </Pill>
-        </div>
-      </div>
+        }
+        stats={[
+          { k: t('common.pen'), v: pen?.name ?? t('common.none') },
+          { k: t('animals.daysOnFarm'), v: sum.daysOnFarm },
+          { k: t('common.count'), v: `${sum.currentCount} / ${b.initialCount + (sum.addedCount ?? 0)}` },
+        ]}
+        onEdit={isOwner ? () => nav(`/batches/${id}/edit`) : undefined}
+      />
 
       {isLayer(b) ? <LayerTiles s={s} batch={b} sum={sum} f={f} /> : <OnTrackTiles s={s} batch={b} sum={sum} />}
 
@@ -132,11 +127,11 @@ function BatchDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           <h2>{t('detail.costs')}</h2>
           <CostBar
             parts={[
-              { label: t('detail.purchase'), value: sum.purchasePrice, color: '#2f6b3a' },
-              { label: t('detail.feed'), value: sum.feedCost, color: '#b7791f' },
-              { label: t('detail.health'), value: sum.healthCost, color: '#b3392f' },
-              { label: t('detail.direct'), value: sum.directExpense, color: '#5b6b8a' },
-              { label: t('detail.shared'), value: sum.sharedExpense, color: '#9aa39a' },
+              { label: t('detail.purchase'), value: sum.purchasePrice, color: 'var(--chart-a)' },
+              { label: t('detail.feed'), value: sum.feedCost, color: 'var(--amber)' },
+              { label: t('detail.health'), value: sum.healthCost, color: 'var(--red)' },
+              { label: t('detail.direct'), value: sum.directExpense, color: 'var(--chart-b)' },
+              { label: t('detail.shared'), value: sum.sharedExpense, color: 'var(--muted-2)' },
             ]}
           />
           <div className="row between" style={{ marginTop: 10 }}>
@@ -153,32 +148,19 @@ function BatchDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
       </OwnerOnly>
 
       {b.status === 'active' && (
-        <div className="stack">
-          <div className="btn-row">
-            <button className="btn" onClick={() => setSheet('died')}>
-              {t('detail.recordDeaths')}
-            </button>
-            <button className="btn" onClick={() => setSheet('sold')}>
-              {t('detail.sellSome')}
-            </button>
-            <button className="btn" onClick={() => setSheet('added')}>
-              {t('detail.addBirds')}
-            </button>
-          </div>
-          <div className="btn-row">
-            <button className="btn" onClick={() => setSheet('weight')}>
-              {t('detail.logWeight')}
-            </button>
-            <button className="btn" onClick={() => setSheet('output')}>
-              {t('log.output')}
-            </button>
-            <button className="btn" onClick={() => setSheet('pen')}>
-              {t('detail.movePen')}
-            </button>
-          </div>
-          <button className="btn block" onClick={() => nav(healthLogPath({ type: 'batch', id }))}>
-            {t('health.log')}
-          </button>
+        <div className="action-grid three">
+          <Action icon="minus" label={t('detail.recordDeaths')} onClick={() => setSheet('died')} />
+          <Action icon="receipt" label={t('detail.sellSome')} onClick={() => setSheet('sold')} />
+          <Action icon="plus" label={t('detail.addBirds')} onClick={() => setSheet('added')} />
+          <Action icon="weight" label={t('detail.logWeight')} onClick={() => setSheet('weight')} />
+          <Action icon="milk" label={t('log.output')} onClick={() => setSheet('output')} />
+          <Action icon="move" label={t('detail.movePen')} onClick={() => setSheet('pen')} />
+          <Action
+            icon="syringe"
+            label={t('health.log')}
+            onClick={() => nav(healthLogPath({ type: 'batch', id }))}
+            block
+          />
         </div>
       )}
       <OwnerOnly>

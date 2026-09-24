@@ -5,7 +5,7 @@ import type { PageProps } from '../App'
 import type { FullSnapshot, Target } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
-import { CostBar, Money, PageHead, Pill, RowBody, Tile } from '../components/ui'
+import { CostBar, Money, Pill, RowBody, Tile } from '../components/ui'
 import { Timeline } from '../components/Timeline'
 import { BatchEventSheet } from '../components/BatchEventSheet'
 import { HarvestSheet } from '../components/HarvestSheet'
@@ -22,6 +22,8 @@ import { money, num } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { OwnerOnly } from '../components/OwnerOnly'
 import { useIsOwner } from '../sync/role'
+import { Action, DetailHero } from '../components/DetailHero'
+import { cropIcon } from '../components/SpeciesIcon'
 
 /**
  * A grove, or one tagged palm (item 16): what it yields a year, what a nut costs to grow and
@@ -60,7 +62,9 @@ function GroveBody({ s, f, mode }: { s: FullSnapshot; f: FarmSummary; mode: 'gro
   if (!row || !sum || !target)
     return (
       <div className="page">
-        <PageHead title="?" back />
+        <button className="btn ghost" aria-label="back" onClick={() => nav(-1)}>
+          ‹ {t('common.back')}
+        </button>
       </div>
     )
   const c = standingYear(s, target, sum)
@@ -83,35 +87,20 @@ function GroveBody({ s, f, mode }: { s: FullSnapshot; f: FarmSummary; mode: 'gro
 
   return (
     <div className="page stack">
-      <PageHead
+      <DetailHero
+        icon={cropIcon(c.type)}
         title={c.name}
-        back
-        right={
-          <OwnerOnly>
-            <button
-              className="btn ghost"
-              onClick={() => nav(mode === 'palm' ? `/palms/${id}/edit` : `/crops/grove/${id}/edit`)}
-            >
-              {t('common.edit')}
-            </button>
-          </OwnerOnly>
-        }
+        sub={`${cropTypeName(c.type, s.farm.language)}${mode === 'grove' ? ` · ${c.palms} ${t('crops.palms')}` : variety ? ` · ${variety}` : ''}`}
+        pill={<Pill tone={c.active ? 'ok' : 'dim'}>{c.active ? t('crops.growing') : t('crops.felled')}</Pill>}
+        stats={[
+          { k: t('crops.plot'), v: plot?.name ?? t('common.none') },
+          {
+            k: t('crops.palms'),
+            v: c.bearingPalms > 0 ? `${c.bearingPalms} ${t('crops.bearing')}` : t('crops.notBearing'),
+          },
+        ]}
+        onEdit={isOwner ? () => nav(mode === 'palm' ? `/palms/${id}/edit` : `/crops/grove/${id}/edit`) : undefined}
       />
-      <div className="card">
-        <div className="row between">
-          <div>
-            <div>
-              {cropTypeName(c.type, s.farm.language)}
-              {mode === 'grove' ? ` · ${c.palms} ${t('crops.palms')}` : variety ? ` · ${variety}` : ''}
-            </div>
-            <div className="muted">
-              {plot?.name ?? t('common.none')} ·{' '}
-              {c.bearingPalms > 0 ? `${c.bearingPalms} ${t('crops.bearing')}` : t('crops.notBearing')}
-            </div>
-          </div>
-          <Pill tone={c.active ? 'ok' : 'dim'}>{c.active ? t('crops.growing') : t('crops.felled')}</Pill>
-        </div>
-      </div>
 
       <div className="tiles">
         <Tile
@@ -178,11 +167,11 @@ function GroveBody({ s, f, mode }: { s: FullSnapshot; f: FarmSummary; mode: 'gro
           <h2>{t('detail.costs')}</h2>
           <CostBar
             parts={[
-              { label: t('crops.establishCost'), value: sum.purchasePrice, color: '#2f6b3a' },
-              { label: t('crops.inputsCost'), value: sum.feedCost, color: '#b7791f' },
-              { label: t('detail.health'), value: sum.healthCost, color: '#b3392f' },
-              { label: t('detail.direct'), value: sum.directExpense, color: '#5b6b8a' },
-              { label: t('detail.shared'), value: sum.sharedExpense, color: '#9aa39a' },
+              { label: t('crops.establishCost'), value: sum.purchasePrice, color: 'var(--chart-a)' },
+              { label: t('crops.inputsCost'), value: sum.feedCost, color: 'var(--amber)' },
+              { label: t('detail.health'), value: sum.healthCost, color: 'var(--red)' },
+              { label: t('detail.direct'), value: sum.directExpense, color: 'var(--chart-b)' },
+              { label: t('detail.shared'), value: sum.sharedExpense, color: 'var(--muted-2)' },
             ]}
           />
           <div className="row between" style={{ marginTop: 10 }}>
@@ -195,25 +184,11 @@ function GroveBody({ s, f, mode }: { s: FullSnapshot; f: FarmSummary; mode: 'gro
       </OwnerOnly>
 
       {c.active && (
-        <div className="stack">
-          <div className="btn-row">
-            <button className="btn primary" onClick={() => setSheet('harvest')}>
-              {t('crops.logRound')}
-            </button>
-            <button className="btn" onClick={() => nav(`/log?target=${target.type}:${id}`)}>
-              {t('crops.logInput')}
-            </button>
-          </div>
-          <div className="btn-row">
-            {mode === 'grove' && (
-              <button className="btn" onClick={() => setSheet('lost')}>
-                {t('crops.felled')}
-              </button>
-            )}
-            <button className="btn" onClick={() => setSheet('plot')}>
-              {t('crops.plot')}
-            </button>
-          </div>
+        <div className="action-grid">
+          <Action icon="harvest" label={t('crops.logRound')} onClick={() => setSheet('harvest')} primary />
+          <Action icon="receipt" label={t('crops.logInput')} onClick={() => nav(`/log?target=${target.type}:${id}`)} />
+          {mode === 'grove' && <Action icon="minus" label={t('crops.felled')} onClick={() => setSheet('lost')} />}
+          <Action icon="move" label={t('crops.plot')} onClick={() => setSheet('plot')} block={mode !== 'grove'} />
         </div>
       )}
 

@@ -1079,6 +1079,7 @@ export const ta: Translation = {
     plantsLost: 'செடிகள் இழப்பு',
     plantsAdded: 'செடிகள் சேர்ப்பு',
     replantCost: 'செடிகளின் விலை',
+    plantsShort: 'செடிகள்',
     plantsCount: '{{n}} செடிகள்',
     addedSoFar: 'சேர்த்தது',
     endSeason: 'பருவம் முடி',

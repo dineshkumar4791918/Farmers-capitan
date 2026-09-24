@@ -5,19 +5,7 @@ import type { PageProps } from '../App'
 import type { FullSnapshot, Snapshot } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
-import {
-  CostBar,
-  Field,
-  Input,
-  Money,
-  NumberInput,
-  PageHead,
-  Pill,
-  RowBody,
-  Select,
-  Sheet,
-  Tile,
-} from '../components/ui'
+import { CostBar, Field, Input, Money, NumberInput, Pill, RowBody, Select, Sheet, Tile } from '../components/ui'
 import { MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
 import { healthLogPath } from '../components/HealthFields'
 import { BirthSheet, MatingSheet } from '../components/BreedingSheets'
@@ -38,6 +26,9 @@ import { dateShort, num, toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { useBusy } from '../hooks/useBusy'
 import { OwnerOnly } from '../components/OwnerOnly'
+import { Action, DetailHero, useObjectUrl } from '../components/DetailHero'
+import { speciesIcon } from '../components/SpeciesIcon'
+import { useIsOwner } from '../sync/role'
 
 /**
  * Lifetime figures (one animal's whole life on the farm, and its timeline of every log), so this screen reads the whole history rather than the
@@ -56,10 +47,14 @@ function AnimalDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const sum = f.targets.get(`animal:${id}`)
   const [sheet, setSheet] = useState<'weight' | 'output' | 'pen' | 'exit' | 'health' | 'mating' | 'birth' | null>(null)
   const sellSignals = useSellSignals(s, f)
+  const isOwner = useIsOwner()
+  const photo = useObjectUrl(a?.photo)
   if (!a || !sum)
     return (
       <div className="page">
-        <PageHead title="?" back />
+        <button className="btn ghost" aria-label="back" onClick={() => nav(-1)}>
+          ‹ {t('common.back')}
+        </button>
       </div>
     )
   // Dev-only crash switch for checking the error boundary (item 10); compiled out of production builds.
@@ -81,52 +76,43 @@ function AnimalDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
 
   return (
     <div className="page stack">
-      <PageHead
+      <DetailHero
+        icon={speciesIcon(a.species)}
+        photo={photo}
         title={a.tagNo}
-        back
-        right={
-          <OwnerOnly>
-            <button className="btn ghost" onClick={() => nav(`/animals/${id}/edit`)}>
-              {t('common.edit')}
-            </button>
-          </OwnerOnly>
-        }
-      />
-      <div className="card">
-        <div className="row between">
-          <div>
-            <div>
-              {t(`species.${a.species}`)} · {t(`sex.${a.sex}`)}
-              {a.breed ? ` · ${a.breed}` : ''}
-            </div>
-            <div className="muted">
-              {pen?.name ?? t('common.none')} · {t('animals.daysOnFarm')}: {sum.daysOnFarm}
-            </div>
-            {a.status !== 'active' && (
-              <div className="muted">
-                {t('detail.exitedOn')} {dateShort(a.exitDate ?? '')} · {a.exitType ? t(`exit.${a.exitType}`) : ''}
-              </div>
-            )}
-            {mother && (
-              <div className="muted">
-                {t('breeding.mother')}:{' '}
-                <Link to={`/animals/${mother.id}`} style={{ textDecoration: 'underline' }}>
-                  {mother.tagNo}
-                </Link>
-              </div>
-            )}
-            {pregnancy && (
-              <div className="muted">
-                <Pill tone="warn">{t('breeding.pregnant')}</Pill> {t('breeding.expectedShort')}{' '}
-                {dateShort(pregnancy.expectedDate ?? '')}
-              </div>
-            )}
-          </div>
+        sub={`${t(`species.${a.species}`)} · ${t(`sex.${a.sex}`)}${a.breed ? ` · ${a.breed}` : ''}`}
+        pill={
           <Pill tone={a.status === 'active' ? 'ok' : a.status === 'dead' ? 'bad' : 'dim'}>
             {t(`animals.${a.status}`)}
           </Pill>
-        </div>
-      </div>
+        }
+        stats={[
+          { k: t('common.pen'), v: pen?.name ?? t('common.none') },
+          { k: t('animals.daysOnFarm'), v: sum.daysOnFarm },
+          { k: t('animals.lastWeight'), v: sum.lastWeight ? `${num(sum.lastWeight.kg)} kg` : '–' },
+        ]}
+        onEdit={isOwner ? () => nav(`/animals/${id}/edit`) : undefined}
+      >
+        {a.status !== 'active' && (
+          <div className="muted small" style={{ marginTop: 'var(--sp-2)' }}>
+            {t('detail.exitedOn')} {dateShort(a.exitDate ?? '')} · {a.exitType ? t(`exit.${a.exitType}`) : ''}
+          </div>
+        )}
+        {mother && (
+          <div className="muted small" style={{ marginTop: 'var(--sp-2)' }}>
+            {t('breeding.mother')}:{' '}
+            <Link to={`/animals/${mother.id}`} style={{ textDecoration: 'underline', color: 'var(--on-hero)' }}>
+              {mother.tagNo}
+            </Link>
+          </div>
+        )}
+        {pregnancy && (
+          <div className="muted small" style={{ marginTop: 'var(--sp-2)' }}>
+            <Pill tone="warn">{t('breeding.pregnant')}</Pill> {t('breeding.expectedShort')}{' '}
+            {dateShort(pregnancy.expectedDate ?? '')}
+          </div>
+        )}
+      </DetailHero>
 
       <div className="tiles">
         <Tile
@@ -188,11 +174,11 @@ function AnimalDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           <h2>{t('detail.costs')}</h2>
           <CostBar
             parts={[
-              { label: t('detail.purchase'), value: sum.purchasePrice, color: '#2f6b3a' },
-              { label: t('detail.feed'), value: sum.feedCost, color: '#b7791f' },
-              { label: t('detail.health'), value: sum.healthCost, color: '#b3392f' },
-              { label: t('detail.direct'), value: sum.directExpense, color: '#5b6b8a' },
-              { label: t('detail.shared'), value: sum.sharedExpense, color: '#9aa39a' },
+              { label: t('detail.purchase'), value: sum.purchasePrice, color: 'var(--chart-a)' },
+              { label: t('detail.feed'), value: sum.feedCost, color: 'var(--amber)' },
+              { label: t('detail.health'), value: sum.healthCost, color: 'var(--red)' },
+              { label: t('detail.direct'), value: sum.directExpense, color: 'var(--chart-b)' },
+              { label: t('detail.shared'), value: sum.sharedExpense, color: 'var(--muted-2)' },
             ]}
           />
           <div className="row between" style={{ marginTop: 10 }}>
@@ -210,40 +196,22 @@ function AnimalDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
 
       {a.status === 'active' && (
         <div className="stack">
-          <div className="btn-row">
-            <button className="btn" onClick={() => setSheet('weight')}>
-              {t('detail.logWeight')}
-            </button>
-            <button className="btn" onClick={() => setSheet('output')}>
-              {t('log.output')}
-            </button>
-          </div>
-          <div className="btn-row">
-            <button className="btn" onClick={() => nav(healthLogPath({ type: 'animal', id }))}>
-              {t('health.log')}
-            </button>
-            <button className="btn" onClick={() => setSheet('pen')}>
-              {t('detail.movePen')}
-            </button>
+          <div className="action-grid">
+            <Action icon="weight" label={t('detail.logWeight')} onClick={() => setSheet('weight')} />
+            <Action icon="milk" label={t('log.output')} onClick={() => setSheet('output')} />
+            <Action icon="syringe" label={t('health.log')} onClick={() => nav(healthLogPath({ type: 'animal', id }))} />
+            <Action icon="move" label={t('detail.movePen')} onClick={() => setSheet('pen')} />
+            {isOwner && a.sex === 'female' && !pregnancy && (
+              <Action icon="heart" label={t('breeding.mating')} onClick={() => setSheet('mating')} />
+            )}
+            {isOwner && a.sex === 'female' && (
+              <Action icon="baby" label={t('breeding.birth')} onClick={() => setSheet('birth')} />
+            )}
+            {isOwner && a.sex === 'female' && pregnancy && (
+              <Action icon="x" label={t('breeding.markFailed')} onClick={markFailed} />
+            )}
           </div>
           <OwnerOnly>
-            {a.sex === 'female' && (
-              <div className="btn-row">
-                {!pregnancy && (
-                  <button className="btn" onClick={() => setSheet('mating')}>
-                    {t('breeding.mating')}
-                  </button>
-                )}
-                <button className="btn" onClick={() => setSheet('birth')}>
-                  {t('breeding.birth')}
-                </button>
-                {pregnancy && (
-                  <button className="btn" onClick={markFailed}>
-                    {t('breeding.markFailed')}
-                  </button>
-                )}
-              </div>
-            )}
             <button className="btn danger block" onClick={() => setSheet('exit')}>
               {t('detail.exit')}
             </button>

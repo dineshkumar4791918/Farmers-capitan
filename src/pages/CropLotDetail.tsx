@@ -5,7 +5,7 @@ import type { PageProps } from '../App'
 import type { FullSnapshot } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
-import { CostBar, Money, PageHead, Pill, Tile } from '../components/ui'
+import { CostBar, Money, Pill, Tile } from '../components/ui'
 import { Timeline } from '../components/Timeline'
 import { BatchEventSheet } from '../components/BatchEventSheet'
 import { HarvestSheet } from '../components/HarvestSheet'
@@ -20,6 +20,9 @@ import { unitLabel } from '../lib/units'
 import { money, num } from '../lib/format'
 import { useToast } from '../hooks/useToast'
 import { OwnerOnly } from '../components/OwnerOnly'
+import { Action, DetailHero } from '../components/DetailHero'
+import { cropIcon } from '../components/SpeciesIcon'
+import { useIsOwner } from '../sync/role'
 
 /**
  * One season, end to end (item 15): what it has cost, what has come off it, what a unit of that
@@ -35,6 +38,7 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const nav = useNavigate()
   const toast = useToast()
   const { id = '' } = useParams()
+  const isOwner = useIsOwner()
   // The crop card on Home marks a harvest done by opening this page on the sheet.
   const [params, setParams] = useSearchParams()
   const lot = s.batches.find((x) => x.id === id && x.kind === 'crop')
@@ -45,7 +49,9 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   if (!lot || !sum)
     return (
       <div className="page">
-        <PageHead title="?" back />
+        <button className="btn ghost" aria-label="back" onClick={() => nav(-1)}>
+          ‹ {t('common.back')}
+        </button>
       </div>
     )
   const c = cropSeason(s, lot, sum)
@@ -66,39 +72,29 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
 
   return (
     <div className="page stack">
-      <PageHead
+      <DetailHero
+        icon={cropIcon(c.type)}
         title={lot.name}
-        back
-        right={
-          <OwnerOnly>
-            <button className="btn ghost" onClick={() => nav(`/crops/${id}/edit`)}>
-              {t('common.edit')}
-            </button>
-          </OwnerOnly>
-        }
-      />
-      <div className="card">
-        <div className="row between">
-          <div>
-            <div>
-              {cropTypeName(c.type, s.farm.language)}
-              {c.areaPlanted ? ` · ${num(c.areaPlanted)} ${unitLabel(t, lot.areaUnit ?? 'acre')}` : ''}
-            </div>
-            <div className="muted">
-              {plot?.name ?? t('common.none')} · {c.days} {t('crops.daysSincePlanting')}
-            </div>
-            {/* Only a lot counted in plants has a count to read (src/db/batches.ts saveCropLot). */}
-            {lot.initialCount > 1 && (
-              <div className="muted">
-                {t('crops.plantsCount', { n: num(sum.currentCount ?? 0) })}
-                {c.lostCount > 0 ? ` · ${num(c.lostCount)} ${t('crops.lostSoFar')}` : ''}
-                {c.addedCount > 0 ? ` · ${num(c.addedCount)} ${t('crops.addedSoFar')}` : ''}
-              </div>
-            )}
+        sub={`${cropTypeName(c.type, s.farm.language)}${c.areaPlanted ? ` · ${num(c.areaPlanted)} ${unitLabel(t, lot.areaUnit ?? 'acre')}` : ''}`}
+        pill={<Pill tone={c.active ? 'ok' : 'dim'}>{c.active ? t('crops.growing') : t('crops.ended')}</Pill>}
+        stats={[
+          { k: t('crops.plot'), v: plot?.name ?? t('common.none') },
+          { k: t('crops.daysSincePlanting'), v: c.days },
+          // Only a lot counted in plants has a count to read (src/db/batches.ts saveCropLot).
+          ...(lot.initialCount > 1
+            ? [{ k: t('crops.plantsShort'), v: t('crops.plantsCount', { n: num(sum.currentCount ?? 0) }) }]
+            : []),
+        ]}
+        onEdit={isOwner ? () => nav(`/crops/${id}/edit`) : undefined}
+      >
+        {lot.initialCount > 1 && (c.lostCount > 0 || c.addedCount > 0) && (
+          <div className="muted small" style={{ marginTop: 'var(--sp-2)' }}>
+            {c.lostCount > 0 ? `${num(c.lostCount)} ${t('crops.lostSoFar')}` : ''}
+            {c.lostCount > 0 && c.addedCount > 0 ? ' · ' : ''}
+            {c.addedCount > 0 ? `${num(c.addedCount)} ${t('crops.addedSoFar')}` : ''}
           </div>
-          <Pill tone={c.active ? 'ok' : 'dim'}>{c.active ? t('crops.growing') : t('crops.ended')}</Pill>
-        </div>
-      </div>
+        )}
+      </DetailHero>
 
       <div className="tiles">
         <Tile
@@ -151,11 +147,11 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           <h2>{t('detail.costs')}</h2>
           <CostBar
             parts={[
-              { label: t('crops.plantingCost'), value: sum.purchasePrice, color: '#2f6b3a' },
-              { label: t('crops.inputsCost'), value: sum.feedCost, color: '#b7791f' },
-              { label: t('detail.health'), value: sum.healthCost, color: '#b3392f' },
-              { label: t('detail.direct'), value: sum.directExpense, color: '#5b6b8a' },
-              { label: t('detail.shared'), value: sum.sharedExpense, color: '#9aa39a' },
+              { label: t('crops.plantingCost'), value: sum.purchasePrice, color: 'var(--chart-a)' },
+              { label: t('crops.inputsCost'), value: sum.feedCost, color: 'var(--amber)' },
+              { label: t('detail.health'), value: sum.healthCost, color: 'var(--red)' },
+              { label: t('detail.direct'), value: sum.directExpense, color: 'var(--chart-b)' },
+              { label: t('detail.shared'), value: sum.sharedExpense, color: 'var(--muted-2)' },
             ]}
           />
           <div className="row between" style={{ marginTop: 10 }}>
@@ -168,32 +164,18 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
       </OwnerOnly>
 
       {c.active && (
-        <div className="stack">
-          <div className="btn-row">
-            <button className="btn primary" onClick={() => setSheet('harvest')}>
-              {t('crops.logHarvest')}
-            </button>
-            <button className="btn" onClick={() => nav(`/log?target=batch:${id}`)}>
-              {t('crops.logInput')}
-            </button>
-          </div>
-          <div className="btn-row">
-            {/* Only a lot that was counted in plants can lose them. One counted by area never
-                had a plant count to draw down (src/db/batches.ts saveCropLot). */}
-            {lot.initialCount > 1 && (
-              <button className="btn" onClick={() => setSheet('lost')}>
-                {t('crops.plantsLost')}
-              </button>
-            )}
-            {lot.initialCount > 1 && (
-              <button className="btn" onClick={() => setSheet('added')}>
-                {t('crops.plantsAdded')}
-              </button>
-            )}
-            <button className="btn" onClick={() => setSheet('plot')}>
-              {t('crops.plot')}
-            </button>
-          </div>
+        <div className="action-grid">
+          <Action icon="harvest" label={t('crops.logHarvest')} onClick={() => setSheet('harvest')} primary />
+          <Action icon="receipt" label={t('crops.logInput')} onClick={() => nav(`/log?target=batch:${id}`)} />
+          {/* Only a lot that was counted in plants can lose them. One counted by area never
+              had a plant count to draw down (src/db/batches.ts saveCropLot). */}
+          {lot.initialCount > 1 && (
+            <Action icon="minus" label={t('crops.plantsLost')} onClick={() => setSheet('lost')} />
+          )}
+          {lot.initialCount > 1 && (
+            <Action icon="plus" label={t('crops.plantsAdded')} onClick={() => setSheet('added')} />
+          )}
+          <Action icon="move" label={t('crops.plot')} onClick={() => setSheet('plot')} block={lot.initialCount <= 1} />
         </div>
       )}
       <OwnerOnly>

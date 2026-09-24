@@ -2121,6 +2121,13 @@ textarea.chip {
 }
 .hero-stats > div {
   min-width: 0;
+  flex: 1 1 0;
+}
+.hero-stats .k,
+.hero-stats .v {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .hero-stats .k {
   font-size: var(--fs-xs);
@@ -2128,7 +2135,7 @@ textarea.chip {
   font-weight: 600;
 }
 .hero-stats .v {
-  font-size: var(--fs-lg);
+  font-size: var(--fs-md);
   font-weight: 800;
 }
 
