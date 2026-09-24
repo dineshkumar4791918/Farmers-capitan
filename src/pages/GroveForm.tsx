@@ -6,7 +6,8 @@ import { db } from '../db/db'
 import { saveGrove } from '../db/batches'
 import { cropTypeName } from '../calc/crop'
 import { plotsOf } from '../calc/plots'
-import type { Batch } from '../db/types'
+import { AREA_UNITS, type AreaUnit, type Batch } from '../db/types'
+import { unitLabel } from '../lib/units'
 import { DateField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
@@ -38,6 +39,7 @@ export default function GroveForm({ s }: PageProps) {
   )
   const [count, setCount] = useState(existing ? String(existing.initialCount) : '')
   const [bearing, setBearing] = useState(existing?.bearingFrom ?? '')
+  const [area, setArea] = useState(existing?.areaPlanted !== undefined ? String(existing.areaPlanted) : '')
   const [price, setPrice] = useState(fromPaise(existing?.purchasePrice))
   const [err, setErr] = useState<string>()
   const set = <K extends keyof Batch>(k: K, val: Batch[K]) => setV((o) => ({ ...o, [k]: val }))
@@ -59,6 +61,8 @@ export default function GroveForm({ s }: PageProps) {
         penId: v.penId || undefined,
         notes: v.notes?.trim() || undefined,
         bearingFrom: bearing || undefined,
+        areaPlanted: parseFloat(area) > 0 ? parseFloat(area) : undefined,
+        areaUnit: parseFloat(area) > 0 ? ((v.areaUnit as AreaUnit) ?? 'acre') : undefined,
       },
       { replaceId: existing?.id },
     )
@@ -99,6 +103,20 @@ export default function GroveForm({ s }: PageProps) {
         </Field>
         <Field label={t('crops.bearingFrom')} hint={bearing ? undefined : t('crops.bearingHint')}>
           <DateField value={bearing} max={s.today} onChange={(e) => setBearing(e.target.value)} />
+        </Field>
+      </div>
+      {/* Optional. A grove with an area shares a plot's costs by land, the way a season does,
+          which is what a banana or fodder planting under the palms needs (Deferred: intercropping). */}
+      <div className="field-row">
+        <Field label={t('crops.areaPlanted')} hint={t('crops.groveAreaHint')}>
+          <NumberInput value={area} onChange={(e) => setArea(e.target.value)} />
+        </Field>
+        <Field label={t('crops.areaUnit')}>
+          <Select
+            value={v.areaUnit ?? 'acre'}
+            onChange={(e) => set('areaUnit', e.target.value as AreaUnit)}
+            options={AREA_UNITS.map((u) => ({ value: u, label: unitLabel(t, u) }))}
+          />
         </Field>
       </div>
       <Field label={t('crops.plot')} hint={plots.length === 0 ? t('pens.plotsEmpty') : undefined}>

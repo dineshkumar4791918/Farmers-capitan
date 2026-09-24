@@ -30,9 +30,10 @@ const NO_GRADE = ''
  * sells them over weeks, so "In store" is the default and what the break-even price is asked
  * about. Only a sale carries a price.
  *
- * A fodder crop's cutting is fed, not stored (item 17): "Fed back" leads and is the default, and
- * the sheet says which feed item's stock it lands in, so a worker cutting grass sees the loop
- * close without seeing a rupee.
+ * A fodder crop's cutting is fed, not sold (item 17): "Fed back" leads and is the default, "In
+ * store" is hay or silage for later, and both are stock of the crop's feed item. The sheet says
+ * which item's stock it lands in, so a worker cutting grass sees the loop close without seeing
+ * a rupee.
  */
 export function HarvestSheet({
   s,
@@ -149,7 +150,7 @@ export function HarvestSheet({
         <Field
           label={t('log.disposition')}
           hint={
-            fodder && disp === 'fed_back'
+            fodder && (disp === 'fed_back' || disp === 'stored')
               ? feedsInto
                 ? t('crops.fodderHint', { item: feedsInto.name })
                 : t('crops.noFeedLink')
@@ -161,7 +162,7 @@ export function HarvestSheet({
             onChange={(e) => setDisp(e.target.value as Disposition)}
             options={[
               ...(fodder ? [{ value: 'fed_back', label: t('log.fedBack') }] : []),
-              { value: 'stored', label: t('log.stored') },
+              { value: 'stored', label: t(fodder ? 'log.storedFodder' : 'log.stored') },
               { value: 'sold', label: t('log.sold') },
               { value: 'home', label: t('log.home') },
             ]}

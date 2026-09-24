@@ -219,6 +219,7 @@ export const en = {
     sold: 'Sold',
     home: 'Used at home',
     fedBack: 'Fed back',
+    storedFodder: 'In store (hay, silage)',
     whichOne: 'Which one?',
     milk: 'Milk',
     eggs: 'Eggs',
@@ -988,7 +989,13 @@ export const en = {
     noFeedLink: 'Link a feed item to this crop in Settings to count its cuttings as feed.',
     fodderCard: 'Fodder',
     kgCut: 'Cut',
-    kgFed: 'Fed to animals',
+    kgFed: 'Into feed stock',
+    gradePerUnit: 'One {{gradeUnit}} in {{unit}}',
+    gradePerUnitHint:
+      'Optional. Lets the grove page add this grade into the yield: a kg of copra comes from about 5 nuts.',
+    yieldAllGrades: 'All grades, in {{unit}}',
+    perPalmShort: 'a tree',
+    groveAreaHint: 'Optional. A grove with an area shares its plot by land, as a season does.',
     costPerKgFeed: 'Cost per kg as feed',
   },
   problem: {

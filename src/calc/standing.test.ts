@@ -207,6 +207,25 @@ describe('a grove of sixty palms', () => {
     expect(c.grades[0].primary).toBe(true) // the nuts lead
   })
 
+  it('adds copra into the yield only once the farmer says what a kilo is worth in nuts', () => {
+    const rounds = [
+      ...snap().outputLogs,
+      round('r-copra', 60, 90, { unit: 'kg', grade: 'g-copra', pricePerUnit: rs(130) }),
+    ]
+    // No factor: the combined figure is withheld rather than guessed.
+    expect(yearOf(snap({ outputLogs: rounds }), groveTarget(snap())).qtyYearAll).toBeUndefined()
+    // A kilo of copra from five nuts: 5,350 + 90 × 5 = 5,800 nuts, 96.7 a palm.
+    const withFactor = {
+      ...COCONUT,
+      grades: COCONUT.grades!.map((g) => (g.id === 'g-copra' ? { ...g, perUnit: 5 } : g)),
+    }
+    const c = yearOf(snap({ outputLogs: rounds, cropTypes: [withFactor] }), groveTarget(snap()))
+    expect(c.qtyYear).toBe(5350) // the yield itself is still nuts alone
+    expect(c.qtyYearAll).toBe(5800)
+    expect(c.yieldPerPalmYearAll).toBeCloseTo(5800 / 60, 6)
+    expect(c.grades.find((g) => g.grade?.id === 'g-copra')!.inUnit).toBe(450)
+  })
+
   it('compares this year against the one before it', () => {
     const s = snap({ outputLogs: [...snap().outputLogs, round('r-old', 500, 3000)] })
     const c = yearOf(s, groveTarget(s))

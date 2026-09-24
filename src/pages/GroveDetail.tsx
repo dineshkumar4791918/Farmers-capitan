@@ -162,6 +162,12 @@ function GroveBody({ s, f, mode }: { s: FullSnapshot; f: FarmSummary; mode: 'gro
               </li>
             ))}
           </ul>
+          {c.qtyYearAll !== undefined && c.qtyYearAll !== c.qtyYear && (
+            <div className="muted small" style={{ padding: '0 14px 10px' }}>
+              {t('crops.yieldAllGrades', { unit })}: {num(c.qtyYearAll)}
+              {c.yieldPerPalmYearAll !== undefined ? ` · ${num(c.yieldPerPalmYearAll)} ${t('crops.perPalmShort')}` : ''}
+            </div>
+          )}
         </div>
       )}
 

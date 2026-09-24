@@ -146,13 +146,15 @@ export async function readFeedTotals(
     grownQty: new Map(),
   }
   if (fodderInto.size > 0) {
-    // Which lot is which crop, read once; then every fed-back cutting off a fodder lot is stock.
+    // Which lot is which crop, read once; then every cutting fed back or put in store (hay,
+    // silage) off a fodder lot is stock: the same rule as calc/fodder.ts cuttingIsFeed.
     const cropOf = new Map<string, string>()
     await db.batches.each((b) => {
       if (!b.deletedAt && b.cropTypeId && fodderInto.has(b.cropTypeId)) cropOf.set(b.id, b.cropTypeId)
     })
     await db.outputLogs.each((o: OutputLog) => {
-      if (o.deletedAt || o.type !== 'harvest' || o.disposition !== 'fed_back' || o.targetType !== 'batch') return
+      if (o.deletedAt || o.type !== 'harvest' || o.targetType !== 'batch') return
+      if (o.disposition !== 'fed_back' && o.disposition !== 'stored') return
       const crop = cropOf.get(o.targetId)
       if (crop) bump(totals.grownQty, fodderInto.get(crop)!, o.qty)
     })

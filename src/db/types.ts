@@ -471,6 +471,12 @@ export interface CropGrade {
   nameTa?: string
   /** The unit this grade is measured in; often the crop type's own, sometimes not (copra is kg). */
   unit: string
+  /**
+   * How many of the crop type's unit one unit of this grade stands for (1 kg of copra from
+   * about 5 nuts), so the grove page can add the grade into the yield. Optional: without it
+   * the grade is reported beside the yield and never inside it (item 16).
+   */
+  perUnit?: number
 }
 
 /** A crop the farm grows, user-defined like a feed item (item 15). Built-ins are seeded rows, editable and deletable. */

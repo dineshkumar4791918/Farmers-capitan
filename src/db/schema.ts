@@ -74,7 +74,7 @@ const healthScheduleRow = v.object({
   repeatDays: opt(num),
 })
 const rationIngredient = v.object({ feedItemId: id, dryKg: num })
-const cropGrade = v.object({ id, name: text, nameTa: opt(text), unit: v.pipe(text, v.minLength(1)) })
+const cropGrade = v.object({ id, name: text, nameTa: opt(text), unit: v.pipe(text, v.minLength(1)), perUnit: opt(num) })
 const cropScheduleRow = v.object({
   id,
   kind: v.picklist(['apply', 'harvest']),

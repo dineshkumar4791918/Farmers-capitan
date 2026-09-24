@@ -1,6 +1,6 @@
 import type { FullSnapshot, Snapshot } from './snapshot'
 import type { FeedItem, FeedLog, FeedPurchase } from '../db/types'
-import { fodderInto } from './fodder'
+import { cuttingIsFeed, fodderInto } from './fodder'
 import { addDays } from './dates'
 import { chargeFeedLog, dryEquivalentKg, ingredientShares, isRation, rationCostWith } from './ration'
 import type { FeedTotals } from '../db/loaders'
@@ -114,14 +114,14 @@ function totalsFromSnapshot(s: FullSnapshot): FeedTotals {
     bump(totals.purchasedQty, p.feedItemId, p.qty)
     bump(totals.purchasedCost, p.feedItemId, p.totalCost)
   }
-  // The same rule readFeedTotals streams: a cutting fed back off a fodder lot is stock (item 17).
+  // The same rule readFeedTotals streams: a cutting fed back or stored off a fodder lot is stock (item 17).
   const into = fodderInto(s)
   if (into.size > 0) {
     const cropOf = new Map(
       s.batches.filter((b) => b.cropTypeId && into.has(b.cropTypeId)).map((b) => [b.id, b.cropTypeId!]),
     )
     for (const o of s.outputLogs) {
-      if (o.type !== 'harvest' || o.disposition !== 'fed_back' || o.targetType !== 'batch') continue
+      if (o.type !== 'harvest' || !cuttingIsFeed(o) || o.targetType !== 'batch') continue
       const crop = cropOf.get(o.targetId)
       if (crop) bump(totals.grownQty, into.get(crop)!, o.qty)
     }

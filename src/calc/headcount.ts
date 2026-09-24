@@ -1,6 +1,6 @@
 import type { Snapshot, Target } from './snapshot'
 import type { AreaUnit, BatchCountEvent, PenMove } from '../db/types'
-import { isCropLot } from '../db/types'
+import { isCropLot, isGrove } from '../db/types'
 import { eachDay, inclusiveDays, maxDate, minDate } from './dates'
 
 /**
@@ -114,14 +114,22 @@ export function headDays(s: Snapshot, t: Target, from: string, to: string): numb
 /**
  * Whether the target is a season of a crop (item 15) — not a grove and not a tagged tree.
  *
- * Only a season shares a plot's costs by area, because its plant count is arbitrary: a farmer
+ * A season shares a plot's costs by area, because its plant count is arbitrary: a farmer
  * plants two acres of groundnut, not eighteen thousand seeds. A grove and a tagged palm fall
  * through to `countOn` below and so share by palm-days (item 16), which is what a farmer means
- * when two groves stand on one plot and the water bill arrives. That needed no code: a grove's
- * count is its palms, and a palm's is one.
+ * when two groves stand on one plot and the water bill arrives. A grove given an area shares by
+ * that area instead (sharesByArea), so a banana or a fodder planting under the palms and the
+ * grove above it split the water by the land each takes rather than by plants against palms.
  */
 export function isCropTarget(t: Target): boolean {
   return t.type === 'batch' && isCropLot(t.row)
+}
+
+/** Whether a target shares a plot's costs by land: every season, and a grove that was given an area. */
+export function sharesByArea(t: Target): boolean {
+  if (t.type !== 'batch') return false
+  if (isCropLot(t.row)) return true
+  return isGrove(t.row) && inAcres(t.row.areaPlanted, t.row.areaUnit) > 0
 }
 
 /** An area in acres; a cent is a hundredth of an acre. */
@@ -141,7 +149,7 @@ export function inAcres(area: number | undefined, unit: AreaUnit | undefined): n
  * lots on a plot split its costs evenly rather than not at all.
  */
 export function costShareOn(s: Snapshot, t: Target, date: string): number {
-  if (!isCropTarget(t)) return countOn(s, t, date)
+  if (!sharesByArea(t)) return countOn(s, t, date)
   if (countOn(s, t, date) <= 0) return 0
   const row = t.row as { areaPlanted?: number; areaUnit?: AreaUnit }
   return inAcres(row.areaPlanted, row.areaUnit) || 1
@@ -149,7 +157,7 @@ export function costShareOn(s: Snapshot, t: Target, date: string): number {
 
 /** Cost-share days of a target within [from, to], inclusive: head-days for animals, acre-days for a crop. */
 export function costShareDays(s: Snapshot, t: Target, from: string, to: string): number {
-  if (!isCropTarget(t)) return headDays(s, t, from, to)
+  if (!sharesByArea(t)) return headDays(s, t, from, to)
   const start = maxDate(from, t.row.entryDate)
   const end = minDate(to, lastDayOnFarm(t, s.today))
   if (end < start) return 0

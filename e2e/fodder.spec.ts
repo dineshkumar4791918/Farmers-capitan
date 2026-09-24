@@ -76,7 +76,7 @@ test('grass grown on the farm is priced per kg and lands in the goat that ate it
   await page.goto(crop)
   let body = await bodyText(page)
   expect(body).toMatch(/Cut 6,000 kg/)
-  expect(body).toMatch(/Fed to animals 6,000 kg/)
+  expect(body).toMatch(/Into feed stock 6,000 kg/)
   expect(body).toMatch(/Cost per kg as feed ₹3\.00 \/ kg/)
   expect(body).toMatch(/Cuttings fed back go into CO-4 grass stock/)
   expect(body).not.toMatch(/Break-even/)
@@ -119,7 +119,7 @@ test('a worker cuts grass and logs the feed without ever seeing a rupee', async 
   await page.goto(crop)
   let body = await bodyText(page)
   expect(body).toMatch(/Cut 6,000 kg/)
-  expect(body).toMatch(/Fed to animals 6,000 kg/)
+  expect(body).toMatch(/Into feed stock 6,000 kg/)
   expect(body).not.toMatch(/₹|Cost per kg/)
   // The cutting sheet leads with "Fed back" and says whose stock it lands in, and has no price.
   await page.getByRole('button', { name: 'Log harvest' }).click()

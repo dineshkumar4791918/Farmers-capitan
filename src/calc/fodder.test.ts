@@ -237,6 +237,16 @@ describe('two acres of CO-4', () => {
     expect(target(s, 'batch:lot-1').revenue).toBe(rs(3000))
   })
 
+  it('counts a cutting put in store as hay or silage as feed stock, priced the same', () => {
+    // Every fourth cutting baled and stored; the rest fed fresh. All forty are feed.
+    const s = snap({ outputLogs: cuttings((i) => (i % 4 === 3 ? 'stored' : 'fed_back')) })
+    const c = fodderLotCost(s, s.batches[0], target(s, 'batch:lot-1'))
+    expect(c.kgFed).toBe(6000)
+    expect(computeFarm(s).grownPurchases).toHaveLength(40)
+    expect(feedStocks(s, computeFarm(s).grownPurchases).find((x) => x.item.id === 'grass')!.stockQty).toBe(5940)
+    expect(target(s, 'animal:goat-1').feedCost).toBe(rs(180))
+  })
+
   it('puts the grass in stock at what it cost, blended with any that was bought', () => {
     const s = snap()
     const grown = computeFarm(s).grownPurchases

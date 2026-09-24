@@ -197,7 +197,23 @@ export default function CropTypeForm({ s }: PageProps) {
                 options={HARVEST_UNITS.map((u) => ({ value: u as string, label: unitLabel(t, u) }))}
               />
             </Field>
-            <div />
+            {/* A grade in another unit may say what one of it is worth in the crop's unit, so the
+                grove page can add it into the yield (Deferred: unit conversions between grades). */}
+            {g.unit !== unit ? (
+              <Field
+                label={t('crops.gradePerUnit', { gradeUnit: unitLabel(t, g.unit), unit: unitLabel(t, unit) })}
+                hint={t('crops.gradePerUnitHint')}
+              >
+                <NumberInput
+                  value={g.perUnit ? String(g.perUnit) : ''}
+                  onChange={(e) =>
+                    setGrade(i, { perUnit: parseFloat(e.target.value) > 0 ? parseFloat(e.target.value) : undefined })
+                  }
+                />
+              </Field>
+            ) : (
+              <div />
+            )}
           </div>
           <button className="btn ghost" onClick={() => setGrades((list) => list.filter((_, k) => k !== i))}>
             {t('crops.removeRow')}

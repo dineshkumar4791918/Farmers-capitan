@@ -29,6 +29,14 @@ import { cropTypeOf } from './crop'
 
 export const isFodderType = (c: Pick<CropType, 'shape'> | undefined): boolean => c?.shape === 'fodder'
 
+/**
+ * A cutting that became feed: fed back the day it was cut, or put in store as hay or silage to
+ * be fed later. Both are stock of the crop's feed item from the day of cutting; only a cutting
+ * sold or taken home is not. (Silage and hay as stock states, from the Deferred list.)
+ */
+export const cuttingIsFeed = (o: Pick<OutputLog, 'disposition'>): boolean =>
+  o.disposition === 'fed_back' || o.disposition === 'stored'
+
 /** cropTypeId -> feedItemId for every fodder crop with a feed item to go into. */
 export function fodderInto(s: Pick<Snapshot, 'cropTypes'>): Map<string, string> {
   const out = new Map<string, string>()
@@ -57,7 +65,7 @@ export interface FodderLotCost {
   lot: Batch
   /** kg cut off it, fed and sold alike. */
   kgCut: number
-  /** Of that, the kg fed to the farm's own animals. */
+  /** Of that, the kg that became feed: fed back, or in store as hay or silage. */
   kgFed: number
   /** Every rupee of the lot: planting, inputs, treatments, its expenses and its share of shared ones. */
   cost: number
@@ -71,7 +79,7 @@ export function fodderLotCost(s: Snapshot, lot: Batch, sum: TargetSummary): Fodd
   let kgFed = 0
   for (const c of cuttingsOf(s, lot.id)) {
     kgCut += c.qty
-    if (c.disposition === 'fed_back') kgFed += c.qty
+    if (cuttingIsFeed(c)) kgFed += c.qty
   }
   const cost = sum.costBeforeShared + sum.sharedExpense
   return { lot, kgCut, kgFed, cost, perKg: kgCut > 0 ? cost / kgCut : undefined }
@@ -130,7 +138,7 @@ export function grownPurchases(s: Snapshot, targets: Map<string, TargetSummary>)
     const c = fodderLotCost(s, lot, sum)
     if (c.perKg === undefined) continue
     for (const cut of cuttingsOf(s, lot.id)) {
-      if (cut.disposition !== 'fed_back') continue
+      if (!cuttingIsFeed(cut)) continue
       out.push({
         id: `grown:${cut.id}`,
         farmId: s.farm.id,

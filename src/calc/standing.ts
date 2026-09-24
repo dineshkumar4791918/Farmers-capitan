@@ -101,6 +101,8 @@ export interface GradeTotal {
   revenue: number
   /** True for the grade measured in the crop type's own unit, which is what the yield counts. */
   primary: boolean
+  /** The quantity in the crop's own unit: the quantity itself for the primary grade, qty × the grade's factor for another with one, missing otherwise. */
+  inUnit?: number
 }
 
 export interface StandingYear {
@@ -130,6 +132,9 @@ export interface StandingYear {
   profit: number
   /** Every grade harvested over the trailing year, the primary one first. */
   grades: GradeTotal[]
+  /** The trailing year's harvest with every grade converted into the crop's unit, when every grade with a quantity can be. */
+  qtyYearAll?: number
+  yieldPerPalmYearAll?: number
 }
 
 /**
@@ -160,8 +165,10 @@ export function standingYear(s: Snapshot, t: Target, sum: TargetSummary): Standi
     }
     if (r.date >= yearFrom) {
       const key = g?.id ?? `~${rUnit}`
-      const row = byGrade.get(key) ?? { grade: g, unit: rUnit, qty: 0, revenue: 0, primary }
+      const row = byGrade.get(key) ?? { grade: g, unit: rUnit, qty: 0, revenue: 0, primary, inUnit: 0 }
       row.qty += r.qty
+      const factor = primary ? 1 : g?.perUnit
+      if (row.inUnit !== undefined) row.inUnit = factor && factor > 0 ? row.inUnit + r.qty * factor : undefined
       if (r.disposition === 'sold') row.revenue += r.qty * (r.pricePerUnit ?? 0)
       byGrade.set(key, row)
     }
@@ -173,6 +180,10 @@ export function standingYear(s: Snapshot, t: Target, sum: TargetSummary): Standi
   const cost = sum.costBeforeShared + sum.sharedExpense
   const plantingCost = sum.purchasePrice
   const growing = cost - plantingCost
+  // Nuts and copra add up only when the farmer said what a kilo of copra is worth in nuts.
+  const gradeRows = [...byGrade.values()]
+  const convertible = gradeRows.length > 0 && gradeRows.every((g) => g.inUnit !== undefined)
+  const qtyYearAll = convertible ? gradeRows.reduce((a, g) => a + (g.inUnit ?? 0), 0) : undefined
   return {
     target: t,
     type,
@@ -191,7 +202,9 @@ export function standingYear(s: Snapshot, t: Target, sum: TargetSummary): Standi
     costPerUnit: harvestedQty > 0 ? growing / harvestedQty : undefined,
     revenue: sum.revenue,
     profit: sum.revenue - cost,
-    grades: [...byGrade.values()].sort((a, b) => Number(b.primary) - Number(a.primary) || b.qty - a.qty),
+    grades: gradeRows.sort((a, b) => Number(b.primary) - Number(a.primary) || b.qty - a.qty),
+    qtyYearAll,
+    yieldPerPalmYearAll: qtyYearAll !== undefined && bearingPalms > 0 ? qtyYearAll / bearingPalms : undefined,
   }
 }
 

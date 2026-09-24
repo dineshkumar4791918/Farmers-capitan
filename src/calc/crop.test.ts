@@ -260,6 +260,40 @@ describe('what a crop draws on a plot', () => {
     expect(f.unallocatedFeedCost).toBe(0)
   })
 
+  it('lets a grove given an area share the plot by land instead of by palms', () => {
+    // Sixty palms over an acre and a two-acre groundnut season under them: by land, 1 to 2.
+    // Without the area the palms would count as sixty against the season's two acres.
+    const grove = (over: Partial<Batch> = {}): Batch =>
+      lot({
+        id: 'grove-1',
+        name: 'Palms',
+        kind: 'grove',
+        initialCount: 60,
+        areaPlanted: undefined,
+        areaUnit: undefined,
+        ...over,
+      })
+    const water = {
+      id: 'e-water',
+      farmId,
+      targetType: 'pen' as const,
+      targetId: 'plot-1',
+      category: 'water' as const,
+      amount: rs(3000),
+      periodStart: PLANTED,
+      periodEnd: TODAY,
+    }
+    const byPalms = computeFarm(snap({ batches: [lot(), grove()], expenses: [water] }))
+    expect(
+      byPalms.targets.get('batch:grove-1')!.directExpense / byPalms.targets.get('batch:lot-1')!.directExpense,
+    ).toBeCloseTo(30, 6)
+    const byLand = computeFarm(
+      snap({ batches: [lot(), grove({ areaPlanted: 1, areaUnit: 'acre' })], expenses: [water] }),
+    )
+    expect(byLand.targets.get('batch:grove-1')!.directExpense).toBeCloseTo(rs(1000), 6)
+    expect(byLand.targets.get('batch:lot-1')!.directExpense).toBeCloseTo(rs(2000), 6)
+  })
+
   it('splits evenly between lots planted without an area', () => {
     const s = snap({
       batches: [lot({ areaPlanted: undefined, areaUnit: undefined }), brinjal()],
