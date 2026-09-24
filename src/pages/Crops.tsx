@@ -5,12 +5,14 @@ import type { PageProps } from '../App'
 import type { FullSnapshot } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
-import { cropSeasons, cropTypeName } from '../calc/crop'
+import { cropSeasons, cropTypeName, type CropSeason } from '../calc/crop'
 import { standingYears } from '../calc/standing'
 import { unitLabel } from '../lib/units'
-import { Empty, Money, PageHead, Pill, RowBody } from '../components/ui'
+import { Money, PageHead, Pill, RowBody } from '../components/ui'
 import { num } from '../lib/format'
 import { useIsOwner } from '../sync/role'
+import { CropIcon } from '../components/SpeciesIcon'
+import { OwnerNote } from '../components/NoteCard'
 
 /**
  * Every season the farm has planted (item 15). Lifetime figures — what a season cost and what it
@@ -26,41 +28,82 @@ function CropsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const nav = useNavigate()
   const isOwner = useIsOwner()
   const [showEnded, setShowEnded] = useState(false)
-  // Seasons and groves on one list, because to a farmer they are both "my crops"; what differs
-  // is the figure each row carries — a season's total, a grove's year (items 15, 16).
+  // Groves, seasons and fodder on one screen in three groups (docs/REDESIGN.md), because to a
+  // farmer they are all "my crops"; what differs is the figure each row carries — a season's
+  // total, a grove's year (items 15, 16, 17).
   const seasons = useMemo(() => cropSeasons(s, f.targets), [s, f])
   const standing = useMemo(() => standingYears(s, f.targets).filter((y) => y.target.type === 'batch'), [s, f])
-  const rows = seasons.filter((c) => showEnded || c.active)
   const groveRows = standing.filter((c) => showEnded || c.active)
+  const seasonRows = seasons.filter((c) => (showEnded || c.active) && c.type?.shape !== 'fodder')
+  const fodderRows = seasons.filter((c) => (showEnded || c.active) && c.type?.shape === 'fodder')
   const plotName = (id?: string) => s.pens.find((p) => p.id === id)?.name
+  const nothing = groveRows.length + seasonRows.length + fodderRows.length === 0
+
+  const seasonRow = (c: CropSeason) => {
+    const unit = unitLabel(t, c.unit)
+    return (
+      <li key={c.lot.id} className="clickable">
+        <RowBody onClick={() => nav(`/crops/${c.lot.id}`)}>
+          <CropIcon type={c.type} done={!c.active} />
+          <div className="grow">
+            <div className="title">
+              {c.lot.name}
+              {!c.active && <Pill tone="dim">{t('crops.ended')}</Pill>}
+            </div>
+            <div className="meta split">
+              <span className="meta-soft">
+                {cropTypeName(c.type, s.farm.language)}
+                {plotName(c.lot.penId) && <i className="sep" />}
+                {plotName(c.lot.penId)}
+              </span>
+              <i className="sep" />
+              <span className="meta-hard">
+                {c.days} {t('common.daysShort')}
+                <i className="sep" />
+                {c.harvestedQty > 0 ? `${num(c.harvestedQty)} ${unit}` : t('crops.growing')}
+              </span>
+            </div>
+          </div>
+          {isOwner && (
+            <div className="amt">
+              <Money v={c.profit} sign />
+            </div>
+          )}
+        </RowBody>
+      </li>
+    )
+  }
 
   return (
     <div className="page stack">
       <PageHead title={t('crops.title')} />
-      <div className="chips">
-        <button
-          type="button"
-          className={'chip' + (showEnded ? ' on' : '')}
-          aria-pressed={showEnded}
-          onClick={() => setShowEnded((x) => !x)}
-        >
-          {t('animals.showExited')}
-        </button>
-      </div>
+      <OwnerNote farm={s.farm} />
+      {seasons.length + standing.length > 0 && (
+        <div className="chips">
+          <button
+            type="button"
+            className={'chip' + (showEnded ? ' on' : '')}
+            aria-pressed={showEnded}
+            onClick={() => setShowEnded((x) => !x)}
+          >
+            {t('animals.showExited')}
+          </button>
+        </div>
+      )}
       {groveRows.length > 0 && (
         <div className="card pad0">
-          <div className="muted small" style={{ padding: '10px 14px 0' }}>
-            {t('crops.groves')}
-          </div>
+          <div className="section-label">{t('crops.groves')}</div>
           <ul className="list">
             {groveRows.map((c) => {
               const unit = unitLabel(t, c.unit)
               return (
                 <li key={c.target.row.id} className="clickable">
                   <RowBody onClick={() => nav(`/crops/${c.target.row.id}`)}>
+                    <CropIcon type={c.type} done={!c.active} />
                     <div className="grow">
                       <div className="title">
-                        {c.name} {!c.active && <Pill tone="dim">{t('crops.felled')}</Pill>}
+                        {c.name}
+                        {!c.active && <Pill tone="dim">{t('crops.felled')}</Pill>}
                       </div>
                       <div className="meta split">
                         <span className="meta-soft">
@@ -90,47 +133,42 @@ function CropsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           </ul>
         </div>
       )}
-      {rows.length === 0 && groveRows.length === 0 ? (
-        <Empty text={seasons.length === 0 ? t('crops.empty') : t('common.empty')} />
-      ) : rows.length === 0 ? null : (
+      {seasonRows.length > 0 && (
         <div className="card pad0">
-          <ul className="list">
-            {rows.map((c) => {
-              const unit = unitLabel(t, c.unit)
-              return (
-                <li key={c.lot.id} className="clickable">
-                  <RowBody onClick={() => nav(`/crops/${c.lot.id}`)}>
-                    <div className="grow">
-                      <div className="title">
-                        {c.lot.name} {!c.active && <Pill tone="dim">{t('crops.ended')}</Pill>}
-                      </div>
-                      <div className="meta split">
-                        <span className="meta-soft">
-                          {cropTypeName(c.type, s.farm.language)}
-                          {plotName(c.lot.penId) && <i className="sep" />}
-                          {plotName(c.lot.penId)}
-                        </span>
-                        <i className="sep" />
-                        <span className="meta-hard">
-                          {c.days} {t('common.daysShort')}
-                          <i className="sep" />
-                          {c.harvestedQty > 0 ? `${num(c.harvestedQty)} ${unit}` : t('crops.growing')}
-                        </span>
-                      </div>
-                    </div>
-                    {isOwner && (
-                      <div className="amt">
-                        <Money v={c.profit} sign />
-                      </div>
-                    )}
-                  </RowBody>
-                </li>
-              )
-            })}
-          </ul>
+          <div className="section-label">{t('crops.seasons')}</div>
+          <ul className="list">{seasonRows.map(seasonRow)}</ul>
         </div>
       )}
-      {isOwner && (
+      {fodderRows.length > 0 && (
+        <div className="card pad0">
+          <div className="section-label">{t('crops.fodderGroup')}</div>
+          <ul className="list">{fodderRows.map(seasonRow)}</ul>
+        </div>
+      )}
+      {nothing && (
+        <div className="card empty-card">
+          <div className="trio" aria-hidden="true">
+            {['paddy', 'coconut', 'banana'].map((n) => (
+              <span key={n} className="tile-icon">
+                <img src={`/icons/${n}.svg`} alt="" width={32} height={32} />
+              </span>
+            ))}
+          </div>
+          <h2>{t('crops.emptyTitle')}</h2>
+          <p>{seasons.length + standing.length === 0 ? t('crops.empty') : t('common.empty')}</p>
+          {isOwner && seasons.length + standing.length === 0 && (
+            <div className="btn-row">
+              <button className="btn primary" onClick={() => nav('/crops/new')}>
+                {t('crops.addLot')}
+              </button>
+              <button className="btn" onClick={() => nav('/crops/grove/new')}>
+                {t('crops.addGrove')}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {isOwner && !nothing && (
         <div className="btn-row">
           <button className="btn primary" onClick={() => nav('/crops/new')}>
             {t('crops.addLot')}

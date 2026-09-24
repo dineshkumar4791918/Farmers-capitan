@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { DateField, Empty, Field, NumberInput, PageHead, Pill, Sheet } from '../components/ui'
+import { DateField, Field, NumberInput, PageHead, Pill, Sheet } from '../components/ui'
 import { onActivate } from '../lib/a11y'
 import { db } from '../db/db'
 import { saveFeedPurchase } from '../db/purchases'
@@ -16,6 +16,8 @@ import { useBusy } from '../hooks/useBusy'
 import { OwnerOnly } from '../components/OwnerOnly'
 import { useIsOwner } from '../sync/role'
 import { useFeedTotals, useFullSummary } from '../hooks/useSnapshot'
+import { OwnerNote } from '../components/NoteCard'
+import { FULL_DAYS } from '../components/FeedLowCard'
 
 export default function Feed({ s }: PageProps) {
   const { t } = useTranslation()
@@ -66,8 +68,10 @@ export default function Feed({ s }: PageProps) {
         title={crops && !animals ? t('feed.inputsTitle') : t('feed.title')}
         // Icon actions, not two text buttons: at 360 px the two labels pushed the title onto a
         // second line. Each label becomes the button's aria-label, so the names are unchanged.
+        // The empty state below carries the same two actions, so the header offers them only
+        // once there is something in the store.
         actions={
-          isOwner
+          isOwner && stocks.length > 0
             ? [
                 ...(animals
                   ? [{ icon: 'list' as const, label: t('ration.add'), onClick: () => nav('/feed/ration/new') }]
@@ -82,7 +86,31 @@ export default function Feed({ s }: PageProps) {
             : undefined
         }
       />
-      {stocks.length === 0 && <Empty text={crops && !animals ? t('feed.noInputs') : t('feed.noItems')} />}
+      <OwnerNote farm={s.farm} />
+      {stocks.length === 0 && (
+        // 6c: nothing in the store yet. One picture, one sentence, the way to add the first item.
+        <div className="card empty-card">
+          <div className="trio" aria-hidden="true">
+            <span className="tile-icon">
+              <img src={crops && !animals ? '/icons/paddy.svg' : '/icons/maize.svg'} alt="" width={32} height={32} />
+            </span>
+          </div>
+          <h2>{crops && !animals ? t('feed.emptyInputsTitle') : t('feed.emptyTitle')}</h2>
+          <p>{crops && !animals ? t('feed.emptyInputsBody') : t('feed.emptyBody')}</p>
+          {isOwner && (
+            <div className="btn-row">
+              <button className="btn primary" onClick={() => nav('/feed/item/new')}>
+                {crops && !animals ? t('feed.addInput') : t('feed.addItem')}
+              </button>
+              {animals && (
+                <button className="btn" onClick={() => nav('/feed/ration/new')}>
+                  {t('ration.add')}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       {stocks.map((st) => {
         if (isRation(st.item)) {
           // A ration is made to order: no stock or purchases, just what one trough unit is worth. Owners tap to edit.
@@ -119,11 +147,14 @@ export default function Feed({ s }: PageProps) {
           )
         }
         const low = st.daysLeft !== null && st.daysLeft < 3
+        const days = st.daysLeft
+        const tone = days === null ? '' : days < 3 ? ' bad' : days < 7 ? ' warn' : ''
         const grownItem = isGrownItem(s, st.item.id)
         const g = grown.get(st.item.id)
         const purchases = s.feedPurchases
           .filter((p) => p.feedItemId === st.item.id)
           .sort((a, b) => b.date.localeCompare(a.date))
+        const unit = t(`units.${st.item.unit}`)
         return (
           <div className="card" key={st.item.id}>
             <div className="row between">
@@ -133,33 +164,31 @@ export default function Feed({ s }: PageProps) {
                 </div>
                 {crops && <div className="muted small">{t(`crops.${categoryOf(st.item)}`)}</div>}
                 {isOwner ? (
-                  // Three facts, two lines (item 12): the quantity on hand leads, the price and
-                  // the days of cover follow. On one 360 px line the days left fell off the end.
+                  // The quantity on hand leads (docs/REDESIGN.md): the price, the days left and
+                  // the daily use follow, and the days are drawn as a bar under them.
                   <div className="feed-stock">
                     <div className="qty">
-                      {t('feed.stock')}: {num(st.stockQty)} {t(`units.${st.item.unit}`)}
+                      {t('feed.stock')}: {num(st.stockQty)} {unit}
                     </div>
                     <div className="rest">
                       {st.costPerUnit
-                        ? `${money(st.costPerUnit)} / ${t(`units.${st.item.unit}`)}`
+                        ? `${money(st.costPerUnit)} / ${unit}`
                         : grownItem
                           ? t('feed.grownOnFarm')
                           : t('feed.never')}
                       {' · '}
-                      {st.daysLeft !== null ? `${num(st.daysLeft, 0)} ${t('feed.daysLeft')}` : t('feed.noUsage')}
+                      {st.dailyUsage > 0 ? t('feed.dailyUse', { qty: num(st.dailyUsage, 1), unit }) : t('feed.noUsage')}
                     </div>
                     {grownItem && (
                       // Grown beside bought, each at its own price, so the farmer can see
                       // whether growing beats buying (item 17).
                       <div className="rest">
-                        {t('feed.grown')}: {num(st.grownQty)} {t(`units.${st.item.unit}`)}
-                        {g && g.qty > 0
-                          ? ` (${money(g.cost / g.qty, { decimals: 2 })} / ${t(`units.${st.item.unit}`)})`
-                          : ''}
+                        {t('feed.grown')}: {num(st.grownQty)} {unit}
+                        {g && g.qty > 0 ? ` (${money(g.cost / g.qty, { decimals: 2 })} / ${unit})` : ''}
                         {' · '}
-                        {t('feed.bought')}: {num(st.purchasedQty)} {t(`units.${st.item.unit}`)}
+                        {t('feed.bought')}: {num(st.purchasedQty)} {unit}
                         {st.purchasedQty > 0
-                          ? ` (${money(totals!.purchasedCost.get(st.item.id)! / st.purchasedQty, { decimals: 2 })} / ${t(`units.${st.item.unit}`)})`
+                          ? ` (${money(totals!.purchasedCost.get(st.item.id)! / st.purchasedQty, { decimals: 2 })} / ${unit})`
                           : ''}
                       </div>
                     )}
@@ -167,18 +196,27 @@ export default function Feed({ s }: PageProps) {
                 ) : (
                   // Workers see quantities only: no purchases, no cost per unit.
                   <div className="muted small">
-                    {grownItem ? `${t('feed.grown')}: ${num(st.grownQty)} ${t(`units.${st.item.unit}`)} · ` : ''}
-                    {t('sync.used')}: {num(st.usedQty)} {t(`units.${st.item.unit}`)} · {num(st.dailyUsage, 1)}{' '}
-                    {t(`units.${st.item.unit}`)} / {t('common.day')}
+                    {grownItem ? `${t('feed.grown')}: ${num(st.grownQty)} ${unit} · ` : ''}
+                    {t('sync.used')}: {num(st.usedQty)} {unit} · {num(st.dailyUsage, 1)} {unit} / {t('common.day')}
                   </div>
                 )}
               </div>
               <OwnerOnly>
                 <button className="btn primary" style={{ minHeight: 40 }} onClick={() => setBuyFor(st.item)}>
-                  {t('common.add')}
+                  {t('feed.buy')}
                 </button>
               </OwnerOnly>
             </div>
+            {days !== null && (
+              <div className={'cover' + tone}>
+                <div className="bar">
+                  <span style={{ width: `${Math.min(100, (days / FULL_DAYS) * 100)}%` }} />
+                </div>
+                <span className="days">
+                  {num(days, 0)} {t('feed.daysLeft')}
+                </span>
+              </div>
+            )}
             <OwnerOnly>
               <div className="row">
                 {purchases.length > 0 && (
@@ -204,7 +242,7 @@ export default function Feed({ s }: PageProps) {
                     <li key={p.id}>
                       <span className="d">{dateShort(p.date)}</span>
                       <span>
-                        {num(p.qty)} {t(`units.${st.item.unit}`)}
+                        {num(p.qty)} {unit}
                       </span>
                       <span className="right">{money(p.totalCost)}</span>
                     </li>

@@ -238,7 +238,7 @@ export async function addFeedItem(page: Page, name: string, unit: 'kg' | 'bundle
 /** Records a purchase for a feed item on the Feed screen: quantity in the item's unit, total paid in rupees. */
 export async function addPurchase(page: Page, item: string, qty: string, totalPaid: string): Promise<void> {
   if (!page.url().endsWith('/feed')) await page.goto('/feed')
-  await page.locator('.card', { hasText: item }).getByRole('button', { name: 'Add', exact: true }).click()
+  await page.locator('.card', { hasText: item }).getByRole('button', { name: 'Buy', exact: true }).click()
   await fill(sheet(page), 'Quantity bought', qty)
   await fill(sheet(page), 'Total paid', totalPaid)
   await saveButton(sheet(page)).click()

@@ -7,13 +7,15 @@ import type { PageProps } from '../App'
 import type { FullSnapshot } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
-import type { AnimalStatus } from '../db/types'
-import { Chips, Empty, Money, PageHead, RowBody, Seg } from '../components/ui'
+import type { AnimalStatus, Species } from '../db/types'
+import { Chips, Money, PageHead, RowBody, Seg } from '../components/ui'
 import { targetKey } from '../calc/snapshot'
 import { flocks } from '../calc/crop'
 import { isTree } from '../db/types'
 import { money, num } from '../lib/format'
 import { useIsOwner } from '../sync/role'
+import { IconTile, speciesIcon } from '../components/SpeciesIcon'
+import { OwnerNote } from '../components/NoteCard'
 
 type SortKey = 'name' | 'verdict' | 'value'
 
@@ -69,6 +71,14 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
     return out.sort(byName)
   }, [s, f, mode, pen, showExited, q, sort, signals])
 
+  // Whether the farm has anything of this kind at all: the difference between "nothing yet"
+  // and "nothing matches" (docs/REDESIGN.md, 6b and 6f).
+  const anyOfKind = mode === 'animal' ? s.animals.some((a) => !isTree(a)) : flocks(s).length > 0
+  const expecting = useMemo(
+    () => new Set(s.breedings.filter((b) => b.status === 'expecting').map((b) => b.motherId)),
+    [s.breedings],
+  )
+
   const penName = (id?: string) => s.pens.find((p) => p.id === id)?.name
   // At 360 px the four meta values do not all fit on one line, so the row shortens rather than
   // widens: when the filters have left one species on screen, naming it on every row says
@@ -78,6 +88,7 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   return (
     <div className="page stack">
       <PageHead title={t('animals.title')} />
+      <OwnerNote farm={s.farm} />
       <Seg
         value={mode}
         onChange={setMode}
@@ -86,49 +97,53 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           { value: 'batch', label: t('animals.batches') },
         ]}
       />
-      <input
-        className="chip"
-        style={{ width: '100%', minHeight: 44, borderRadius: 12 }}
-        placeholder={t('common.search')}
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-      />
-      {/* The pens and the exited toggle share one scrolling row: every row saved above the
-          list is another animal visible on a 360x640 screen. */}
-      <div className="chips">
-        {s.pens.length > 0 && (
-          <>
+      {anyOfKind && (
+        <>
+          <input
+            className="chip"
+            style={{ width: '100%', minHeight: 44, borderRadius: 'var(--r-md)' }}
+            placeholder={t('common.search')}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          {/* The pens and the exited toggle share one scrolling row: every row saved above the
+              list is another animal visible on a 360x640 screen. */}
+          <div className="chips">
+            {s.pens.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  className={'chip' + (pen === 'all' ? ' on' : '')}
+                  aria-pressed={pen === 'all'}
+                  onClick={() => setPen('all')}
+                >
+                  {t('common.all')}
+                </button>
+                {s.pens.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={'chip' + (pen === p.id ? ' on' : '')}
+                    aria-pressed={pen === p.id}
+                    onClick={() => setPen(p.id)}
+                  >
+                    {p.name}
+                  </button>
+                ))}
+              </>
+            )}
             <button
               type="button"
-              className={'chip' + (pen === 'all' ? ' on' : '')}
-              aria-pressed={pen === 'all'}
-              onClick={() => setPen('all')}
+              className={'chip' + (showExited ? ' on' : '')}
+              aria-pressed={showExited}
+              onClick={() => setShowExited((x) => !x)}
             >
-              {t('common.all')}
+              {t('animals.showExited')}
             </button>
-            {s.pens.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={'chip' + (pen === p.id ? ' on' : '')}
-                aria-pressed={pen === p.id}
-                onClick={() => setPen(p.id)}
-              >
-                {p.name}
-              </button>
-            ))}
-          </>
-        )}
-        <button
-          type="button"
-          className={'chip' + (showExited ? ' on' : '')}
-          aria-pressed={showExited}
-          onClick={() => setShowExited((x) => !x)}
-        >
-          {t('animals.showExited')}
-        </button>
-      </div>
-      {mode === 'animal' && isOwner && (
+          </div>
+        </>
+      )}
+      {mode === 'animal' && isOwner && anyOfKind && (
         <div className="row" style={{ gap: 8 }}>
           <span className="small muted" style={{ flex: 'none' }}>
             {t('sell.sortBy')}
@@ -145,21 +160,54 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
         </div>
       )}
 
-      {rows.length === 0 ? (
-        <Empty text={t('common.empty')} />
+      {!anyOfKind ? (
+        // 6b: nothing of this kind yet. A trio of species, one sentence, the way to add one.
+        <div className="card empty-card">
+          <div className="trio" aria-hidden="true">
+            {(mode === 'animal' ? ['goat', 'sheep', 'cow'] : ['chicken', 'duck', 'quail']).map((sp) => (
+              <IconTile key={sp} src={speciesIcon(sp as Species)} />
+            ))}
+          </div>
+          <h2>{mode === 'animal' ? t('animals.emptyTitle') : t('animals.emptyBatches')}</h2>
+          <p>{t('animals.emptyBody')}</p>
+          {isOwner && (
+            <div className="btn-row">
+              <button className="btn primary" onClick={() => nav(mode === 'animal' ? '/animals/new' : '/batches/new')}>
+                {mode === 'animal' ? t('animals.addAnimal') : t('animals.addBatch')}
+              </button>
+              <button className="btn" onClick={() => nav(mode === 'animal' ? '/batches/new' : '/animals/new')}>
+                {mode === 'animal' ? t('animals.addBatch') : t('animals.addAnimal')}
+              </button>
+            </div>
+          )}
+        </div>
+      ) : rows.length === 0 ? (
+        // 6f: nothing matches the search or the filters. Say so, and offer the two ways out.
+        <div className="card empty-card">
+          <p>{q ? t('animals.noMatch', { tag: q }) : t('common.empty')}</p>
+          <div className="btn-row">
+            {!showExited && (
+              <button className="btn" onClick={() => setShowExited(true)}>
+                {t('animals.showExited')}
+              </button>
+            )}
+            {isOwner && q && mode === 'animal' && (
+              <button className="btn primary" onClick={() => nav('/animals/new', { state: { tagNo: q } })}>
+                {t('animals.addTag', { tag: q })}
+              </button>
+            )}
+          </div>
+        </div>
       ) : (
         <div className="card pad0">
           <ul className="list">
             {rows.map(({ row, sum, sig }) => (
               <li key={row.id} className="clickable">
                 <RowBody onClick={() => nav(mode === 'animal' ? `/animals/${row.id}` : `/batches/${row.id}`)}>
-                  <Avatar
-                    photo={'photo' in row ? row.photo : undefined}
-                    fallback={t(`species.${row.species}`).slice(0, 2)}
-                  />
+                  <Avatar photo={'photo' in row ? row.photo : undefined} species={row.species} done={!sum.active} />
                   <div className="grow">
                     <div className="title">
-                      {sum.name}{' '}
+                      {sum.name}
                       {!sum.active && (
                         <span className="pill dim">
                           {mode === 'animal'
@@ -167,12 +215,10 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
                             : t('animals.closed')}
                         </span>
                       )}
-                      {sig && isOwner && (
-                        <>
-                          {' '}
-                          <VerdictPill verdict={sig.verdict} />
-                        </>
+                      {sum.active && mode === 'animal' && expecting.has(row.id) && (
+                        <span className="pill warn">{t('breeding.pregnant')}</span>
                       )}
+                      {sig && isOwner && <VerdictPill verdict={sig.verdict} />}
                     </div>
                     <div className="meta split">
                       <span className="meta-soft">
@@ -218,7 +264,7 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           </ul>
         </div>
       )}
-      {isOwner && (
+      {isOwner && anyOfKind && (
         <button
           className="fab"
           aria-label={mode === 'animal' ? t('animals.addAnimal') : t('animals.addBatch')}
@@ -231,7 +277,8 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   )
 }
 
-function Avatar({ photo, fallback }: { photo?: Blob; fallback: string }) {
+/** The row's picture: the animal's photo when it has one, else its species (docs/REDESIGN.md). */
+function Avatar({ photo, species, done }: { photo?: Blob; species: Species; done?: boolean }) {
   // The object URL is an external resource, so the effect owns it end to end: it points the
   // <img> at it and revokes it when the photo changes or the row unmounts (React never sets src).
   const img = useRef<HTMLImageElement>(null)
@@ -245,5 +292,10 @@ function Avatar({ photo, fallback }: { photo?: Blob; fallback: string }) {
       el.removeAttribute('src')
     }
   }, [photo])
-  return <div className="avatar">{photo ? <img ref={img} alt="" /> : fallback}</div>
+  if (!photo) return <IconTile src={speciesIcon(species)} done={done} />
+  return (
+    <span className={'tile-icon photo' + (done ? ' done' : '')}>
+      <img ref={img} alt="" />
+    </span>
+  )
 }

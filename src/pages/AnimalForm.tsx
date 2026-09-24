@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { db } from '../db/db'
 import { findEntryWeightLog, saveAnimal } from '../db/animals'
@@ -26,9 +26,12 @@ export default function AnimalForm({ s }: PageProps) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const { id } = useParams()
+  // The animals list offers "Add G-07" when a search finds no such tag (docs/REDESIGN.md, 6f).
+  const prefill = (useLocation().state as { tagNo?: string } | null)?.tagNo
   const existing = id ? s.animals.find((a) => a.id === id) : undefined
   const [v, setV] = useState<Partial<Animal>>(
     existing ?? {
+      tagNo: prefill,
       species: 'goat',
       sex: 'female',
       entryDate: s.today,

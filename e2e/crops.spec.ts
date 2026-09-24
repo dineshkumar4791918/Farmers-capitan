@@ -200,7 +200,8 @@ test('the same season reads in Tamil', async ({ page }) => {
 
 test('a farm that keeps both gets a tab for each and shares the rest', async ({ page }) => {
   await setupFarm(page, 'Mixed farm', { keeps: 'both' })
-  await expect(page.locator('.tabbar a')).toHaveText(['Home', 'Animals', 'Crops', 'Log', 'More'])
+  // Log stays in the middle, the raised button of the redesign (docs/REDESIGN.md).
+  await expect(page.locator('.tabbar a')).toHaveText(['Home', 'Animals', 'Log', 'Crops', 'More'])
   // Feed gives up its tab and is one tap away under More.
   await page.goto('/more')
   await expect(page.getByRole('link', { name: /Feed stock/ })).toBeVisible()

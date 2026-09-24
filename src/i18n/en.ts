@@ -183,6 +183,12 @@ export const en = {
     targetReached: 'Target reached.',
     photo: 'Photo',
     batchNameEg: 'Broiler lot 1',
+    // Empty and no-match states (docs/REDESIGN.md, 6b and 6f).
+    emptyTitle: 'No animals yet',
+    emptyBody: 'Goats, sheep and cows get a tag each; chickens, ducks and quail go in a batch.',
+    emptyBatches: 'No batches yet',
+    noMatch: 'No tag matches {{tag}}.',
+    addTag: 'Add {{tag}}',
   },
   detail: {
     adg: 'Daily gain',
@@ -320,6 +326,13 @@ export const en = {
     grown: 'Grown',
     bought: 'Bought',
     grownOnFarm: 'Grown on the farm',
+    // The redesign (docs/REDESIGN.md): the stock card and its empty state (6c).
+    buy: 'Buy',
+    dailyUse: '{{qty}} {{unit}} a day',
+    emptyTitle: 'No feed yet',
+    emptyBody: 'Add what you feed and record the first purchase; the stock, the price and the days left follow.',
+    emptyInputsTitle: 'No inputs yet',
+    emptyInputsBody: 'Add what you apply and record the first purchase; the stock and the cost per unit follow.',
   },
   more: {
     plots: 'Plots',
@@ -1056,6 +1069,9 @@ export const en = {
     noLots: 'No crops yet.',
     noTypes: 'No crop types yet. Add one in Settings.',
     empty: 'Plant your first crop to get started.',
+    emptyTitle: 'No crops yet',
+    seasons: 'Seasons',
+    fodderGroup: 'Fodder',
     category: 'Category',
     feed: 'Feed',
     fertilizer: 'Fertilizer',

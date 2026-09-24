@@ -308,9 +308,9 @@ test('every sheet in the app is anchored the same way', async ({ page }) => {
         await page.goto('/feed')
         await page
           .locator('.card')
-          .filter({ has: page.getByRole('button', { name: 'Add', exact: true }) })
+          .filter({ has: page.getByRole('button', { name: 'Buy', exact: true }) })
           .first()
-          .getByRole('button', { name: 'Add', exact: true })
+          .getByRole('button', { name: 'Buy', exact: true })
           .click()
       },
     ],

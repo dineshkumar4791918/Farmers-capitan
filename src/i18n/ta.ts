@@ -192,6 +192,12 @@ export const ta: Translation = {
     targetReached: 'இலக்கை எட்டிவிட்டது.',
     photo: 'புகைப்படம்',
     batchNameEg: 'பிராய்லர் தொகுதி 1',
+    // Empty and no-match states (docs/REDESIGN.md). Native review pending.
+    emptyTitle: 'இன்னும் கால்நடைகள் இல்லை',
+    emptyBody: 'ஆடு, செம்மறி, பசுவுக்கு ஒரு குறி எண்; கோழி, வாத்து, காடை ஒரு தொகுதி.',
+    emptyBatches: 'இன்னும் தொகுதிகள் இல்லை',
+    noMatch: '{{tag}} என்ற குறி எண் இல்லை.',
+    addTag: '{{tag}} சேர்',
   },
   detail: {
     adg: 'நாள் வளர்ச்சி',
@@ -331,6 +337,14 @@ export const ta: Translation = {
     grown: 'வளர்த்தது',
     bought: 'வாங்கியது',
     grownOnFarm: 'பண்ணையில் வளர்த்தது',
+    buy: 'வாங்கு',
+    dailyUse: 'நாளுக்கு {{qty}} {{unit}}',
+    emptyTitle: 'இன்னும் தீவனம் இல்லை',
+    emptyBody:
+      'கொடுக்கும் தீவனத்தைச் சேர்த்து முதல் கொள்முதலைப் பதிவு செய்யுங்கள்; இருப்பு, விலை, நாட்கள் தானாக வரும்.',
+    emptyInputsTitle: 'இன்னும் இடுபொருள் இல்லை',
+    emptyInputsBody:
+      'இடும் பொருளைச் சேர்த்து முதல் கொள்முதலைப் பதிவு செய்யுங்கள்; இருப்பும் ஒன்றின் விலையும் தானாக வரும்.',
   },
   more: {
     plots: 'நிலங்கள்',
@@ -1080,6 +1094,9 @@ export const ta: Translation = {
     noLots: 'இன்னும் பயிர்கள் இல்லை.',
     noTypes: 'பயிர் வகைகள் இல்லை. அமைப்புகளில் சேர்க்கவும்.',
     empty: 'தொடங்க முதல் பயிரை நடவும்.',
+    emptyTitle: 'இன்னும் பயிர்கள் இல்லை',
+    seasons: 'பருவங்கள்',
+    fodderGroup: 'தீவனப் பயிர்',
     category: 'வகை',
     feed: 'தீவனம்',
     fertilizer: 'உரம்',
