@@ -23,6 +23,7 @@ import { dateShort, fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
 import { saveFarmSettings } from '../db/farm'
 import { useRole } from '../sync/role'
+import { savedTheme, setTheme, THEMES, type Theme } from '../lib/theme'
 
 const SPECIES = Object.keys(DEFAULT_SPECIES_WEIGHTS) as Species[]
 
@@ -34,6 +35,8 @@ export default function Settings({ s }: PageProps) {
   const [currency, setCurrency] = useState(s.farm.currency)
   const [language, setLang] = useState<Language>(s.farm.language)
   const [keeps, setKeeps] = useState<Keeps>(s.farm.keeps ?? 'animals')
+  // Light or dark is this phone's choice, applied as it is picked, never synced (docs/REDESIGN.md).
+  const [theme, setThemeState] = useState<Theme>(savedTheme)
   const [weights, setWeights] = useState<Record<string, string>>(
     Object.fromEntries(SPECIES.map((k) => [k, String(s.farm.speciesWeights[k] ?? DEFAULT_SPECIES_WEIGHTS[k])])),
   )
@@ -102,6 +105,22 @@ export default function Settings({ s }: PageProps) {
           </Field>
         </OwnerOnly>
       </div>
+      <Field label={t('settings.appearance')} hint={t('settings.appearanceHint')}>
+        <Select
+          value={theme}
+          onChange={(e) => {
+            const v = e.target.value as Theme
+            setThemeState(v)
+            setTheme(v)
+          }}
+          options={THEMES.map((k) => ({
+            value: k,
+            label: t(
+              k === 'system' ? 'settings.themeSystem' : k === 'light' ? 'settings.themeLight' : 'settings.themeDark',
+            ),
+          }))}
+        />
+      </Field>
       <OwnerOnly>
         <Field label={t('crops.keeps')} hint={t('crops.keepsHint')}>
           <Select

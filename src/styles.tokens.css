@@ -1,6 +1,84 @@
-/* Farmers Captain — design tokens (redesign, Sep 2026)
-   Drop-in for src/styles.css :root. Existing names kept; new ones added.
-   Light is the default; dark applies via [data-theme="dark"] or prefers-color-scheme. */
+/* Farmers Captain — design tokens (the redesign, docs/REDESIGN.md).
+
+   This is the `:root` of src/styles.css, moved out so the design's token sheet and the app's
+   are one file. Every name the old block had is kept (`--bg`, `--card`, `--ink`, `--muted`,
+   `--line`, `--green`, `--green-soft`, `--red`, `--amber`, `--tab-h`, `--sp-*`, `--fs-*`), so a
+   rule written before the redesign still resolves; the new names are additive.
+
+   Light is the default. Dark applies through `<html data-theme="dark">` (src/lib/theme.ts,
+   chosen in Settings) or, when the phone has not chosen, through prefers-color-scheme. The
+   dark values are written twice below because a media query and an attribute selector cannot
+   share one rule without CSS nesting; keep the two blocks identical. */
+
+/* Fonts, self-hosted (public/fonts): the app is offline first and its content policy allows
+   nothing from another origin, so a Google Fonts link would fail on the first cold open and on
+   every offline one. Latin-only Nunito and Tamil-only Noto Sans Tamil: a Tamil word falls
+   through Nunito to Noto glyph by glyph, and the numerals stay Latin, as the design asks. */
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/Nunito-500-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/Nunito-600-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/Nunito-700-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/Nunito-800-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Noto Sans Tamil';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/NotoSansTamil-500-tamil.woff2') format('woff2');
+  unicode-range: U+0964-0965, U+0B82-0BFA, U+200C-200D, U+20B9, U+25CC;
+}
+@font-face {
+  font-family: 'Noto Sans Tamil';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/NotoSansTamil-600-tamil.woff2') format('woff2');
+  unicode-range: U+0964-0965, U+0B82-0BFA, U+200C-200D, U+20B9, U+25CC;
+}
+@font-face {
+  font-family: 'Noto Sans Tamil';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/NotoSansTamil-700-tamil.woff2') format('woff2');
+  unicode-range: U+0964-0965, U+0B82-0BFA, U+200C-200D, U+20B9, U+25CC;
+}
+
 :root {
   /* surfaces */
   --bg: #f1f4ec; /* paper (was #f6f4ee) */
@@ -12,6 +90,7 @@
   --hero: #0b1a11; /* dark green header / hero cards */
   --hero-2: #1a3324; /* chips and buttons on the hero */
   --hero-line: #274a34;
+  --seg-on: #ffffff; /* the chosen segment */
 
   /* ink */
   --ink: #0b1a11; /* (was #1d221b) */
@@ -31,8 +110,10 @@
   --red-soft: #ffe1dd;
   --info-soft: #eef8cf; /* owner note card */
   --info-line: #d6ec9e;
+  --chart-a: #2a5a13; /* revenue, the single series */
+  --chart-b: #7b5ea7; /* cost */
 
-  /* type — Nunito + Noto Sans Tamil, 12 / 14 / 16 / 20 / 30 */
+  /* type — Nunito + Noto Sans Tamil, 12 / 14 / 16 / 20 / 26 / 30 */
   --font: Nunito, 'Noto Sans Tamil', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --fs-xs: 0.75rem; /* 12  meta, section labels */
   --fs-sm: 0.875rem; /* 14  secondary */
@@ -53,10 +134,10 @@
 
   /* size */
   --tap: 48px; /* min touch target (was 44) */
-  --btn: 50px;
+  --btn: 48px;
   --btn-big: 56px;
   --row: 68px;
-  --tab-h: 78px;
+  --tab-h: 64px;
   --fab: 56px;
 
   --sp-1: 4px;
@@ -66,17 +147,20 @@
   --sp-5: 24px;
   --sp-6: 32px;
   --shadow-fab: 0 8px 20px rgba(11, 26, 17, 0.25);
+  --shadow-card: 0 1px 2px rgba(11, 26, 17, 0.04);
   color-scheme: light;
 }
 [data-theme='dark'] {
   --bg: #0b1a11;
   --card: #12261a;
-  --card-2: #12261a;
+  --card-2: #1a3324;
   --line: #1f3d2a;
   --hair: #1f3d2a;
   --tile: #1f3d2a;
   --hero: #123322;
   --hero-2: #1a3324;
+  --hero-line: #274a34;
+  --seg-on: #274a34;
   --ink: #f1f5ec;
   --muted: #9db39f;
   --muted-2: #6f8a76;
@@ -88,14 +172,44 @@
   --red-soft: #3a1a16;
   --info-soft: #2a3a12;
   --info-line: #3d5418;
+  --chart-a: #c8f04a;
+  --chart-b: #b39ddb;
   --shadow-fab: 0 8px 20px rgba(0, 0, 0, 0.4);
+  --shadow-card: none;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    /* same values as [data-theme="dark"] */
+    --bg: #0b1a11;
+    --card: #12261a;
+    --card-2: #1a3324;
+    --line: #1f3d2a;
+    --hair: #1f3d2a;
+    --tile: #1f3d2a;
+    --hero: #123322;
+    --hero-2: #1a3324;
+    --hero-line: #274a34;
+    --seg-on: #274a34;
+    --ink: #f1f5ec;
+    --muted: #9db39f;
+    --muted-2: #6f8a76;
+    --green: #c8f04a;
+    --green-soft: #1f3d2a;
+    --amber: #f2b84b;
+    --amber-soft: #3a2c0f;
+    --red: #ff6b5e;
+    --red-soft: #3a1a16;
+    --info-soft: #2a3a12;
+    --info-line: #3d5418;
+    --chart-a: #c8f04a;
+    --chart-b: #b39ddb;
+    --shadow-fab: 0 8px 20px rgba(0, 0, 0, 0.4);
+    --shadow-card: none;
+    color-scheme: dark;
   }
 }
+/* Tamil: one type step smaller at the same slot, taller lines, and no letter-spacing anywhere
+   (the script has none). The page carries lang="ta" from src/i18n/index.ts. */
 :lang(ta) {
   --fs-md: 0.9375rem;
   --fs-xl: 1.5rem;

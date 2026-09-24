@@ -9,6 +9,10 @@ import { ToastProvider } from './hooks/useToast'
 import { installErrorLog } from './lib/errorLog'
 import { bindUpdater, markNeedRefresh, markOfflineReady } from './lib/appUpdate'
 import { captureInstallPrompt } from './lib/install'
+import { installTheme } from './lib/theme'
+
+// Light or dark, before the first paint (docs/REDESIGN.md).
+installTheme()
 
 // Last 20 errors stay on the phone for a user-sent problem report (item 10).
 installErrorLog()

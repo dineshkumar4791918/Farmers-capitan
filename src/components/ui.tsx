@@ -491,56 +491,97 @@ export function Pill({ tone, children }: { tone: 'ok' | 'warn' | 'bad' | 'dim'; 
   return <span className={'pill ' + tone}>{children}</span>
 }
 
+/* Lucide-style tab glyphs (docs/REDESIGN.md): house, paw-print, wheat, a plus, an ellipsis. */
 const icons = {
   home: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 10.5 12 3l9 7.5" />
+      <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
     </svg>
   ),
   animals: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M4 13c0-4 3.6-7 8-7s8 3 8 7v5H4z" />
-      <circle cx="9" cy="12" r="1" />
-      <circle cx="15" cy="12" r="1" />
-      <path d="M7 6L5 3M17 6l2-3" />
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="11" cy="4" r="2" />
+      <circle cx="18" cy="8" r="2" />
+      <circle cx="20" cy="16" r="2" />
+      <path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" />
     </svg>
   ),
   log: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 8v8M8 12h8" />
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+      <path d="M12 5v14M5 12h14" />
     </svg>
   ),
   feed: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M4 7h16l-1 13H5z" />
-      <path d="M8 7V4h8v3" />
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M2 22 16 8" />
+      <path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" />
+      <path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" />
+      <path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" />
+      <path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z" />
     </svg>
   ),
   crops: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <path d="M12 21V9" />
-      <path d="M12 12C12 8 9 5 5 5c0 4 3 7 7 7z" />
-      <path d="M12 14c0-4 3-7 7-7 0 4-3 7-7 7z" />
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 22V10" />
+      <path d="M12 14c0-4-3-7-7-7 0 4 3 7 7 7Z" />
+      <path d="M12 10c0-4 3-7 7-7 0 4-3 7-7 7Z" />
     </svg>
   ),
   inputs: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M6 8h12l-1 12H7z" />
       <path d="M9 8V5a3 3 0 0 1 6 0v3" />
     </svg>
   ),
   more: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <circle cx="5" cy="12" r="1.5" />
-      <circle cx="12" cy="12" r="1.5" />
-      <circle cx="19" cy="12" r="1.5" />
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <circle cx="5" cy="12" r="1.2" />
+      <circle cx="12" cy="12" r="1.2" />
+      <circle cx="19" cy="12" r="1.2" />
     </svg>
   ),
 }
 
 /**
- * The five tabs, which are what the farm keeps (item 15).
+ * The five tabs, which are what the farm keeps (item 15), with Log always in the middle: it is
+ * the raised button of the redesign (docs/REDESIGN.md), and a thumb finds the middle without
+ * looking.
  *
  * A farm of goats is the app as it was. A farm of only crops has no herd and no feed session,
  * so Animals becomes Crops and Feed becomes Inputs — the same two screens, named for what is on
@@ -553,7 +594,7 @@ export function tabsFor(keeps: Keeps | undefined): { to: string; key: keyof type
   const log = { to: '/log', key: 'log' as const }
   const more = { to: '/more', key: 'more' as const }
   if (keeps === 'crops') return [home, { to: '/crops', key: 'crops' }, log, { to: '/feed', key: 'inputs' }, more]
-  if (keeps === 'both') return [home, { to: '/animals', key: 'animals' }, { to: '/crops', key: 'crops' }, log, more]
+  if (keeps === 'both') return [home, { to: '/animals', key: 'animals' }, log, { to: '/crops', key: 'crops' }, more]
   return [home, { to: '/animals', key: 'animals' }, log, { to: '/feed', key: 'feed' }, more]
 }
 
@@ -562,8 +603,13 @@ export function TabBar({ keeps }: { keeps?: Keeps }) {
   return (
     <nav className="tabbar">
       {tabsFor(keeps).map((tab) => (
-        <NavLink key={tab.key} to={tab.to} end={tab.to === '/'} className={({ isActive }) => (isActive ? 'on' : '')}>
-          {icons[tab.key]}
+        <NavLink
+          key={tab.key}
+          to={tab.to}
+          end={tab.to === '/'}
+          className={({ isActive }) => (tab.key === 'log' ? 'centre' : '') + (isActive ? ' on' : '')}
+        >
+          {tab.key === 'log' ? <i aria-hidden="true">{icons.log}</i> : icons[tab.key]}
           <span>{t(`tabs.${tab.key}`)}</span>
         </NavLink>
       ))}

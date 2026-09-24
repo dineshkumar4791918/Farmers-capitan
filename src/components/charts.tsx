@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { money, num } from '../lib/format'
 
-/** Chart series colors, validated for colour-vision safety on the light surface. */
-export const SERIES = { revenue: '#2e7d3e', cost: '#7b5ea7', single: '#2e7d3e' }
+/** Chart series colours: the tokens, so they follow the theme (styles.tokens.css). */
+export const SERIES = { revenue: 'var(--chart-a)', cost: 'var(--chart-b)', single: 'var(--chart-a)' }
 
 export interface BarPair {
   label: string

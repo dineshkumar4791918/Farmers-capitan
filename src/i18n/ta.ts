@@ -369,6 +369,11 @@ export const ta: Translation = {
     saved: 'சேமிக்கப்பட்டது.',
     english: 'English',
     tamil: 'தமிழ்',
+    appearance: 'தோற்றம்',
+    themeSystem: 'போனைப் போலவே',
+    themeLight: 'வெளிச்சம்',
+    themeDark: 'இருள்',
+    appearanceHint: 'இந்த போனில் மட்டும்.',
   },
   backup: {
     title: 'காப்பு மற்றும் மீட்பு',

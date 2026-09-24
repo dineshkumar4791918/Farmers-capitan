@@ -357,6 +357,11 @@ export const en = {
     saved: 'Saved.',
     english: 'English',
     tamil: 'தமிழ்',
+    appearance: 'Appearance',
+    themeSystem: 'Same as the phone',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    appearanceHint: 'Kept on this phone only.',
   },
   backup: {
     title: 'Backup and restore',

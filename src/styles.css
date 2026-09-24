@@ -1,43 +1,5 @@
-:root {
-  --bg: #f6f4ee;
-  --card: #ffffff;
-  --ink: #1d221b;
-  --muted: #6b7266;
-  --line: #e3e0d6;
-  --green: #2f6b3a;
-  --green-soft: #e4efe5;
-  --red: #b3392f;
-  --red-soft: #f7e3e0;
-  --amber: #b7791f;
-  --amber-soft: #fbeed6;
-  --tab-h: 60px;
-
-  /* Type scale (item 12). One scale for the whole app; rem stays 16px-based, so
-     13 / 15 / 17 / 22 px. The body sits at --fs-sm so more fits on a 360 px phone;
-     form controls stay at --fs-md (17px) because anything under 16px makes iOS
-     Safari zoom the page when a field takes focus.
-
-     Item 14: "rem stays 16px-based" was not true. `html` itself carried the body
-     font, so 1rem became 15px and the whole scale shrank a sixteenth — 12.19 /
-     14.06 / 15.94 / 20.63. That put EVERY form control at 15.94px, under the 16px
-     threshold, which is why the owner's iPhone zoomed on any field and not only on
-     the search box. `html` is back at the browser default below and the body font
-     is set on `body` alone, so the four numbers are the four numbers again. */
-  --fs-xs: 0.8125rem;
-  --fs-sm: 0.9375rem;
-  --fs-md: 1.0625rem;
-  --fs-lg: 1.375rem;
-
-  /* Spacing scale (item 12). Use these for padding, margin and gap. */
-  --sp-1: 4px;
-  --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
-  --sp-5: 24px;
-  --sp-6: 32px;
-
-  color-scheme: light;
-}
+/* The tokens (colours, type, shape, size) live in styles.tokens.css, the design's own sheet. */
+@import './styles.tokens.css';
 * {
   box-sizing: border-box;
 }
@@ -55,13 +17,8 @@ html {
   font-size: 100%;
 }
 body {
-  font:
-    var(--fs-sm) / 1.4 system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    'Noto Sans Tamil',
-    sans-serif;
+  font: var(--fs-md) / var(--lh) var(--font);
+  font-weight: 500;
 }
 body {
   padding-top: env(safe-area-inset-top, 0px);
@@ -134,13 +91,17 @@ h3 {
   margin: 0;
 }
 h1 {
-  font-size: var(--fs-lg);
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 h2 {
-  font-size: var(--fs-md);
+  font-size: var(--fs-lg);
+  font-weight: 700;
 }
 h3 {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
+  font-weight: 700;
 }
 
 .page {
@@ -219,7 +180,7 @@ h3 {
   place-items: center;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-sm);
   background: var(--card);
   color: var(--ink);
   cursor: pointer;
@@ -235,9 +196,9 @@ h3 {
   height: 22px;
 }
 .icon-btn.primary {
-  background: var(--green);
-  border-color: var(--green);
-  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 .stack > * + * {
   margin-top: var(--sp-3);
@@ -282,8 +243,9 @@ h3 {
 .card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: var(--sp-3);
+  border-radius: var(--r-xl);
+  padding: var(--sp-4);
+  box-shadow: var(--shadow-card);
 }
 .card.pad0 {
   padding: 0;
@@ -304,9 +266,10 @@ h3 {
 .tile {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: var(--sp-3);
+  border-radius: var(--r-xl);
+  padding: var(--sp-3) var(--sp-4);
   min-height: 76px;
+  box-shadow: var(--shadow-card);
 }
 .tile .label {
   color: var(--muted);
@@ -318,7 +281,7 @@ h3 {
 }
 .tile .value {
   font-size: var(--fs-lg);
-  font-weight: 700;
+  font-weight: 800;
   margin-top: 2px;
   line-height: 1.2;
   min-width: 0;
@@ -341,8 +304,8 @@ h3 {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  padding: var(--sp-2) var(--sp-3);
-  border-top: 1px solid var(--line);
+  padding: var(--sp-2) var(--sp-4);
+  border-top: 1px solid var(--hair);
   min-height: 56px;
 }
 .list li:first-child {
@@ -352,7 +315,7 @@ h3 {
   min-width: 0;
 }
 .list li .title {
-  font-weight: 600;
+  font-weight: 700;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -377,10 +340,10 @@ h3 {
   background: var(--bg);
 }
 .avatar {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--green-soft);
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-md);
+  background: var(--tile);
   color: var(--green);
   display: grid;
   place-items: center;
@@ -400,13 +363,14 @@ h3 {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: var(--btn);
   min-width: 0;
-  padding: 10px var(--sp-3);
-  border-radius: 12px;
+  padding: 10px var(--sp-4);
+  border-radius: var(--r-lg);
   border: 1px solid var(--line);
   background: var(--card);
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 700;
   cursor: pointer;
   /* One-line rule: a button label never wraps. Give the button room in the grid or
      flex row instead, or use a shorter label. */
@@ -415,9 +379,14 @@ h3 {
   text-overflow: ellipsis;
 }
 .btn.primary {
-  background: var(--green);
-  border-color: var(--green);
-  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.btn.dark {
+  background: var(--hero);
+  border-color: var(--hero);
+  color: var(--on-hero);
 }
 .btn.danger {
   background: var(--red-soft);
@@ -428,7 +397,7 @@ h3 {
   width: 100%;
 }
 .btn.big {
-  min-height: 56px;
+  min-height: var(--btn-big);
   font-size: var(--fs-md);
 }
 .btn:disabled {
@@ -451,15 +420,15 @@ h3 {
   position: fixed;
   right: 16px;
   bottom: calc(var(--tab-h) + 16px + env(safe-area-inset-bottom, 0px));
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--green);
-  color: #fff;
+  width: var(--fab);
+  height: var(--fab);
+  border-radius: 18px;
+  background: var(--accent);
+  color: var(--on-accent);
   border: 0;
   font-size: 1.8rem;
   line-height: 1;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-fab);
   cursor: pointer;
   z-index: 5;
 }
@@ -483,10 +452,10 @@ h3 {
 .field select,
 .field textarea {
   width: 100%;
-  min-height: 46px;
+  min-height: var(--tap);
   padding: 10px var(--sp-3);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--card);
   font-size: max(16px, var(--fs-md));
 }
@@ -494,8 +463,9 @@ h3 {
   min-height: 70px;
 }
 .field input:focus,
-.field select:focus {
-  outline: 2px solid var(--green);
+.field select:focus,
+.field textarea:focus {
+  outline: 2px solid var(--accent);
   outline-offset: 0;
   border-color: var(--green);
 }
@@ -512,8 +482,8 @@ h3 {
 
 .seg {
   display: flex;
-  background: var(--line);
-  border-radius: 12px;
+  background: var(--card-2);
+  border-radius: var(--r-md);
   padding: 3px;
 }
 .seg button {
@@ -526,7 +496,7 @@ h3 {
   color: var(--muted);
 }
 .seg button.on {
-  background: var(--card);
+  background: var(--seg-on);
   color: var(--ink);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
@@ -560,9 +530,9 @@ textarea.chip {
   font-size: max(16px, var(--fs-sm));
 }
 .chip.on {
-  background: var(--green);
-  color: #fff;
-  border-color: var(--green);
+  background: var(--hero);
+  color: var(--on-hero);
+  border-color: var(--hero);
 }
 
 .pill {
@@ -585,16 +555,20 @@ textarea.chip {
   color: var(--red);
 }
 .pill.dim {
-  background: var(--line);
+  background: var(--card-2);
   color: var(--muted);
+}
+.pill.info {
+  background: var(--info-soft);
+  color: var(--green);
 }
 
 .bar {
   display: flex;
-  height: 12px;
-  border-radius: 6px;
+  height: 10px;
+  border-radius: 5px;
   overflow: hidden;
-  background: var(--line);
+  background: var(--card-2);
 }
 .bar span {
   display: block;
@@ -616,6 +590,9 @@ textarea.chip {
   vertical-align: -1px;
 }
 
+/* The tab bar (docs/REDESIGN.md): four tabs and the Log button raised in the middle, in the lime
+   of every other primary action. The five entries are still five links — the browser tests count
+   `nav.tabbar a` — and the middle one is only drawn bigger. */
 .tabbar {
   flex: none;
   height: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px));
@@ -633,15 +610,52 @@ textarea.chip {
   justify-content: center;
   gap: 2px;
   font-size: var(--fs-xs);
+  font-weight: 600;
   color: var(--muted);
+  min-width: 0;
+}
+.tabbar a span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tabbar a.on {
-  color: var(--green);
+  color: var(--ink);
   font-weight: 700;
 }
 .tabbar a svg {
   width: 24px;
   height: 24px;
+}
+.tabbar a.on svg {
+  color: var(--green);
+}
+.tabbar a.centre {
+  justify-content: flex-start;
+  padding-top: 0;
+  color: var(--ink);
+}
+.tabbar a.centre i {
+  display: grid;
+  place-items: center;
+  width: var(--fab);
+  height: var(--fab);
+  margin-top: -18px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--shadow-fab);
+  border: 4px solid var(--card);
+}
+.tabbar a.centre.on i {
+  background: var(--hero);
+  color: var(--on-hero);
+}
+.tabbar a.centre svg {
+  width: 26px;
+  height: 26px;
+  color: inherit;
 }
 
 .sheet-back {
@@ -663,7 +677,7 @@ textarea.chip {
   width: 100%;
   max-height: 92%;
   overflow-y: auto;
-  border-radius: 18px 18px 0 0;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   padding: 12px 16px calc(16px + var(--sheet-safe));
   max-width: 640px;
   margin: 0 auto;
@@ -707,7 +721,7 @@ textarea.chip {
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   font-size: var(--fs-sm);
 }
 .banner.warn {
@@ -733,8 +747,8 @@ textarea.chip {
   left: 50%;
   transform: translateX(-50%);
   bottom: calc(var(--tab-h) + 20px + env(safe-area-inset-bottom, 0px));
-  background: var(--ink);
-  color: #fff;
+  background: var(--hero);
+  color: var(--on-hero);
   padding: 10px var(--sp-4);
   border-radius: 999px;
   font-size: var(--fs-sm);
@@ -956,7 +970,7 @@ textarea.chip {
   transition: width 0.2s;
 }
 .walk-dots i.on {
-  background: var(--green);
+  background: var(--accent);
   width: 22px;
 }
 .demo-start {
@@ -978,8 +992,8 @@ textarea.chip {
   background: var(--line);
 }
 .banner.info {
-  background: #e6eef8;
-  color: #2c4a73;
+  background: var(--info-soft);
+  color: var(--green);
 }
 .banner.col {
   flex-direction: column;
@@ -1294,7 +1308,7 @@ textarea.chip {
   display: flex;
   align-items: center;
   padding: 0 var(--sp-3);
-  border-radius: 9px;
+  border-radius: calc(var(--r-md) - 1px);
   background: var(--card);
   color: var(--ink);
   font-size: var(--fs-md);
@@ -1758,12 +1772,473 @@ textarea.chip {
   align-items: center;
   gap: 10px;
   margin: 4px 0 12px;
-  font-size: var(--fs-body, 15px);
-  min-height: 44px;
+  font-size: var(--fs-md);
+  min-height: var(--tap);
 }
 .check input[type='checkbox'] {
   width: 22px;
   height: 22px;
-  accent-color: var(--green);
+  accent-color: var(--hero);
+  flex: none;
+}
+
+/* ------------------------------------------------------------------------------------------
+   The redesign (docs/REDESIGN.md). New shapes only; the rules above were retuned in place. */
+
+/* A species or crop icon in its tile: 32 px in a 44 px `--tile` box. `done` is the grey of a
+   pen already fed or an animal that has left; `on-hero` sits on the dark header. */
+.tile-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-md);
+  background: var(--tile);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.tile-icon img {
+  width: 32px;
+  height: 32px;
+  display: block;
+}
+.tile-icon.sm {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-sm);
+}
+.tile-icon.sm img {
+  width: 26px;
+  height: 26px;
+}
+.tile-icon.lg {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-lg);
+}
+.tile-icon.lg img {
+  width: 44px;
+  height: 44px;
+}
+.tile-icon.done img {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.tile-icon.on-hero {
+  background: var(--hero-2);
+}
+/* A photo in the tile, where the animal has one. */
+.tile-icon.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* A row that carries an icon tile is the design's 68 px row. */
+.list li:has(> .tile-icon),
+.list li.clickable > .linkish:has(> .tile-icon) {
+  min-height: var(--row);
+}
+
+/* The dark hero: Home's header and the card at the top of an animal, batch or crop page. */
+.hero {
+  background: var(--hero);
+  color: var(--on-hero);
+  border-radius: var(--r-hero);
+  padding: var(--sp-4);
+}
+.hero .muted,
+.hero .small.muted,
+.hero .meta {
+  color: var(--on-hero-muted);
+}
+.hero h1,
+.hero h2 {
+  color: var(--on-hero);
+}
+.hero .btn {
+  background: var(--hero-2);
+  border-color: var(--hero-2);
+  color: var(--on-hero);
+}
+.hero .btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.hero .pill.dim {
+  background: var(--hero-2);
+  color: var(--on-hero-muted);
+}
+.hero .pill.ok {
+  background: var(--hero-2);
+  color: var(--accent);
+}
+.hero .bar {
+  background: var(--hero-2);
+}
+.hero .icon-btn {
+  background: var(--hero-2);
+  border-color: var(--hero-2);
+  color: var(--on-hero);
+}
+.hero .hero-line {
+  border-top: 1px solid var(--hero-line);
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+}
+/* Home's header bleeds to the page edges: the page padding is undone and the corners are only
+   at the bottom. */
+.page > .hero.bleed {
+  margin: calc(var(--sp-3) * -1) calc(var(--sp-4) * -1) 0;
+  border-radius: 0 0 var(--r-hero) var(--r-hero);
+  padding-top: calc(var(--sp-3) + env(safe-area-inset-top, 0px));
+}
+.hero .eyebrow {
+  font-size: var(--fs-sm);
+  color: var(--on-hero-muted);
+  font-weight: 600;
+}
+.hero .big-num {
+  font-size: var(--fs-num);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+/* A section label above a list card: the design's small caps line. No letter-spacing in Tamil. */
+.section-label {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 10px var(--sp-4) 0;
+}
+:lang(ta) .section-label {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.card.pad0 > .section-label {
+  padding-bottom: 2px;
+}
+
+/* The feed-round ring on Home: pens fed of pens, drawn as a conic ring in the accent. */
+.ring {
+  --pct: 0;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--pct) * 1%), var(--hero-2) 0);
+  display: grid;
+  place-items: center;
+}
+.ring > span {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--hero);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: var(--fs-md);
+  text-align: center;
+  line-height: 1.1;
+}
+.ring > span small {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--on-hero-muted);
+}
+
+/* An empty state as a card: a picture, one sentence, a main action and a second. */
+.empty-card {
+  text-align: center;
+  padding: var(--sp-5) var(--sp-4);
+}
+.empty-card .trio {
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.empty-card h2 {
+  margin-bottom: var(--sp-1);
+}
+.empty-card p {
+  margin: 0 0 var(--sp-4);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.empty-card .btn-row {
+  justify-content: center;
+}
+/* Home on the first day: three start cards under the header. */
+.start-cards {
+  display: grid;
+  gap: var(--sp-3);
+}
+.start-cards .card {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  cursor: pointer;
+  color: inherit;
+}
+.start-cards .card .title {
+  font-weight: 700;
+}
+.start-cards .card .meta {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+/* The owner's note to the workers, at the top of every list page on a worker's phone. */
+.note-card {
+  background: var(--info-soft);
+  border: 1px solid var(--info-line);
+  border-radius: var(--r-xl);
+  padding: var(--sp-3) var(--sp-4);
+}
+.note-card .from {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--green);
+  margin-bottom: 2px;
+}
+.note-card p {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+/* Offline (6d): an amber line above the header while the phone has entries the cloud has not seen. */
+.offline-bar {
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  padding: var(--sp-2) var(--sp-4);
+  text-align: center;
+}
+
+/* A quantity stepper: minus, the number, plus. The number stays a real input (the 16 px floor,
+   the decimal keypad); the buttons step it by the item's usual amount. */
+.stepper {
+  display: grid;
+  grid-template-columns: var(--tap) 1fr var(--tap);
+  gap: var(--sp-2);
+  align-items: center;
+}
+.stepper .field {
+  margin: 0;
+}
+.stepper input {
+  text-align: center;
+  font-weight: 800;
+  font-size: max(16px, var(--fs-lg));
+}
+.stepper button {
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* The action grid of a detail page: two or three columns of equal buttons. */
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--sp-2);
+}
+.action-grid.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.action-grid .btn {
+  min-height: var(--btn-big);
+  padding: 8px var(--sp-2);
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-sm);
+}
+.action-grid .btn svg {
+  width: 22px;
+  height: 22px;
+}
+.action-grid .btn.block {
+  grid-column: 1 / -1;
+}
+
+/* Days of feed left, as a bar: red under three days, amber under seven. */
+.cover {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+.cover .bar {
+  flex: 1;
+}
+.cover .bar span {
+  background: var(--green);
+  border-radius: 5px;
+}
+.cover.warn .bar span {
+  background: var(--amber);
+}
+.cover.bad .bar span {
+  background: var(--red);
+}
+.cover .days {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--muted);
+  min-width: 56px;
+  text-align: right;
+}
+.cover.warn .days {
+  color: var(--amber);
+}
+.cover.bad .days {
+  color: var(--red);
+}
+
+/* The two-column key/value tiles inside a hero (a batch's count and day, an animal's weight). */
+.hero-stats {
+  display: flex;
+  gap: var(--sp-4);
+  margin-top: var(--sp-3);
+}
+.hero-stats > div {
+  min-width: 0;
+}
+.hero-stats .k {
+  font-size: var(--fs-xs);
+  color: var(--on-hero-muted);
+  font-weight: 600;
+}
+.hero-stats .v {
+  font-size: var(--fs-lg);
+  font-weight: 800;
+}
+
+/* More: the profile card and an icon list. */
+.profile-card {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.profile-card .badge {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--r-lg);
+  background: var(--accent);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: var(--fs-lg);
+}
+.icon-list li .row-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-sm);
+  background: var(--card-2);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+}
+.icon-list li .row-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* A choice drawn as tiles: species on the animal and batch forms, what the farm keeps on setup.
+   Radio inputs under the hood, so the browser tests and screen readers still find a labelled
+   group; the pictures are the labels. */
+.choice-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.choice-tiles label {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: var(--sp-2) var(--sp-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--card);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  min-height: 84px;
+  justify-content: center;
+}
+.choice-tiles label span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.choice-tiles input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.choice-tiles label:has(input:checked) {
+  border-color: var(--hero);
+  box-shadow: inset 0 0 0 1px var(--hero);
+  background: var(--tile);
+}
+.choice-tiles label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+
+/* A verdict on a list row: the pill after the title, never wrapping. */
+.list li .title .pill {
+  vertical-align: 1px;
+  margin-left: 4px;
+}
+
+/* The greeting on Home's header. */
+.greeting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: 44px;
+}
+.greeting h1 {
+  font-size: var(--fs-lg);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.greeting .eyebrow {
+  display: block;
+}
+.greeting .head-actions {
+  display: flex;
+  gap: var(--sp-2);
   flex: none;
 }
