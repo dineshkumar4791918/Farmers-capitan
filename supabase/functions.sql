@@ -428,9 +428,6 @@ begin
   return null;
 end $$;
 
-revoke execute on function public.reference_missing(text, text, jsonb) from anon, public;
-grant execute on function public.reference_missing(text, text, jsonb) to authenticated;
-
 -- Applies rows from the phone: { "<table>": [ {row}, ... ], ... }.
 --
 -- Each row carries its columns in snake_case plus `client_updated_at` (the phone's
