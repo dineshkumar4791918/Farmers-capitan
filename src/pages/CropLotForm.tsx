@@ -5,8 +5,9 @@ import type { PageProps } from '../App'
 import { db } from '../db/db'
 import { saveCropLot } from '../db/batches'
 import { cropTypeName } from '../calc/crop'
+import { cropIcon } from '../components/SpeciesIcon'
 import { AREA_UNITS, type AreaUnit, type Batch } from '../db/types'
-import { DateField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
+import { ChoiceField, DateField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { unitLabel } from '../lib/units'
 import { fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
@@ -83,29 +84,26 @@ export default function CropLotForm({ s }: PageProps) {
           placeholder={t('crops.lotNameEg')}
         />
       </Field>
-      <div className="field-row">
-        <Field label={t('crops.cropType')} hint={s.cropTypes.length === 0 ? t('crops.noTypes') : undefined}>
-          <Select
-            value={v.cropTypeId ?? ''}
-            onChange={(e) => set('cropTypeId', e.target.value)}
-            options={seasonTypes.map((c) => ({ value: c.id, label: cropTypeName(c, s.farm.language) }))}
-          />
-        </Field>
-        <Field label={t('crops.planted')}>
-          <DateField value={v.entryDate ?? ''} max={s.today} onChange={(e) => set('entryDate', e.target.value)} />
-        </Field>
-      </div>
+      <ChoiceField
+        label={t('crops.cropType')}
+        hint={s.cropTypes.length === 0 ? t('crops.noTypes') : undefined}
+        value={v.cropTypeId ?? ''}
+        onChange={(id) => set('cropTypeId', id)}
+        options={seasonTypes.map((c) => ({ value: c.id, label: cropTypeName(c, s.farm.language), icon: cropIcon(c) }))}
+      />
+      <Field label={t('crops.planted')}>
+        <DateField value={v.entryDate ?? ''} max={s.today} onChange={(e) => set('entryDate', e.target.value)} />
+      </Field>
       <div className="field-row">
         <Field label={t('crops.areaPlanted')}>
           <NumberInput value={area} onChange={(e) => setArea(e.target.value)} />
         </Field>
-        <Field label={t('crops.areaUnit')}>
-          <Select
-            value={v.areaUnit ?? 'acre'}
-            onChange={(e) => set('areaUnit', e.target.value as AreaUnit)}
-            options={AREA_UNITS.map((u) => ({ value: u, label: unitLabel(t, u) }))}
-          />
-        </Field>
+        <ChoiceField
+          label={t('crops.areaUnit')}
+          value={v.areaUnit ?? 'acre'}
+          onChange={(u: AreaUnit) => set('areaUnit', u)}
+          options={AREA_UNITS.map((u) => ({ value: u, label: unitLabel(t, u) }))}
+        />
       </div>
       <div className="field-row">
         <Field label={t('crops.plants')} hint={t('crops.plantsHint')}>

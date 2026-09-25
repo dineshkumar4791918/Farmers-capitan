@@ -5,7 +5,19 @@ import type { PageProps } from '../App'
 import type { FullSnapshot, Snapshot } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
-import { CostBar, Field, Input, Money, NumberInput, Pill, RowBody, Select, Sheet, Tile } from '../components/ui'
+import {
+  ChoiceField,
+  CostBar,
+  Field,
+  Input,
+  Money,
+  NumberInput,
+  Pill,
+  RowBody,
+  Select,
+  Sheet,
+  Tile,
+} from '../components/ui'
 import { MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
 import { healthLogPath } from '../components/HealthFields'
 import { BirthSheet, MatingSheet } from '../components/BreedingSheets'
@@ -338,16 +350,15 @@ function ExitSheet({
               <NumberInput value={kg} onChange={(e) => setKg(e.target.value)} />
             </Field>
             {type === 'meat' ? (
-              <Field label={t('exit.basis')}>
-                <Select
-                  value={basis}
-                  onChange={(e) => setBasis(e.target.value as 'live' | 'carcass')}
-                  options={[
-                    { value: 'live', label: t('exit.liveBasis') },
-                    { value: 'carcass', label: t('exit.carcass') },
-                  ]}
-                />
-              </Field>
+              <ChoiceField
+                label={t('exit.basis')}
+                value={basis}
+                onChange={setBasis}
+                options={[
+                  { value: 'live', label: t('exit.liveBasis') },
+                  { value: 'carcass', label: t('exit.carcass') },
+                ]}
+              />
             ) : (
               <div />
             )}

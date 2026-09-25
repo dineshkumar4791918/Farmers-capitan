@@ -918,9 +918,26 @@ before works differently underneath.
   an export grid; the quota as a bar and the access-removed card; a dark welcome; the offline
   line above every screen while entries wait.
 
-**Not built, and why.** Swipe right to mark a pen fed: a gesture on a list row fights the
-page's own scroll on a phone, and a tap on the row opens the log already filled in, which is
-one more tap and no ambiguity. The Tamil strings the design added (`docs/design/ta.redesign.ts`
+**The gaps, closed (2026-09-25).** A second pass against the board, route by route: every
+two- and three-way question is a segment (session, weight method, live or carcass, health
+kind, invite role, pen or plot, acre or cent, language); the crop on the crop and grove forms
+is a picture; the owner's note is on Log too; every unsynced row on Animals and Crops carries
+Waiting, and Home's done rows say Waiting or Synced on a linked phone; a worker's animal rows
+say who added the animal where the owner's say what it earned; the first-day Home offers the
+demo; the growth curve editor is a full page with the sticky bar (7a,
+`src/pages/CurveForm.tsx`); each grade and calendar row of the crop type form is a card of its
+own (7c); the rest of the glyph set is drawn (`src/components/glyphs.tsx`); the board's own
+lines are on screen (the sell line on Home for an animal past its target, the closing margin
+under a break-even verdict, the sell window in the sale calculator, the weakest-first hint, the
+walkthrough's "one round"); and swipe right on a row of the round logs the same feed as last
+time in one gesture (`src/db/quickFeed.ts`), or opens the form for a pen never fed.
+
+**Not built, and why.** The Log stays a page rather than the board's bottom sheet: the feed
+form takes the keypad, and a sheet under a keypad was the fault of item 14. The verdicts keep
+the app's words (paying, costing, break-even) rather than the board's Sell / Hold, because the
+sell-signal item defined them and the Tamil carries them. "Contact the owner" on the
+access-removed card has nothing to open: the farm row carries no owner contact, and a removed
+worker cannot ask the server. The Tamil strings the design added (`docs/design/ta.redesign.ts`
 and the ones marked "native review pending" in `src/i18n/ta.ts`) still want a native reader.
 
 ### Deferred (not scheduled)

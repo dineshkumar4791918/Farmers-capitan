@@ -210,7 +210,7 @@ describe('FeedForm', () => {
   describe('duplicate prompt', () => {
     async function saveMorning() {
       renderForm({ s: snapshot({ feedLogs: [morningLog] }) })
-      await userEvent.selectOptions(screen.getByLabelText('Session'), 'morning')
+      await userEvent.click(screen.getByRole('radio', { name: 'Morning' })) // the session, as segments
       await userEvent.type(screen.getByLabelText('Quantity (kg)'), '6')
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       expect(screen.getByRole('alert')).toHaveTextContent('Already logged for this session: Maize 4 kg.')

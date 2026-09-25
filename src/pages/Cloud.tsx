@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import type { Snapshot } from '../calc/snapshot'
 import { Field, Input, PageHead, Pill } from '../components/ui'
 import { Members } from '../components/Members'
+import { Glyph } from '../components/glyphs'
 import { sendOtp, signOut, verifyOtp } from '../cloud/supabase'
 import type { CloudState } from '../hooks/useCloud'
 import { useToast } from '../hooks/useToast'
@@ -326,7 +327,7 @@ export default function Cloud({ s, cloud }: { s: Snapshot | null; cloud: CloudSt
                 disabled={busy || status.state === 'syncing'}
                 onClick={syncNow}
               >
-                {status.state === 'syncing' ? t('sync.syncing') : t('sync.syncNow')}
+                <Glyph name="refresh" /> {status.state === 'syncing' ? t('sync.syncing') : t('sync.syncNow')}
               </button>
               {!!status.pendingCount && status.state !== 'privilege' && (
                 <button

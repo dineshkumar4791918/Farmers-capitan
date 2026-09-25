@@ -33,6 +33,7 @@ const ROUTES = [
   '/more',
   '/more/settings',
   '/more/settings/schedule/new',
+  '/more/settings/curve/new',
   '/more/reports',
   '/more/pens',
   '/more/expenses',
@@ -134,13 +135,6 @@ const SHEETS: SheetCase[] = [
     open: async (page) => {
       await page.goto('/more')
       await page.getByRole('button', { name: 'Send feedback' }).click()
-    },
-  },
-  {
-    name: '/more/settings growth curve',
-    open: async (page) => {
-      await page.goto('/more/settings')
-      await page.getByRole('button', { name: 'New curve' }).click()
     },
   },
   {

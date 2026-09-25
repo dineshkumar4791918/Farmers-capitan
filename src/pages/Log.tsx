@@ -22,6 +22,7 @@ import { useSyncStatus } from '../sync/useSync'
 import { cropIcon, speciesIcon } from '../components/SpeciesIcon'
 import { IconTile } from '../components/SpeciesIcon'
 import type { Species } from '../db/types'
+import { OwnerNote } from '../components/NoteCard'
 
 type Pick = FeedTarget
 type Mode = 'feed' | 'output' | 'health' | 'today'
@@ -178,6 +179,7 @@ export default function Log({ s }: PageProps) {
   return (
     <div className="page stack">
       <PageHead title={t('log.title')} />
+      <OwnerNote farm={s.farm} />
       <Seg
         className="compact"
         value={mode}

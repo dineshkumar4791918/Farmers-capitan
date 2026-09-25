@@ -2345,3 +2345,67 @@ textarea.chip {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* An inline glyph beside text: a button's, a heading's. */
+.glyph {
+  display: inline-flex;
+  vertical-align: -0.2em;
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 2px;
+}
+.glyph svg {
+  width: 100%;
+  height: 100%;
+}
+.row-icon .glyph {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  vertical-align: 0;
+}
+/* The search box wears its glyph. */
+.search {
+  position: relative;
+}
+.search > .glyph {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search input {
+  padding-left: 40px;
+}
+/* One grade or one calendar row of the crop type form is a card of its own (docs/REDESIGN.md, 7c). */
+.crop-row,
+.crop-row:first-of-type {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+.crop-row .crop-row-head {
+  margin-bottom: var(--sp-2);
+}
+.crop-row .crop-row-head .section-label {
+  padding: 0;
+}
+.crop-row > .btn.ghost,
+.crop-row .crop-row-head .btn.ghost {
+  min-height: 32px;
+  padding: 0 var(--sp-2);
+  color: var(--red);
+}
+
+.section-label .swipe-hint {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  color: var(--muted-2);
+}

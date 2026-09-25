@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Sheet } from './ui'
 import { errorReportBody, readErrors } from '../lib/errorLog'
 import { mailtoUrl } from '../lib/feedback'
+import { Glyph } from './glyphs'
 import { useToast } from '../hooks/useToast'
 
 /**
@@ -57,8 +58,11 @@ export function ReportProblemRow() {
   return (
     <>
       <li>
-        <button type="button" className="row between grow linkish" onClick={() => setOpen(true)}>
-          <span className="title">{t('problem.report')}</span>
+        <button type="button" className="row grow linkish" onClick={() => setOpen(true)}>
+          <span className="row-icon">
+            <Glyph name="triangleAlert" />
+          </span>
+          <span className="title grow">{t('problem.report')}</span>
           <span className="meta">›</span>
         </button>
       </li>

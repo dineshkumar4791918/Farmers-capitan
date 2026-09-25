@@ -12,7 +12,7 @@ import { useBusy } from '../hooks/useBusy'
 import { money, num } from '../lib/format'
 import { OwnerOnly } from './OwnerOnly'
 import { DuplicatePrompt, SheetActions } from './sheets'
-import { Field, Input, NumberInput, Select } from './ui'
+import { ChoiceField, Field, Input, NumberInput, Select } from './ui'
 import { IconTile } from './SpeciesIcon'
 
 export interface FeedTarget {
@@ -234,19 +234,18 @@ export function FeedForm({
         {forCrop ? (
           <div />
         ) : (
-          <Field label={t('log.session')}>
-            <Select
-              value={session}
-              onChange={(e) => {
-                setSession(e.target.value as Session)
-                setDup(null)
-              }}
-              options={(['morning', 'noon', 'evening'] as Session[]).map((x) => ({
-                value: x,
-                label: t(`session.${x}`),
-              }))}
-            />
-          </Field>
+          <ChoiceField
+            label={t('log.session')}
+            value={session}
+            onChange={(x) => {
+              setSession(x)
+              setDup(null)
+            }}
+            options={(['morning', 'noon', 'evening'] as Session[]).map((x) => ({
+              value: x,
+              label: t(`session.${x}`),
+            }))}
+          />
         )}
         <Field label={t('common.date')}>
           <Input

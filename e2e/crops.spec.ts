@@ -106,7 +106,7 @@ test('the twelve built-in crops arrive with the farm, in Tamil, and a new one jo
 
   // It is on the planting form, named as the farmer named it.
   await page.goto('/crops/new')
-  await expect(page.locator('label.field', { hasText: 'Crop' }).first().locator('select')).toContainText('Betel')
+  await expect(page.locator('.field', { hasText: 'Crop' }).first()).toContainText('Betel') // a picture to tap
 })
 
 test('the groundnut season: cost per kg, break-even and profit', async ({ page }) => {
@@ -171,13 +171,13 @@ test('the same season reads in Tamil', async ({ page }) => {
 
   // The built-ins arrive in Tamil, so the planting form reads நிலக்கடலை and not Groundnut.
   await page.goto('/crops/new')
-  const picker = page.locator('label.field', { hasText: 'பயிர்' }).first().locator('select')
+  const picker = page.locator('.field', { hasText: 'பயிர்' }).first()
   await expect(picker).toContainText('நிலக்கடலை')
   // Only season crops can be planted in this item, so the coconut grove is not on the list.
   await expect(picker).not.toContainText('தென்னை')
 
   await page.getByLabel('பெயர்', { exact: true }).fill('நிலக்கடலை 2026')
-  await picker.selectOption({ label: 'நிலக்கடலை' })
+  await select(page, 'பயிர்', { label: 'நிலக்கடலை' })
   await fill(page, 'நடவு நாள்', PLANTED)
   await fill(page, 'நடவு பரப்பு', '2')
   await fill(page, /விதை மற்றும்/, '3500')

@@ -15,7 +15,8 @@ import {
 } from '../db/types'
 import { fromPaise, num } from '../lib/format'
 import { unitLabel } from '../lib/units'
-import { DateField, Field, NumberInput, Select, Sheet } from './ui'
+import { Glyph } from './glyphs'
+import { ChoiceField, DateField, Field, NumberInput, Select, Sheet } from './ui'
 import { useHealthLogForm, type HealthPrefill } from './HealthFields'
 import { toPaise } from '../lib/format'
 import { useToast } from '../hooks/useToast'
@@ -64,7 +65,7 @@ export function SheetActions({
       <div className="btn-row">
         {onDelete && (
           <button className="btn danger" disabled={busy} onClick={onDelete}>
-            {t('common.delete')}
+            <Glyph name="trash" /> {t('common.delete')}
           </button>
         )}
         <button className="btn" disabled={busy} onClick={onCancel}>
@@ -190,16 +191,15 @@ export function WeightSheet({
       {/* Half a row only when the sample size shares it: on an animal the right half was empty
           and "Weighing scale" still had to truncate. */}
       <div className={target.type === 'batch' ? 'field-row' : undefined}>
-        <Field label={t('log.method')}>
-          <Select
-            value={method}
-            onChange={(e) => setMethod(e.target.value as 'scale' | 'estimate')}
-            options={[
-              { value: 'scale', label: t('log.scale') },
-              { value: 'estimate', label: t('log.estimate') },
-            ]}
-          />
-        </Field>
+        <ChoiceField
+          label={t('log.method')}
+          value={method}
+          onChange={setMethod}
+          options={[
+            { value: 'scale', label: t('log.scale') },
+            { value: 'estimate', label: t('log.estimate') },
+          ]}
+        />
         {target.type === 'batch' && (
           <Field label={t('log.sampleSize')}>
             <NumberInput value={sample} onChange={(e) => setSample(e.target.value)} />

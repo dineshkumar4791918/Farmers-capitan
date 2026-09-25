@@ -87,16 +87,15 @@ export default function Settings({ s }: PageProps) {
         </Field>
       </OwnerOnly>
       <div className="field-row">
-        <Field label={t('settings.language')}>
-          <Select
-            value={language}
-            onChange={(e) => setLang(e.target.value as Language)}
-            options={[
-              { value: 'en', label: t('settings.english') },
-              { value: 'ta', label: t('settings.tamil') },
-            ]}
-          />
-        </Field>
+        <ChoiceField
+          label={t('settings.language')}
+          value={language}
+          onChange={(l: Language) => setLang(l)}
+          options={[
+            { value: 'en', label: t('settings.english') },
+            { value: 'ta', label: t('settings.tamil') },
+          ]}
+        />
         <OwnerOnly>
           <Field label={t('settings.currency')}>
             <Select

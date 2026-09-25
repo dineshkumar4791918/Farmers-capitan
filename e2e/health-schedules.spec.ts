@@ -38,7 +38,7 @@ test('Home lists the default schedule items and Done clears one', async ({ page 
   await page.waitForURL(/\/health\/animal\/[^/]+$/)
   const form = page.locator('.form-page')
   await expect(form.getByLabel('Medicine / vaccine')).toHaveValue('PPR')
-  await expect(form.getByLabel('Type')).toHaveValue('vaccine')
+  await expect(form.getByRole('radio', { name: 'Vaccine' })).toBeChecked() // the kind, as segments
   await expect(form.getByLabel(/^Repeat in/)).toHaveValue('365')
   await saveButton(form).click()
   await page.waitForURL(/\/$/)

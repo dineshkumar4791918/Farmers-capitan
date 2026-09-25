@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Glyph } from '../components/glyphs'
 import { useTranslation } from 'react-i18next'
 import type { PageProps } from '../App'
 import { PageHead } from '../components/ui'
@@ -61,7 +62,7 @@ export default function Backup({ s }: PageProps) {
         </div>
         <p className="muted small">{t('backup.hint')}</p>
         <button className="btn primary block big" disabled={busy} onClick={doExport}>
-          {t('backup.export')}
+          <Glyph name="download" /> {t('backup.export')}
         </button>
       </div>
       <div className="card">
@@ -69,7 +70,7 @@ export default function Backup({ s }: PageProps) {
           {t('backup.warning')}
         </p>
         <label className="btn block">
-          {t('backup.import')}
+          <Glyph name="upload" /> {t('backup.import')}
           <input
             type="file"
             accept="application/json,.json"

@@ -30,6 +30,12 @@ import { IconTile, SpeciesIcon, speciesIcon } from '../components/SpeciesIcon'
 import { OwnerNote } from '../components/NoteCard'
 import { useLogAuthor } from '../components/LogEditor'
 import { useSyncStatus } from '../sync/useSync'
+import { quickFeed } from '../db/quickFeed'
+import { db } from '../db/db'
+import { useToast } from '../hooks/useToast'
+import { SyncMark, useLinked } from '../components/SyncMark'
+import { DemoStart } from '../components/Demo'
+import { useRef } from 'react'
 
 /**
  * The morning screen (item 13), in the shape of the redesign (docs/REDESIGN.md). It answers, in
@@ -65,6 +71,17 @@ export default function Home({ s }: PageProps) {
   )
   const { label: who } = useLogAuthor()
   const sync = useSyncStatus()
+  const toast = useToast()
+  const linked = useLinked()
+  // Swipe right on a row still to feed: the same entry as last time, this session, in one
+  // gesture (docs/REDESIGN.md). A pen never fed opens the form instead. The threshold is well
+  // past what a scroll drifts sideways, and a swipe that ends short does nothing.
+  const touchX = useRef<number | null>(null)
+  const swipeFed = async (r: (typeof round.rows)[number]) => {
+    const kind = await quickFeed(db, s, { type: r.type, id: r.id }, session)
+    if (kind === 'log') toast(t('home.fedLogged', { name: r.name }))
+    else if (kind === 'nothing') openLog(r)
+  }
   // Days of feed left is everything bought minus everything fed, which the window cannot hold.
   // Streamed off the feed indexes instead, so answer 3 is right without loading the logs behind it.
   const totals = useFeedTotals(s)
@@ -167,6 +184,7 @@ export default function Home({ s }: PageProps) {
           </div>
           <div className="section-label">
             {t('home.todo')} ({todo.length})
+            {todo.length > 0 && <span className="swipe-hint"> · {t('home.swipeHint')}</span>}
           </div>
           {todo.length === 0 ? (
             <p className="muted small" style={{ margin: '4px var(--sp-4) var(--sp-3)' }}>
@@ -175,7 +193,18 @@ export default function Home({ s }: PageProps) {
           ) : (
             <ul className="list">
               {todo.map((r) => (
-                <li key={`${r.type}:${r.id}`} className="clickable">
+                <li
+                  key={`${r.type}:${r.id}`}
+                  className="clickable"
+                  onTouchStart={(e) => {
+                    touchX.current = e.touches[0].clientX
+                  }}
+                  onTouchEnd={(e) => {
+                    const x0 = touchX.current
+                    touchX.current = null
+                    if (x0 !== null && e.changedTouches[0].clientX - x0 > 70) void swipeFed(r)
+                  }}
+                >
                   <RowBody onClick={() => openLog(r)}>
                     {r.species ? (
                       <SpeciesIcon species={r.species} />
@@ -213,7 +242,7 @@ export default function Home({ s }: PageProps) {
                           {[by, timeOf(r.log?.updatedAt)].filter(Boolean).join(' · ') || r.sub}
                         </div>
                       </div>
-                      <span className="pill ok">{t('home.markFed')}</span>
+                      {linked ? <SyncMark row={r.log} always /> : <span className="pill ok">{t('home.markFed')}</span>}
                     </li>
                   )
                 })}
@@ -263,6 +292,15 @@ export default function Home({ s }: PageProps) {
               </div>
               <span className="muted">›</span>
             </Link>
+          )}
+          {/* Or look around a farm that already has a month in it (docs/REDESIGN.md, 6a). */}
+          {!s.farm.demo && (
+            <div>
+              <DemoStart />
+              <p className="muted small" style={{ margin: 'var(--sp-2) 0 0', textAlign: 'center' }}>
+                {t('onboard.demoHint')}
+              </p>
+            </div>
           )}
         </div>
       )}

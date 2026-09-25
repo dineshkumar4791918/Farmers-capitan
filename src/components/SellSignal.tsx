@@ -186,6 +186,11 @@ export function SellSignalCard({ s, animal, signal }: { s: Snapshot; animal: Ani
       >
         {text}
       </p>
+      {signal.verdict === 'breakeven' && signal.feedCostPerKg !== undefined && signal.rate && (
+        <p className="muted small" style={{ margin: '0 0 10px' }}>
+          {t('sell.marginClosing', { feed: money(signal.feedCostPerKg), rate: money(signal.rate.perKgLive) })}
+        </p>
+      )}
       <div className="muted small" style={{ marginBottom: 4 }}>
         {t('sell.window')}
       </div>

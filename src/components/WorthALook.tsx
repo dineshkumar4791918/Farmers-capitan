@@ -4,14 +4,15 @@ import { Link, useNavigate } from 'react-router-dom'
 import { moneyAlerts } from '../calc/decisions'
 import { layerYears } from '../calc/layers'
 import { dairyYears } from '../calc/dairy'
-import { num } from '../lib/format'
 import type { TargetSummary } from '../calc/summary'
 import { useFullSnapshot, useFullSummary } from '../hooks/useSnapshot'
 import { useDeferred } from '../hooks/useDeferred'
 import { useIsOwner } from '../sync/role'
 import { HomeMoney } from './MoneyToggle'
 import { OnTrackRow, useWatchBatches } from './OnTrack'
-import { CostingRow, useCostingLines } from './SellSignal'
+import { CostingRow, useCostingLines, useSellSignals } from './SellSignal'
+import { targetProgress } from '../calc/target'
+import { money as fmtMoney, num as numFmt } from '../lib/format'
 import { RowBody } from './ui'
 
 /**
@@ -43,6 +44,20 @@ export function WorthALook({ hidden }: { hidden: boolean }) {
   const f = useFullSummary(!!full)
   const batches = useWatchBatches(full ?? undefined, f)
   const costing = useCostingLines(full ?? undefined, f)
+  const signals = useSellSignals(full ?? undefined, f)
+  // An animal past its target weight with a rate to sell at (the board's own line, docs/REDESIGN.md).
+  const ready = useMemo(() => {
+    if (!full || !f || !owner) return []
+    return full.animals
+      .filter((a) => a.status === 'active' && a.targetWeightKg)
+      .map((a) => {
+        const sum = f.targets.get(`animal:${a.id}`)
+        const tp = sum ? targetProgress(a.targetWeightKg, sum.lastWeight, sum.adgKg) : undefined
+        const sig = signals.get(a.id)
+        return tp?.reached && sig?.rate ? { a, sig } : undefined
+      })
+      .filter((x): x is NonNullable<typeof x> => !!x)
+  }, [full, f, owner, signals])
   // Feed bought dearer this month, deaths piling up: the money that moved (Deferred: monthly money alerts).
   const alerts = useMemo(() => (full && owner ? moneyAlerts(full) : []), [full, owner])
   // A laying flock whose eggs are worth less than its feed (Deferred: the layers shape).
@@ -80,6 +95,7 @@ export function WorthALook({ hidden }: { hidden: boolean }) {
     !worst &&
     !best &&
     alerts.length === 0 &&
+    ready.length === 0 &&
     costingLayers.length === 0 &&
     dairy.length === 0
   )
@@ -106,6 +122,23 @@ export function WorthALook({ hidden }: { hidden: boolean }) {
       <ul className="list">
         {batches.map((x) => (
           <OnTrackRow key={x.b.id} {...x} />
+        ))}
+        {ready.map(({ a, sig }) => (
+          <li key={`ready:${a.id}`}>
+            <Link to={`/animals/${a.id}`} className="grow row between">
+              <span className="title">
+                {hidden || sig.valueOnHand === undefined
+                  ? t('sell.homeSignalNoMoney', { tag: a.tagNo, kg: numFmt(a.targetWeightKg ?? 0) })
+                  : t('sell.homeSignal', {
+                      tag: a.tagNo,
+                      kg: numFmt(a.targetWeightKg ?? 0),
+                      rate: fmtMoney(sig.rate!.perKgLive),
+                      value: fmtMoney(sig.valueOnHand),
+                    })}
+              </span>
+              <span className="muted">›</span>
+            </Link>
+          </li>
         ))}
         {money.map((line) => (
           <CostingRow key={line.species} line={line} />
@@ -134,7 +167,7 @@ export function WorthALook({ hidden }: { hidden: boolean }) {
           a.kind === 'feedPrice' ? (
             <li key={`price:${a.itemId}`}>
               <Link to="/feed" className="grow row between">
-                <span className="title neg">{t('home.feedPriceUp', { name: a.name, pct: num(a.pct, 0) })}</span>
+                <span className="title neg">{t('home.feedPriceUp', { name: a.name, pct: numFmt(a.pct, 0) })}</span>
                 <span className="muted">›</span>
               </Link>
             </li>

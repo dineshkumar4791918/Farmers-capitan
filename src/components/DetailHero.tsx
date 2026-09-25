@@ -2,6 +2,7 @@ import { useEffect, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { IconTile } from './SpeciesIcon'
+import { Glyph } from './glyphs'
 
 /**
  * The dark hero at the top of an animal, batch, crop or grove page (docs/REDESIGN.md): the way
@@ -54,7 +55,7 @@ export function DetailHero({
           {pill}
           {onEdit && (
             <button className="btn" style={{ minHeight: 40, padding: '6px 14px' }} onClick={onEdit}>
-              {t('common.edit')}
+              <Glyph name="pencil" /> {t('common.edit')}
             </button>
           )}
         </div>

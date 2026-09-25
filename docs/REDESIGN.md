@@ -1,7 +1,8 @@
 # Farmers Captain — redesign handoff
 
-> **Status (2026-09-24): applied.** Every route below is built on the feature branch; see
-> `docs/PRODUCT_PLAN.md` item 20 for what was built, what was not (swipe to mark fed) and
+> **Status (2026-09-25): applied, gaps closed.** Every route below is built and on main; see
+> `docs/PRODUCT_PLAN.md` item 20 for what was built, the second pass that closed the gaps, and
+> the three things left as they are (the Log as a page, the verdict words, Contact owner) and
 > why. The icons live in `public/icons`, the tokens in `src/styles.tokens.css`, the fonts in
 > `public/fonts` (self-hosted: the content policy allows nothing from another origin). The
 > Tamil strings the design added are in `src/i18n/ta.ts`, marked for a native review.

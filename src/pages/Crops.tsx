@@ -13,6 +13,7 @@ import { num } from '../lib/format'
 import { useIsOwner } from '../sync/role'
 import { CropIcon } from '../components/SpeciesIcon'
 import { OwnerNote } from '../components/NoteCard'
+import { SyncMark } from '../components/SyncMark'
 
 /**
  * Every season the farm has planted (item 15). Lifetime figures — what a season cost and what it
@@ -49,6 +50,7 @@ function CropsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
             <div className="title">
               {c.lot.name}
               {!c.active && <Pill tone="dim">{t('crops.ended')}</Pill>}
+              <SyncMark row={c.lot} />
             </div>
             <div className="meta split">
               <span className="meta-soft">
@@ -104,6 +106,7 @@ function CropsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
                       <div className="title">
                         {c.name}
                         {!c.active && <Pill tone="dim">{t('crops.felled')}</Pill>}
+                        <SyncMark row={c.target.row} />
                       </div>
                       <div className="meta split">
                         <span className="meta-soft">

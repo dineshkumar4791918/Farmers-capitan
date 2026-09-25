@@ -19,6 +19,10 @@ moves the Unreleased section under a new version and tags it.
   Appearance or following the phone.
 - **A note for the workers.** An owner writes it under Settings; it shows at
   the top of Home and the list pages on every worker's phone.
+- Swipe right on a pen in Home's round to log the same feed as last time in
+  one gesture. Every two- or three-way question on a form is a segment, the
+  crop on a planting form is a picture, the growth curve editor is a page,
+  and unsynced rows on the lists say Waiting.
 - **Crops.** A farm now says what it keeps — animals, crops, or both — and the
   app becomes that farm. A farm of crops has Crops where Animals was and Inputs
   where Feed was, no morning and evening pills, no pens, no growth curves and

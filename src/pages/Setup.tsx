@@ -56,20 +56,18 @@ export default function Setup({ onBack }: { onBack: () => void }) {
         <Field label={t('setup.farmName')}>
           <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </Field>
-        <Field label={t('setup.language')}>
-          <Select
-            value={language}
-            onChange={(e) => {
-              const l = e.target.value as Language
-              setLang(l)
-              setLanguage(l)
-            }}
-            options={[
-              { value: 'en', label: t('settings.english') },
-              { value: 'ta', label: t('settings.tamil') },
-            ]}
-          />
-        </Field>
+        <ChoiceField
+          label={t('setup.language')}
+          value={language}
+          onChange={(l: Language) => {
+            setLang(l)
+            setLanguage(l)
+          }}
+          options={[
+            { value: 'en', label: t('settings.english') },
+            { value: 'ta', label: t('settings.tamil') },
+          ]}
+        />
         <ChoiceField
           label={t('crops.keeps')}
           hint={t('crops.keepsHint')}

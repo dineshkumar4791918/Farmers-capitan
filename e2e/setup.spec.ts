@@ -118,7 +118,7 @@ test('a brand-new phone is asked for a language before anything else, and only o
   // has a way back that is on the path the farmer is already walking.
   await page.getByRole('button', { name: START_MINE_TA }).click()
   await expect(page.getByRole('heading', { name: SETUP_TA })).toBeVisible()
-  await expect(page.locator('label.field', { hasText: 'மொழி' }).locator('select')).toHaveValue('ta')
+  await expect(page.locator('.field', { hasText: 'மொழி' }).locator('input[type=radio][value=ta]')).toBeChecked()
 
   await page.reload()
   await expect(page.locator('.welcome').getByRole('button', { name: START_MINE_TA })).toBeVisible()

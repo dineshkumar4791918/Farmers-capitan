@@ -133,6 +133,8 @@ export const en = {
     startFeedSub: 'What you feed, and what you buy',
     noteFrom: 'Note from the owner',
     feedStock: 'Feed stock',
+    swipeHint: 'swipe → fed',
+    fedLogged: '{{name}}: fed, same as last time',
     syncWaiting_one: '{{count}} waiting',
     syncWaiting_other: '{{count}} waiting',
   },
@@ -678,6 +680,10 @@ export const en = {
     costingSheep_other: '{{count}} sheep costing more than they gain',
     homeNoRate: 'Set the goat market rate to see which goats to sell.',
     homeStale: 'Goat market rate is {{days}} days old.',
+    // The board's own lines (docs/REDESIGN.md).
+    homeSignal: '{{tag}} crossed {{kg}} kg · time to sell · {{rate}}/kg · ≈ {{value}}',
+    homeSignalNoMoney: '{{tag}} crossed {{kg}} kg · time to sell',
+    marginClosing: 'Every extra kilo now costs {{feed}} in feed and earns {{rate}}. The gap is closing.',
   },
   breakeven: {
     title: 'Cost per kilo',
@@ -718,6 +724,7 @@ export const en = {
       'Weight = birds × last average weight ({{kg}} kg); price = weight × the rate from the sale calculator. Both can be changed.',
     prefillNoRate:
       'Weight = birds × last average weight ({{kg}} kg). Enter a rate in the sale calculator to pre-fill the price too.',
+    sellWindow: 'Breaks even at {{be}}/kg. At {{rate}} a 2 kg bird returns {{margin}}. Sell around day {{day}}.',
   },
   onboard: {
     c1Title: 'Put crops on plots',
@@ -740,7 +747,7 @@ export const en = {
     s2Title: 'Animals or batches',
     s2Body:
       'Goats, sheep and cows get a tag each, so you see profit per animal. Chickens, ducks and quail go in a batch: one name, one count, with deaths and sales entered as numbers.',
-    s3Title: 'Log feed in three taps',
+    s3Title: 'Log feed in one round',
     s3Body:
       "Morning and evening, open Log, tap the pen, tap Save. Three taps. 'Same as last time' fills in yesterday's amounts. Feed is the biggest cost, so this is what makes the profit numbers right.",
     s4Title: 'Your data lives on this phone',
@@ -842,7 +849,6 @@ export const en = {
     left: 'Farm removed from this phone.',
     revokedTitle: 'No access to this farm',
     revokedClear: 'Clear this phone',
-    contactOwner: 'Contact the owner',
     offlineBanner_one: 'You are offline. {{count}} entry is kept on this phone and syncs when the connection is back.',
     offlineBanner_other:
       'You are offline. {{count}} entries are kept on this phone and sync when the connection is back.',
@@ -996,7 +1002,7 @@ export const en = {
     grade: 'Sold as',
     tagPalm: 'Tag a tree',
     taggedPalms: 'Tagged trees',
-    taggedHint: 'Optional. Tag the trees you want to watch; the rest are counted in the grove.',
+    taggedHint: 'Optional. Tag the trees you want to watch. Weakest first; the bottom quarter is marked to replace.',
     noTagged: 'No trees tagged. The grove is counted as a whole.',
     palmTag: 'Tree no.',
     variety: 'Variety',
@@ -1067,6 +1073,8 @@ export const en = {
     plantsAdded: 'Plants added',
     replantCost: 'Cost of the plants',
     plantsCount: '{{n}} plants',
+    gradeN: 'Grade {{n}}',
+    rowN: 'Row {{n}}',
     plantsShort: 'Plants',
     addedSoFar: 'added',
     endSeason: 'End season',

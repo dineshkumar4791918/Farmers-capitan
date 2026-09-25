@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PageProps } from '../App'
-import { Empty, Field, Input, NumberInput, PageHead, RowBody, Select, Sheet } from '../components/ui'
+import { ChoiceField, Empty, Field, Input, NumberInput, PageHead, RowBody, Sheet } from '../components/ui'
 import { db } from '../db/db'
 import { deletePen, savePen } from '../db/pens'
 import { AREA_UNITS, isCropLot, keepsAnimals, keepsCrops, type AreaUnit, type Pen, type PenKind } from '../db/types'
@@ -125,16 +125,15 @@ export default function Pens({ s }: PageProps) {
           />
         </Field>
         {both && (
-          <Field label={t('pens.kind')}>
-            <Select
-              value={editing}
-              onChange={(e) => setEdit({ ...edit, kind: e.target.value as PenKind })}
-              options={[
-                { value: 'pen', label: t('pens.pen') },
-                { value: 'plot', label: t('pens.plot') },
-              ]}
-            />
-          </Field>
+          <ChoiceField
+            label={t('pens.kind')}
+            value={editing}
+            onChange={(k: PenKind) => setEdit({ ...edit, kind: k })}
+            options={[
+              { value: 'pen', label: t('pens.pen') },
+              { value: 'plot', label: t('pens.plot') },
+            ]}
+          />
         )}
         {editing === 'plot' && (
           <div className="field-row">
@@ -144,13 +143,12 @@ export default function Pens({ s }: PageProps) {
                 onChange={(e) => setEdit({ ...edit, area: parseFloat(e.target.value) })}
               />
             </Field>
-            <Field label={t('crops.areaUnit')}>
-              <Select
-                value={edit?.areaUnit ?? 'acre'}
-                onChange={(e) => setEdit({ ...edit, areaUnit: e.target.value as AreaUnit })}
-                options={AREA_UNITS.map((u) => ({ value: u, label: unitLabel(t, u) }))}
-              />
-            </Field>
+            <ChoiceField
+              label={t('crops.areaUnit')}
+              value={edit?.areaUnit ?? 'acre'}
+              onChange={(u: AreaUnit) => setEdit({ ...edit, areaUnit: u })}
+              options={AREA_UNITS.map((u) => ({ value: u, label: unitLabel(t, u) }))}
+            />
           </div>
         )}
         <div className="btn-row">

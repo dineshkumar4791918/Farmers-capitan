@@ -1,5 +1,16 @@
 // Item 7, worker guards: a phone linked as a worker sees pens read-only and only the language in Settings.
-import { addPen, asWorker, bodyText, expect, noHorizontalOverflow, readFarm, setupFarm, sheet, test } from './helpers'
+import {
+  addPen,
+  asWorker,
+  bodyText,
+  expect,
+  noHorizontalOverflow,
+  readFarm,
+  setupFarm,
+  sheet,
+  test,
+  select,
+} from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await setupFarm(page, 'Hill farm')
@@ -38,12 +49,12 @@ test('a worker sees only the language in Settings, and Save changes nothing else
   await expect(page.locator('h1')).toHaveText('Settings')
   await expect(page.getByText('Only the owner can change the farm name, currency and rates.')).toBeVisible()
   // The language, and light or dark: the two things that are this phone's, not the farm's.
-  await expect(page.locator('label.field > span')).toHaveText(['Language', 'Appearance'])
-  await expect(page.locator('input')).toHaveCount(0)
+  await expect(page.locator('.field > span')).toHaveText(['Language', 'Appearance'])
+  await expect(page.locator('input:not([type=radio])')).toHaveCount(0) // the language is two radios
   await expect(page.locator('h2')).toHaveCount(0) // no Species weights, Market rates, Growth curves or Health schedules cards
   await expect(page.locator('.sched-card, .card')).toHaveCount(0)
 
-  await page.locator('label.field select').first().selectOption('ta')
+  await select(page, 'Language', 'ta')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.locator('.toast')).toBeVisible()
   const farm = await readFarm(page)

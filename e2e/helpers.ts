@@ -161,8 +161,8 @@ export async function addPlot(page: Page, name: string, acres?: string): Promise
   if (!page.url().endsWith('/more/pens')) await page.goto('/more/pens')
   await page.getByRole('button', { name: /^(Add (plot|pen)|(நிலம்|கொட்டகை) சேர்)$/ }).click()
   await fill(sheet(page), /Plot name|Pen name|நிலத்தின் பெயர்|கொட்டகை பெயர்/, name)
-  const kind = sheet(page).locator('label.field', { hasText: /Kind|வகை/ })
-  if (await kind.count()) await kind.locator('select').selectOption('plot')
+  const kind = sheet(page).locator('.field', { hasText: /Kind|வகை/ })
+  if (await kind.count()) await select(sheet(page), /Kind|வகை/, 'plot')
   if (acres) await fill(sheet(page), /^(Area|பரப்பு)$/, acres)
   await sheet(page)
     .getByRole('button', { name: /^(Save|சேமி)$/, exact: true })
@@ -379,7 +379,7 @@ export async function openBatch(page: Page, name: string): Promise<void> {
 /** Settings: picks the farm language and saves. */
 export async function setLanguage(page: Page, lang: 'en' | 'ta'): Promise<void> {
   await page.goto('/more/settings')
-  await page.locator('label.field select').first().selectOption(lang) // the language select is the first select in either language
+  await select(page, /Language|மொழி/, lang) // two segments, English and தமிழ், in either language
   await page.locator('button.primary').first().click()
   await expect(page.locator('.toast')).toBeVisible()
 }

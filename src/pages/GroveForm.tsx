@@ -5,10 +5,11 @@ import type { PageProps } from '../App'
 import { db } from '../db/db'
 import { saveGrove } from '../db/batches'
 import { cropTypeName } from '../calc/crop'
+import { cropIcon } from '../components/SpeciesIcon'
 import { plotsOf } from '../calc/plots'
 import { AREA_UNITS, type AreaUnit, type Batch } from '../db/types'
 import { unitLabel } from '../lib/units'
-import { DateField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
+import { ChoiceField, DateField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from '../components/OwnerOnly'
 import { ensureFodderFeedItem } from '../db/fodder'
@@ -85,18 +86,16 @@ export default function GroveForm({ s }: PageProps) {
           placeholder={t('crops.groveNameEg')}
         />
       </Field>
-      <div className="field-row">
-        <Field label={t('crops.cropType')} hint={standing.length === 0 ? t('crops.standingOnly') : undefined}>
-          <Select
-            value={v.cropTypeId ?? ''}
-            onChange={(e) => set('cropTypeId', e.target.value)}
-            options={standing.map((c) => ({ value: c.id, label: cropTypeName(c, s.farm.language) }))}
-          />
-        </Field>
-        <Field label={t('crops.palmCount')}>
-          <NumberInput step="1" value={count} onChange={(e) => setCount(e.target.value)} />
-        </Field>
-      </div>
+      <ChoiceField
+        label={t('crops.cropType')}
+        hint={standing.length === 0 ? t('crops.standingOnly') : undefined}
+        value={v.cropTypeId ?? ''}
+        onChange={(id) => set('cropTypeId', id)}
+        options={standing.map((c) => ({ value: c.id, label: cropTypeName(c, s.farm.language), icon: cropIcon(c) }))}
+      />
+      <Field label={t('crops.palmCount')}>
+        <NumberInput step="1" value={count} onChange={(e) => setCount(e.target.value)} />
+      </Field>
       <div className="field-row">
         <Field label={t('crops.planted')}>
           <DateField value={v.entryDate ?? ''} max={s.today} onChange={(e) => set('entryDate', e.target.value)} />
@@ -111,13 +110,12 @@ export default function GroveForm({ s }: PageProps) {
         <Field label={t('crops.areaPlanted')} hint={t('crops.groveAreaHint')}>
           <NumberInput value={area} onChange={(e) => setArea(e.target.value)} />
         </Field>
-        <Field label={t('crops.areaUnit')}>
-          <Select
-            value={v.areaUnit ?? 'acre'}
-            onChange={(e) => set('areaUnit', e.target.value as AreaUnit)}
-            options={AREA_UNITS.map((u) => ({ value: u, label: unitLabel(t, u) }))}
-          />
-        </Field>
+        <ChoiceField
+          label={t('crops.areaUnit')}
+          value={v.areaUnit ?? 'acre'}
+          onChange={(u: AreaUnit) => set('areaUnit', u)}
+          options={AREA_UNITS.map((u) => ({ value: u, label: unitLabel(t, u) }))}
+        />
       </div>
       <Field label={t('crops.plot')} hint={plots.length === 0 ? t('pens.plotsEmpty') : undefined}>
         <Select

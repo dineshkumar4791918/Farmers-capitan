@@ -9,7 +9,7 @@ import { useBusy } from '../hooks/useBusy'
 import { useToast } from '../hooks/useToast'
 import { dateShort, fromPaise, toPaise } from '../lib/format'
 import { OwnerOnly } from './OwnerOnly'
-import { DateField, Field, Input, NumberInput, Select } from './ui'
+import { ChoiceField, DateField, Field, Input, NumberInput, Select } from './ui'
 
 /** What Home's "Done", a Health plan "Log" and the Log screen's Health tab carry into the form. */
 export interface HealthPrefill {
@@ -89,18 +89,15 @@ export function useHealthLogForm({
 
   const fields = (
     <>
-      <div className="field-row">
-        <Field label={t('health.type')}>
-          <Select
-            value={type}
-            onChange={(e) => setType(e.target.value as HealthLog['type'])}
-            options={HEALTH_TYPES.map((x) => ({ value: x, label: t(`health.${x}`) }))}
-          />
-        </Field>
-        <Field label={t('common.date')}>
-          <DateField value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
-        </Field>
-      </div>
+      <ChoiceField
+        label={t('health.type')}
+        value={type}
+        onChange={setType}
+        options={HEALTH_TYPES.map((x) => ({ value: x, label: t(`health.${x}`) }))}
+      />
+      <Field label={t('common.date')}>
+        <DateField value={date} max={s.today} onChange={(e) => setDate(e.target.value)} />
+      </Field>
       <Field label={t('health.name')}>
         <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder={t('health.nameEg')} />
       </Field>

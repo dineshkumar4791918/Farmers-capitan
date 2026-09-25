@@ -181,6 +181,12 @@ export default function CropTypeForm({ s }: PageProps) {
       </p>
       {grades.map((g, i) => (
         <div key={g.id} className="crop-row">
+          <div className="row between crop-row-head">
+            <span className="section-label">{t('crops.gradeN', { n: i + 1 })}</span>
+            <button className="btn ghost" onClick={() => setGrades((list) => list.filter((_, k) => k !== i))}>
+              {t('crops.removeRow')}
+            </button>
+          </div>
           <div className="field-row">
             <Field label={t('crops.gradeName')}>
               <Input value={g.name} onChange={(e) => setGrade(i, { name: e.target.value })} />
@@ -215,9 +221,6 @@ export default function CropTypeForm({ s }: PageProps) {
               <div />
             )}
           </div>
-          <button className="btn ghost" onClick={() => setGrades((list) => list.filter((_, k) => k !== i))}>
-            {t('crops.removeRow')}
-          </button>
         </div>
       ))}
       <button className="btn block" style={{ marginBottom: 12 }} onClick={addGrade}>
@@ -230,6 +233,12 @@ export default function CropTypeForm({ s }: PageProps) {
       </p>
       {rows.map((r, i) => (
         <div key={r.id} className="crop-row">
+          <div className="row between crop-row-head">
+            <span className="section-label">{t('crops.rowN', { n: i + 1 })}</span>
+            <button className="btn ghost" onClick={() => setRows((list) => list.filter((_, k) => k !== i))}>
+              {t('crops.removeRow')}
+            </button>
+          </div>
           <div className="field-row">
             <Field label={t('crops.rowWhat')}>
               <Select
@@ -270,9 +279,6 @@ export default function CropTypeForm({ s }: PageProps) {
               />
             </Field>
           </div>
-          <button className="btn ghost" onClick={() => setRows((list) => list.filter((_, k) => k !== i))}>
-            {t('crops.removeRow')}
-          </button>
         </div>
       ))}
       <button className="btn block" style={{ marginBottom: 12 }} onClick={addRow}>

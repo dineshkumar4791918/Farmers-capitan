@@ -52,6 +52,7 @@ const FeedItemForm = lazy(() => import('./pages/FeedItemForm'))
 const ExpenseForm = lazy(() => import('./pages/ExpenseForm'))
 const ScheduleForm = lazy(() => import('./pages/ScheduleForm'))
 const HealthForm = lazy(() => import('./pages/HealthForm'))
+const CurveForm = lazy(() => import('./pages/CurveForm'))
 
 /**
  * What every screen gets: the herd whole and the recent weeks of logs (src/db/loaders.ts).
@@ -152,7 +153,7 @@ export default function App() {
   const hideTabs =
     /^\/(animals|batches|crops|palms)\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
     /^\/crops\/grove\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
-    /^\/(feed\/(ration|item)|more\/expenses|more\/settings\/(schedule|crop))\/[^/]+$/.test(loc.pathname) ||
+    /^\/(feed\/(ration|item)|more\/expenses|more\/settings\/(schedule|crop|curve))\/[^/]+$/.test(loc.pathname) ||
     /^\/health\/[^/]+\/[^/]+$/.test(loc.pathname)
   return (
     <div className="shell">
@@ -335,6 +336,16 @@ export default function App() {
                 <Suspense fallback={null}>
                   <ScheduleForm {...p} />
                 </Suspense>
+              }
+            />
+            <Route
+              path="/more/settings/curve/:id"
+              element={
+                <OwnerOnly fallback={<Navigate to="/more/settings" replace />}>
+                  <Suspense fallback={null}>
+                    <CurveForm {...p} />
+                  </Suspense>
+                </OwnerOnly>
               }
             />
             <Route

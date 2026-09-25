@@ -6,6 +6,7 @@ import { feedbackBody, mailtoUrl, whatsappUrl } from '../lib/feedback'
 import { Sheet } from './ui'
 import { requestWalkthrough } from './Walkthrough'
 import { ReportProblemRow } from './ReportProblem'
+import { Glyph } from './glyphs'
 
 /** Extra rows for the More list: feedback, the guide, and privacy. Rendered inside the same <ul>. */
 export function MoreExtras({ s }: { s: Snapshot }) {
@@ -29,21 +30,30 @@ export function MoreExtras({ s }: { s: Snapshot }) {
   return (
     <>
       <li>
-        <button type="button" className="row between grow linkish" onClick={() => setOpen(true)}>
-          <span className="title">{t('onboard.feedback')}</span>
+        <button type="button" className="row grow linkish" onClick={() => setOpen(true)}>
+          <span className="row-icon">
+            <Glyph name="messageCircle" />
+          </span>
+          <span className="title grow">{t('onboard.feedback')}</span>
           <span className="meta">›</span>
         </button>
       </li>
       <ReportProblemRow />
       <li>
-        <button type="button" className="row between grow linkish" onClick={requestWalkthrough}>
-          <span className="title">{t('onboard.guideAgain')}</span>
+        <button type="button" className="row grow linkish" onClick={requestWalkthrough}>
+          <span className="row-icon">
+            <Glyph name="bookOpen" />
+          </span>
+          <span className="title grow">{t('onboard.guideAgain')}</span>
           <span className="meta">›</span>
         </button>
       </li>
       <li>
-        <Link to="/more/privacy" className="row between grow">
-          <span className="title">{t('onboard.privacy')}</span>
+        <Link to="/more/privacy" className="row grow">
+          <span className="row-icon">
+            <Glyph name="shieldCheck" />
+          </span>
+          <span className="title grow">{t('onboard.privacy')}</span>
           <span className="meta">›</span>
         </Link>
       </li>

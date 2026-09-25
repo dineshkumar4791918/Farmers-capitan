@@ -16,6 +16,9 @@ import { money, num } from '../lib/format'
 import { useIsOwner } from '../sync/role'
 import { IconTile, speciesIcon } from '../components/SpeciesIcon'
 import { OwnerNote } from '../components/NoteCard'
+import { Glyph } from '../components/glyphs'
+import { SyncMark } from '../components/SyncMark'
+import { useLogAuthor } from '../components/LogEditor'
 
 type SortKey = 'name' | 'verdict' | 'value'
 
@@ -39,6 +42,8 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const setSort = (k: SortKey) => setParams(k === 'name' ? {} : { sort: k }, { replace: true })
   const signals = useSellSignals(s, f)
   const isOwner = useIsOwner()
+  // A worker's rows say who added the animal where the owner's say what it earned (docs/REDESIGN.md).
+  const { label: who } = useLogAuthor()
 
   const rows = useMemo(() => {
     const list =
@@ -99,13 +104,16 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
       />
       {anyOfKind && (
         <>
-          <input
-            className="chip"
-            style={{ width: '100%', minHeight: 44, borderRadius: 'var(--r-md)' }}
-            placeholder={t('common.search')}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
+          <div className="search">
+            <Glyph name="search" />
+            <input
+              className="chip"
+              style={{ width: '100%', minHeight: 44, borderRadius: 'var(--r-md)' }}
+              placeholder={t('common.search')}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </div>
           {/* The pens and the exited toggle share one scrolling row: every row saved above the
               list is another animal visible on a 360x640 screen. */}
           <div className="chips">
@@ -219,6 +227,7 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
                         <span className="pill warn">{t('breeding.pregnant')}</span>
                       )}
                       {sig && isOwner && <VerdictPill verdict={sig.verdict} />}
+                      <SyncMark row={row} />
                     </div>
                     <div className="meta split">
                       <span className="meta-soft">
@@ -245,6 +254,7 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
                       </span>
                     </div>
                   </div>
+                  {!isOwner && who(row) && <div className="meta">{who(row)}</div>}
                   {isOwner && (
                     <div className="amt">
                       {sort === 'value' && mode === 'animal' ? (

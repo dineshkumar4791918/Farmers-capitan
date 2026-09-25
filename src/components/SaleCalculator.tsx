@@ -288,6 +288,16 @@ export function SaleCalculatorSheet({
           )}
         </tbody>
       </table>
+      {later && paise > 0 && later.f.breakEvenPerKg !== undefined && projection && (
+        <p className="muted small" style={{ margin: '8px 0 0' }}>
+          {t('breakeven.sellWindow', {
+            be: money(later.f.breakEvenPerKg, { decimals: 2 }),
+            rate: money(paise),
+            margin: money((paise - later.f.breakEvenPerKg) * 2, { sign: true }),
+            day: projection.saleDay,
+          })}
+        </p>
+      )}
       <p className="hint">{t('breakeven.calcHint')}</p>
       <div className="btn-row">
         <button className="btn" onClick={onClose}>

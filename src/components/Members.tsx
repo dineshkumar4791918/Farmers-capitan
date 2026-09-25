@@ -4,9 +4,10 @@ import type { Role } from '../db/types'
 import { RPC, type FarmMembers } from '../sync/contract'
 import type { SyncApi } from '../sync/engine'
 import { useToast } from '../hooks/useToast'
-import { Field, Input, Pill, Select } from './ui'
+import { ChoiceField, Field, Input, Pill } from './ui'
 import { setMembers } from '../sync/members'
 import { useBusy } from '../hooks/useBusy'
+import { Glyph } from './glyphs'
 
 /** Owner only: members and pending invites of the farm, invite by email with a role, cancel an invite, remove a member. */
 export function Members({ farmId, api, selfId }: { farmId: string; api: SyncApi; selfId: string }) {
@@ -57,7 +58,9 @@ export function Members({ farmId, api, selfId }: { farmId: string; api: SyncApi;
 
   return (
     <div className="card">
-      <h2>{t('sync.members')}</h2>
+      <h2>
+        <Glyph name="users" /> {t('sync.members')}
+      </h2>
       <p className="muted small" style={{ marginTop: 0 }}>
         {t('sync.workerHint')}
       </p>
@@ -103,21 +106,18 @@ export function Members({ farmId, api, selfId }: { farmId: string; api: SyncApi;
           ))}
         </ul>
       )}
-      <div className="field-row">
-        <Field label={t('sync.inviteEmail')}>
-          <Input type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </Field>
-        <Field label={t('sync.inviteRole')}>
-          <Select
-            value={role}
-            onChange={(e) => setRole(e.target.value as Role)}
-            options={[
-              { value: 'worker', label: t('sync.worker') },
-              { value: 'owner', label: t('sync.owner') },
-            ]}
-          />
-        </Field>
-      </div>
+      <Field label={t('sync.inviteEmail')}>
+        <Input type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </Field>
+      <ChoiceField
+        label={t('sync.inviteRole')}
+        value={role}
+        onChange={setRole}
+        options={[
+          { value: 'worker', label: t('sync.worker') },
+          { value: 'owner', label: t('sync.owner') },
+        ]}
+      />
       <button className="btn primary block" disabled={busy || !/.+@.+\..+/.test(email)} onClick={invite}>
         {t('sync.invite')}
       </button>

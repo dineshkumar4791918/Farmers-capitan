@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { dateDisplay, money } from '../lib/format'
 import type { Keeps } from '../db/types'
 import { sheetGeometry, type SheetGeometry } from '../lib/viewport'
+import { Glyph } from './glyphs'
 
 /**
  * Icons a page header action can use. Same inline-SVG style as the tab bar: a 24-box
@@ -221,7 +222,7 @@ export function PhotoField({
         />
         {src && <img className="thumb" src={src} alt="" />}
         <button type="button" className="btn" disabled={busy} onClick={() => ref.current?.click()}>
-          {t('common.addPhoto')}
+          <Glyph name="camera" /> {t('common.addPhoto')}
         </button>
         {src && (
           <button type="button" className="btn ghost" onClick={onClear}>
