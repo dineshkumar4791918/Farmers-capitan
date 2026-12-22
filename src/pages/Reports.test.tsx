@@ -113,6 +113,7 @@ test('the money file lists what products sold for and what was paid for them, by
         inputCosts: { milk: 42000, labour: 19000 },
       }),
       log({ id: 'sold', type: 'sold', date: '2026-09-12', qty: 5, pricePerUnit: 38000 }),
+      log({ id: 'unpriced', type: 'sold', date: '2026-09-13', qty: 2 }),
     ],
   })
   fireEvent.click(screen.getByRole('button', { name: 'Money and health' }))
@@ -122,6 +123,7 @@ test('the money file lists what products sold for and what was paid for them, by
     '2026-09-10,product,bought,Paneer,Neighbour 10 litre,420,',
     '2026-09-10,product,cost,Paneer,Labour,190,',
     '2026-09-12,product,sold,Paneer,5 kg,1900,',
+    '2026-09-13,product,sold,Paneer,2 kg,,', // no price entered: no figure, not a 0
   ])
 })
 
@@ -142,4 +144,20 @@ test('an animal that lost weight has a negative number for its gain in the file,
   const text = await vi.mocked(shareOrDownload).mock.calls[0][0].text()
   const [head, row] = text.split('\r\n').map((line) => line.split(','))
   expect(row[head.indexOf('adg_kg')]).toBe('-0.2')
+})
+
+test('the feed per kilo gained is a number in the file, with no comma in a large one', async () => {
+  vi.mocked(shareOrDownload).mockClear()
+  const on = { farmId: FARM.id, targetType: 'animal' as const, targetId: GOAT.id }
+  show(false, {
+    weightLogs: [
+      { ...on, id: 'w1', date: '2026-07-11', weightKg: 22, method: 'scale' },
+      { ...on, id: 'w2', date: '2026-07-21', weightKg: 24, method: 'scale' },
+    ],
+    feedLogs: [{ ...on, id: 'fed', date: '2026-07-15', session: 'morning', feedItemId: 'feed-maize', qty: 2500 }],
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Animals and batches' }))
+  await waitFor(() => expect(shareOrDownload).toHaveBeenCalled())
+  const text = await vi.mocked(shareOrDownload).mock.calls[0][0].text()
+  expect(text).toContain(',0.2,1250,')
 })

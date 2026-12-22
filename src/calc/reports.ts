@@ -43,8 +43,8 @@ export interface ProductCashRow {
   name: string
   /** How much was sold or bought, and who from, or what the money was for. */
   detail: string
-  /** Paise in for 'sold', out for the others. */
-  amount: number
+  /** Paise in for 'sold', out for the others. Absent for a sale with no price: not known, not 0. */
+  amount?: number
 }
 
 /**
@@ -58,7 +58,8 @@ export function productCash(s: Snapshot): ProductCashRow[] {
     const { name, unit } = products.get(log.productId)!
     const { date } = log
     if (log.type === 'sold') {
-      out.push({ date, kind: 'sold', name, detail: `${log.qty} ${unit}`, amount: log.qty * (log.pricePerUnit ?? 0) })
+      const amount = log.pricePerUnit === undefined ? undefined : log.qty * log.pricePerUnit
+      out.push({ date, kind: 'sold', name, detail: `${log.qty} ${unit}`, amount })
     } else if (log.type === 'made') {
       for (const i of log.inputs ?? []) {
         const amount = log.inputCosts?.[i.id] ?? 0
@@ -92,7 +93,7 @@ export function monthlyCashFlow(s: Snapshot, months: string[]): MonthRow[] {
   for (const o of s.outputLogs) if (o.disposition === 'sold') add(o.date, 'revenue', o.qty * (o.pricePerUnit ?? 0))
   for (const p of s.feedPurchases) add(p.date, 'cost', p.totalCost)
   for (const h of s.healthLogs) add(h.date, 'cost', h.cost ?? 0)
-  for (const p of productCash(s)) add(p.date, p.kind === 'sold' ? 'revenue' : 'cost', p.amount)
+  for (const p of productCash(s)) add(p.date, p.kind === 'sold' ? 'revenue' : 'cost', p.amount ?? 0)
   for (const e of s.expenses) {
     const total = inclusiveDays(e.periodStart, e.periodEnd)
     if (total <= 0) continue

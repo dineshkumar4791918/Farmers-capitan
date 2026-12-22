@@ -142,7 +142,7 @@ function ReportsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           r.lastWeight?.kg,
           // A number, not a text: it is below zero for an animal that lost weight.
           r.adgKg !== undefined ? Math.round(r.adgKg * 1000) / 1000 : '',
-          r.fcr !== undefined ? num(r.fcr, 2) : '',
+          r.fcr !== undefined ? Math.round(r.fcr * 100) / 100 : '',
           rupees(r.profitBefore),
           rupees(r.profitAfter),
         ]

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { lastMonths, monthEnd, monthlyCashFlow, productCash } from './reports'
 import type { Snapshot } from './snapshot'
 import { DEFAULT_SPECIES_WEIGHTS } from '../db/types'
-import { toCsv } from '../lib/csv'
+import { rupees, toCsv } from '../lib/csv'
 
 const farmId = 'f1'
 function snap(over: Partial<Snapshot> = {}): Snapshot {
@@ -154,6 +154,17 @@ describe('what products move in cash', () => {
       { date: '2026-03-02', kind: 'sold', name: 'Paneer', detail: '5 kg', amount: 190000 },
     ])
   })
+
+  it('a sale with no price has no amount: an empty cell in the CSV, not a 0, and nothing in the month', () => {
+    const s = snap({
+      products: makes.products,
+      productLogs: [{ id: 'sold', farmId, date: '2026-03-02', productId: 'paneer', type: 'sold', qty: 5 }],
+    })
+    const rows = productCash(s)
+    expect(rows).toEqual([{ date: '2026-03-02', kind: 'sold', name: 'Paneer', detail: '5 kg', amount: undefined }])
+    expect(toCsv(['detail', 'amount'], [[rows[0].detail, rupees(rows[0].amount)]])).toContain('5 kg,\r\n')
+    expect(monthlyCashFlow(s, ['2026-03'])).toEqual([{ month: '2026-03', revenue: 0, cost: 0, profit: 0 }])
+  })
 })
 
 describe('csv', () => {
@@ -183,11 +194,24 @@ describe('csv', () => {
     ['+91 98', "'+91 98"],
     ['-1+2', "'-1+2"],
     ['@SUM(A1)', "'@SUM(A1)"],
-    ['\tx', "'\tx"],
+    ['\tx', `"'\tx"`],
     ['\rx', `"'\rx"`],
     ['  =1+1', "'  =1+1"],
     ['=HYPERLINK("x","y")', `"'=HYPERLINK(""x"",""y"")"`],
+    // Not at the start, but where some spreadsheet splits the line.
+    ['x;=1+1', `"x;'=1+1"`],
+    ['x\t=1+1', `"x\t'=1+1"`],
+    ['a\n=1+1', `"a\n'=1+1"`],
+    ['a\r\n @SUM(A1)', `"a\r\n '@SUM(A1)"`],
+    ['a,+1', `"a,'+1"`],
   ])('a text a spreadsheet would run as a formula is kept as text: %j', (text, cell) => {
+    expect(lineOf(text)).toBe(cell)
+  })
+
+  it.each([
+    ['a;b', '"a;b"'],
+    ['a\tb', '"a\tb"'],
+  ])('a text with a separator some spreadsheet splits on is quoted, unchanged: %j', (text, cell) => {
     expect(lineOf(text)).toBe(cell)
   })
 
