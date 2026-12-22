@@ -9,6 +9,11 @@ moves the Unreleased section under a new version and tags it.
 
 ### Added
 
+- **The wide layout.** From 900 px the app is laid out for a laptop: a side
+  navigation in place of the tab bar, Animals and Crops with the list beside
+  the open page, Home in two columns, Feed as a grid, Reports with tables
+  beside (or under) the chart, and sheets as centred dialogs where Enter saves.
+  Below 900 px the layout is the phone's as before.
 - **The redesign.** Every screen in the shape of the mobile app design of
   2026-09-24 (`docs/REDESIGN.md`): a dark header on Home with the feed round
   as a ring and the pens still to feed under it; pictures of the species and
@@ -115,6 +120,12 @@ moves the Unreleased section under a new version and tags it.
   `crop_types` table, the new columns, `leave_farm`, the paged `pull_changes`,
   the referential checks in `push_changes` and the `photos` bucket. Apply them
   before this version reaches a phone that syncs.
+
+### Changed
+
+- On a farm that keeps both animals and crops, the Animals and Crops tabs are
+  one **Farm** tab with a switch, on every screen width, and Feed moves from
+  More back to the tab bar.
 
 ## 0.2.0 - 2026-09-17
 
