@@ -60,6 +60,7 @@ const HealthForm = lazy(() => import('./pages/HealthForm'))
 const CurveForm = lazy(() => import('./pages/CurveForm'))
 const Products = lazy(() => import('./pages/Products'))
 const ProductForm = lazy(() => import('./pages/ProductForm'))
+const MakeBatch = lazy(() => import('./pages/MakeBatch'))
 
 /**
  * What every screen gets: the herd whole and the recent weeks of logs (src/db/loaders.ts).
@@ -164,7 +165,8 @@ export default function App() {
     /^\/(animals|batches|crops|palms|products)\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
     /^\/crops\/grove\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
     /^\/(feed\/(ration|item)|more\/expenses|more\/settings\/(schedule|crop|curve))\/[^/]+$/.test(loc.pathname) ||
-    /^\/health\/[^/]+\/[^/]+$/.test(loc.pathname)
+    /^\/health\/[^/]+\/[^/]+$/.test(loc.pathname) ||
+    /^\/products\/[^/]+\/make(\/[^/]+)?$/.test(loc.pathname)
   const at = (path: string) => matchPath(path, loc.pathname) !== null
   // The boundary is keyed on the screen, so leaving a crashed one resets it. A list and its items
   // are one screen (SplitRoute), at every width: the key must hold while the item changes, or a wide
@@ -305,6 +307,8 @@ export default function App() {
             <Route path="/products" element={ofProducts(<Products {...p} />)} />
             <Route path="/products/new" element={productForm} />
             <Route path="/products/:id/edit" element={productForm} />
+            <Route path="/products/:id/make" element={ofProducts(<MakeBatch {...p} />)} />
+            <Route path="/products/:id/make/:logId" element={ofProducts(<MakeBatch {...p} />)} />
             <Route path="/log" element={<Log {...p} />} />
             {/* Logging a treatment is six fields, so it is a page (item 12). Lazy like the other
                 form pages, and inside the same ErrorBoundary. */}

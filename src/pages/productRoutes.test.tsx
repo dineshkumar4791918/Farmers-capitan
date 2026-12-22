@@ -42,7 +42,7 @@ beforeEach(async () => {
 afterEach(() => setRole('owner'))
 
 describe('the product routes', () => {
-  it.each(['/products', '/products/new', '/products/x/edit'])(
+  it.each(['/products', '/products/new', '/products/x/edit', '/products/x/make', '/products/x/make/y'])(
     '%s is home on a farm that makes nothing',
     async (path) => {
       await farm(false)
