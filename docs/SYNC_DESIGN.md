@@ -254,10 +254,10 @@ and why:
   no row is sent twice. The pending products, pens, animals, batches and feed items that a
   chunk's logs name go in a push of their own before the chunk, whatever their stamp, because
   the server refuses a new log whose parent it does not have; the cursor does not move for
-  them. Rejections returned before the failure are kept in memory and
-  reverted by the next run that completes (they are lost if the app is closed in between;
-  the row then stays as the phone has it until its next remote change). Pulls are not
-  chunked: a full pull of a farm is one response.
+  them. Rejections returned before the failure are saved in
+  `syncState.carried` as each chunk lands, and reverted and reported by the next run that
+  completes, after a restart too. Pulls are paged (migration 0015): the pull asks for
+  further pages until no table is cut short.
 - **Wipe and restore forget the link.** "Delete all data on this phone" and a file restore
   clear `syncState` and reset the role to owner, so the next farm on the phone is its own
   (it is not pushed into the old cloud farm, and its prices are not dropped by a stale worker
@@ -311,6 +311,16 @@ and why:
   migrations alone (and runs every server test on it) and one from the snapshot, and fails on
   any difference in columns, constraints, indexes, triggers, policies, function bodies or
   grants. See docs/CLOUD.md for the rule when changing the schema.
+- **Products** (backlog item 22) join the sync as two tables and one column, by
+  `supabase/migrations/0019_products.sql`: `products`, `product_logs` and
+  `farms.makes_products`. The money is `products.sale_price` and `raw_price`, and
+  `product_logs.input_costs` and `price_per_unit`: whole columns, so a worker's pull has none
+  and a worker's push with one is refused. What went into a batch (`inputs`) carries no
+  amount. A worker may write `product_logs`, not `products`. A new product log whose product
+  is missing or deleted is rejected with `missing reference: products/<id>`, which is why the
+  phone pushes pending products ahead of their logs. Dexie version 5 clears the pull cursor
+  once, so a phone that updates late pulls everything again and gets the product rows it
+  skipped.
 - **Photos** travel outside the rows (migration 0017). A photo is one object
   per animal at `<farm id>/<animal id>` in the `photos` Storage bucket, read by
   any member of the farm and written by its owners (policies on

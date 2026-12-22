@@ -1,7 +1,8 @@
 # Products made on the farm, and a desktop layout
 
 Design, 2026-12-22. Approved by the owner 2026-12-22. Part A (item 21)
-is built; Part B (item 22) is not.
+and Part B (item 22) are built. Where the build differs from this design,
+`docs/PRODUCT_PLAN.md` says how.
 
 Mockup the owner approved: https://claude.ai/artifact/2aG2X1Rv1RqawxDRrtcFWw
 (three phone screens, two desktop screens, sample figures).

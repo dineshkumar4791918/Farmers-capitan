@@ -340,6 +340,36 @@ A ration's feed logs stay in trough units; `calc/ration.ts` derives the dry-equi
 
 The pen a target was in on a date is the latest move on or before that date; before the first move it is that move's `fromPenId`; with no moves it is the current `penId` on the row.
 
+### Product (item 22)
+
+| field                         | type   | notes                                                                             |
+| ----------------------------- | ------ | --------------------------------------------------------------------------------- |
+| name, nameTa?                 | string | named once on the farm                                                            |
+| unit                          | string | a harvest unit or a typed word                                                    |
+| rawType                       | string | `milk`, `eggs`, `harvest`, `manure`, `other` or `product`: what it is made from   |
+| rawCropTypeId?, rawProductId? | string | which crop, or which product; never made from itself, directly or through another |
+| keepsDays?                    | int    | shelf life; older stock reads "Sell today"                                        |
+| salePrice?, rawPrice?         | int    | money, per unit, each with the date it was entered (`salePriceOn`, `rawPriceOn`)  |
+
+### ProductLog (item 22)
+
+| field         | type     | notes                                                                              |
+| ------------- | -------- | ---------------------------------------------------------------------------------- |
+| date          | date     |                                                                                    |
+| productId     | string   |                                                                                    |
+| type          | string   | `made`, `sold`, `home`, `spoiled`                                                  |
+| qty           | number   | in the product's unit                                                              |
+| inputs?       | object[] | `made` only: `{ id, kind: own, bought, stock, cost or product, qty?, unit?, ... }` |
+| inputCosts?   | object   | money, `made` only: input id to paise, for `bought` and `cost`                     |
+| byProducts?   | object[] | `made` only: `{ label, qty, unit }`, a note                                        |
+| pricePerUnit? | int      | money, `sold` only                                                                 |
+| notes?        | string   |                                                                                    |
+
+`Farm.makesProducts` (absent = false) turns products on. Money is in the four fields marked
+and nowhere else. Nothing derived is stored: stock, average cost, batch cost and against raw
+are worked out by `src/calc/products.ts`. Indexes (Dexie version 5): `products: id, farmId`;
+`productLogs: id, farmId, productId, date`. The write path is `src/db/products.ts`.
+
 ## Write path
 
 Every write from a screen goes through one module per table in `src/db/`

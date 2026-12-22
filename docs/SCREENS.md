@@ -58,12 +58,36 @@ From 900 px wide the layout changes: see [Wide screen](#wide-screen-900-px-and-a
 
 - Pens, Expenses (tag to a pen / animal / batch, or leave farm-wide), Reports (phase 3), Backup and restore, Settings (farm name, currency, species weights, language).
 
+## Products
+
+Only on a farm that makes products (Setup or Settings, "This farm makes products"). The
+**Products** tab takes Feed's (or Inputs') place; Feed is then under More.
+
+- **List**, three views: **Stock** (quantity, the owner's cost per unit or a dash, "Sell today"
+  past the shelf life), **Made** and **Sold** by day. The owner adds a product here.
+- **Product form** (owner): name, Tamil name, unit, made from (milk, eggs, a harvest, manure,
+  something else, another product), shelf life, sale price, raw material price. A product with
+  records, or one another product is made from, cannot be deleted.
+- **Make a batch** (full screen): date; what went in (own raw material, bought, feed stock,
+  other cost, another product), filled in like the last batch without the amounts; quantity
+  made and by-products as a note. The owner sees cost per unit, sale price and against raw, or
+  "Cost incomplete" and what is missing.
+- **Product page**: in stock, and for the owner cost per unit, sale price and against raw over
+  28 days; **Make a batch** and **Take out** (sold, used at home, spoiled; price for the owner);
+  the batches (a table on wide) and what was taken out. Tap a row to correct it.
+- **Home**: raw material kept for products and not yet used, with **Make**; products in stock;
+  on the owner's money tile, the week's batches against raw.
+- **Log**, Milk / eggs: the output sheet offers **For products**, and products are listed to
+  make a batch from.
+- A worker sees products, stock and batches, records batches and movements, and sees no cost,
+  price or result card.
+
 ## Wide screen (900 px and above)
 
 The same screens at the same addresses.
 
 - A 240 px side navigation instead of the tab bar: farm name and role, **Log**, Home, Animals /
-  Crops / Farm, Feed or Inputs, then what More lists, and **More** at the foot.
+  Crops / Farm, Feed or Inputs (or Products, with Feed or Inputs under it), then what More lists, and **More** at the foot.
 - Pages up to 1200 px wide. Full-screen forms keep a 640 px column beside the navigation.
 - **Animals** and **Crops**: the list on the left, the open page on the right. The first row
   opens by itself. A deleted item says "This is no longer here." An empty list takes the
