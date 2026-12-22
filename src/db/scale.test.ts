@@ -174,6 +174,27 @@ describe(`a farm with ${YEARS} years of daily logging`, () => {
     expect(maize.dailyUsage).toBeCloseTo((14 * PENS * 5) / 14, 5)
   })
 
+  it('takes what went into products off the stock as well', async () => {
+    const items = await db.feedItems.toArray()
+    const before = await readFeedTotals(db, TODAY, items, chargeFeedLog)
+    await db.products.add({ id: 'sweet', farmId: 'scale-farm', name: 'Sweet', unit: 'kg', rawType: 'other' })
+    await db.productLogs.bulkAdd(
+      [0, 400].map((daysAgo) => ({
+        id: `made-${daysAgo}`,
+        farmId: 'scale-farm',
+        date: addDays(TODAY, -daysAgo),
+        productId: 'sweet',
+        type: 'made' as const,
+        qty: 1,
+        inputs: [{ id: 'i', kind: 'stock' as const, feedItemId: 'maize', qty: 3 }],
+      })),
+    )
+    const after = await readFeedTotals(db, TODAY, items, chargeFeedLog)
+    expect(after.usedQty.get('maize')).toBe(before.usedQty.get('maize')! + 6)
+    expect(after.recentQty.get('maize')).toBe(before.recentQty.get('maize')! + 3)
+    expect(after.usedQty.get('hay')).toBe(before.usedQty.get('hay'))
+  })
+
   it('every table is read one way or the other, so nothing silently stops loading', () => {
     expect([...CORE_TABLES, ...HISTORY_TABLES].sort()).toEqual([...TABLE_NAMES].sort())
   })

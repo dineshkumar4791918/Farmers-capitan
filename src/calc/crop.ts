@@ -18,6 +18,7 @@ import { isCropBatch, isCropLot } from '../db/types'
 import type { Snapshot } from './snapshot'
 import type { TargetSummary } from './summary'
 import { daysBetween } from './dates'
+import { harvestDrawn } from './productDraw'
 
 /** The farm's crop lots, newest planting first. */
 export function cropLots(s: Snapshot): Batch[] {
@@ -74,9 +75,10 @@ export interface CropSeason {
   days: number
   /** Everything harvested, in the crop type's unit. */
   harvestedQty: number
-  /** Of that, what has been sold, taken home and what is still in store. */
+  /** Of that, what has been sold, taken home, made into products (item 22) and what is still in store. */
   soldQty: number
   homeQty: number
+  toProductsQty: number
   storedQty: number
   /** Plants lost since planting (batch events of type 'died'), plants set into the gaps since (type 'added'), and the area planted. */
   lostCount: number
@@ -100,6 +102,21 @@ export interface CropSeason {
   avgPriceSold?: number
 }
 
+/** Worked out for the whole farm at once, so one result per snapshot however many lots ask. */
+const drawnCache = new WeakMap<Snapshot, Map<string, number>>()
+
+function drawnFrom(s: Snapshot, lotId: string): number {
+  let drawn = drawnCache.get(s)
+  if (!drawn) {
+    drawn = harvestDrawn(s)
+    drawnCache.set(s, drawn)
+  }
+  return drawn.get(lotId) ?? 0
+}
+
+/** Below this a quantity is what floating point left behind, not harvest: a price per unit of it would be absurd. */
+const NOTHING = 1e-9
+
 /**
  * One season's figures. `sum` is the lot's TargetSummary from computeFarm, which is where the
  * cost of the inputs, the labour and the shared expenses has already been worked out.
@@ -111,13 +128,16 @@ export function cropSeason(s: Snapshot, lot: Batch, sum: TargetSummary): CropSea
   let harvestedQty = 0
   let soldQty = 0
   let homeQty = 0
-  let storedQty = 0
+  let keptQty = 0
   for (const h of harvestsOf(s, lot.id)) {
     harvestedQty += h.qty
     if (h.disposition === 'sold') soldQty += h.qty
-    else if (h.disposition === 'stored') storedQty += h.qty
+    else if (h.disposition === 'stored') keptQty += h.qty
     else homeQty += h.qty
   }
+  const toProductsQty = drawnFrom(s, lot.id)
+  const left = keptQty - toProductsQty
+  const storedQty = left > NOTHING ? left : 0
   const cost = sum.costBeforeShared + sum.sharedExpense
   const revenue = sum.revenue
   const costPerUnit = harvestedQty > 0 ? cost / harvestedQty : undefined
@@ -132,6 +152,7 @@ export function cropSeason(s: Snapshot, lot: Batch, sum: TargetSummary): CropSea
     harvestedQty,
     soldQty,
     homeQty,
+    toProductsQty,
     storedQty,
     lostCount: sum.deaths ?? 0,
     addedCount: sum.addedCount ?? 0,

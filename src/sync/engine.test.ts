@@ -47,6 +47,8 @@ async function snapshotOf(db: FarmDB, today: string): Promise<Snapshot> {
     breedings: t.breedings,
     penMoves: t.penMoves,
     cropTypes: t.cropTypes,
+    products: t.products,
+    productLogs: t.productLogs,
     today,
   } as Snapshot
 }

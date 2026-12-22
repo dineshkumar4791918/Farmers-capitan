@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lastMonths, monthEnd, monthlyCashFlow } from './reports'
+import { lastMonths, monthEnd, monthlyCashFlow, productCash } from './reports'
 import type { Snapshot } from './snapshot'
 import { DEFAULT_SPECIES_WEIGHTS } from '../db/types'
 import { toCsv } from '../lib/csv'
@@ -108,6 +108,51 @@ describe('monthly cash flow', () => {
     expect(rows[1].revenue).toBe(60000)
     expect(rows[2].revenue).toBe(900000)
     expect(rows[2].profit).toBe(900000)
+  })
+})
+
+describe('what products move in cash', () => {
+  const makes = snap({
+    feedItems: [{ id: 'salt', farmId, name: 'Salt', unit: 'kg' }],
+    feedPurchases: [{ id: 'p', farmId, feedItemId: 'salt', date: '2026-01-05', qty: 10, totalCost: 40000 }],
+    products: [{ id: 'paneer', farmId, name: 'Paneer', unit: 'kg', rawType: 'milk' }],
+    productLogs: [
+      {
+        id: 'made',
+        farmId,
+        date: '2026-02-27',
+        productId: 'paneer',
+        type: 'made',
+        qty: 7.5,
+        inputs: [
+          { id: 'own', kind: 'own', qty: 40, unit: 'litre' },
+          { id: 'milk', kind: 'bought', qty: 10, unit: 'litre', from: 'Neighbour' },
+          { id: 'salt', kind: 'stock', feedItemId: 'salt', qty: 3 },
+          { id: 'labour', kind: 'cost', label: 'Labour' },
+          { id: 'gas', kind: 'cost', label: 'Gas' },
+        ],
+        // Nobody has said what the gas cost.
+        inputCosts: { milk: 42000, labour: 19000 },
+      },
+      { id: 'sold', farmId, date: '2026-03-02', productId: 'paneer', type: 'sold', qty: 5, pricePerUnit: 38000 },
+      { id: 'home', farmId, date: '2026-03-02', productId: 'paneer', type: 'home', qty: 1 },
+      { id: 'orphan', farmId, date: '2026-03-02', productId: 'gone', type: 'sold', qty: 5, pricePerUnit: 38000 },
+    ],
+  })
+
+  it('the month gains the sale and the cash paid, and not the stock input', () => {
+    const [jan, feb, mar] = monthlyCashFlow(makes, lastMonths(makes.today, 3))
+    expect(jan).toMatchObject({ revenue: 0, cost: 40000 }) // the salt, the day it was bought
+    expect(feb).toMatchObject({ revenue: 0, cost: 61000, profit: -61000 })
+    expect(mar).toMatchObject({ revenue: 190000, cost: 0, profit: 190000 })
+  })
+
+  it('names each row by its product and says what it was', () => {
+    expect(productCash(makes)).toEqual([
+      { date: '2026-02-27', kind: 'bought', name: 'Paneer', detail: 'Neighbour 10 litre', amount: 42000 },
+      { date: '2026-02-27', kind: 'cost', name: 'Paneer', detail: 'Labour', amount: 19000 },
+      { date: '2026-03-02', kind: 'sold', name: 'Paneer', detail: '5 kg', amount: 190000 },
+    ])
   })
 })
 

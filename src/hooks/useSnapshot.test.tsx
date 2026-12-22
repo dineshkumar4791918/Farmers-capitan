@@ -6,7 +6,7 @@
 // run on the window, and only the four that show a lifetime figure ask for everything.
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { useFullSnapshot, useFullSummary, useSnapshot } from './useSnapshot'
+import { useFeedTotals, useFullSnapshot, useFullSummary, useSnapshot } from './useSnapshot'
 import { WINDOW_DAYS, windowStart } from '../db/loaders'
 import { addDays } from '../calc/dates'
 import { db, wipeLocal } from '../db/db'
@@ -107,6 +107,28 @@ describe('useSnapshot', () => {
     const { result } = renderHook(useSnapshot)
     await waitFor(() => expect(result.current).toBeTruthy())
     expect(getRole()).toBe('worker')
+  })
+})
+
+describe('useFeedTotals', () => {
+  it('counts a stock input as soon as the batch is saved', async () => {
+    await seed()
+    await db.products.add({ id: 'feed-mix', farmId: FARM.id, name: 'Mix', unit: 'kg', rawType: 'other' })
+    const { result } = renderHook(() => useFeedTotals(useSnapshot()))
+    await waitFor(() => expect(result.current).toBeDefined())
+    expect(result.current!.usedQty.get(MAIZE.id)).toBeUndefined()
+    await act(async () => {
+      await db.productLogs.add({
+        id: 'made',
+        farmId: FARM.id,
+        date: todayISO(),
+        productId: 'feed-mix',
+        type: 'made',
+        qty: 1,
+        inputs: [{ id: 'i', kind: 'stock', feedItemId: MAIZE.id, qty: 3 }],
+      })
+    })
+    await waitFor(() => expect(result.current!.usedQty.get(MAIZE.id)).toBe(3))
   })
 })
 

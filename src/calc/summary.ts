@@ -16,6 +16,7 @@ import type { Expense, FeedLog, FeedPurchase, HealthLog, OutputLog, Session, Wei
 import { feedCoster } from './feed'
 import { grownPurchases } from './fodder'
 import { feedLogDryKg } from './ration'
+import { productBook } from './products'
 
 export interface WeightPoint {
   date: string
@@ -69,6 +70,14 @@ export interface FarmSummary {
   totalRevenue: number
   totalCost: number
   totalProfit: number
+  /** What the farm's products sold for (item 22). In `totalRevenue`, and in no target's revenue. */
+  productRevenue: number
+  /**
+   * What making products added: bought and plain-cost inputs, and feed stock used up. In
+   * `totalCost`. The farm's own milk or harvest is not in it, because the animals and the crops
+   * already carry what that cost; nor is an input whose amount nobody entered.
+   */
+  productCost: number
   unallocatedFeedCost: number
   unallocatedExpense: number
   feedLoggedToday: Record<Session, boolean>
@@ -213,12 +222,31 @@ export function feedLoggedToday(s: Snapshot): Record<Session, boolean> {
  * cost carries what the grass cost to grow. A fodder lot eats fertiliser, not grass, so its own
  * cost is the same in both passes and the second one is settled, not approximate. A farm that
  * grows no fodder pays for one pass, as before.
+ *
+ * Products (item 22) are added after the last pass, so they are counted once.
  */
 export function computeFarm(s: Snapshot): FarmSummary {
   const first = computeFarmWith(s, s.feedPurchases, [])
   const grown = grownPurchases(s, first.targets)
-  if (grown.length === 0) return first
-  return computeFarmWith(s, [...s.feedPurchases, ...grown], grown)
+  return addProducts(s, grown.length === 0 ? first : computeFarmWith(s, [...s.feedPurchases, ...grown], grown))
+}
+
+/**
+ * Adds what products brought in and cost to the farm's totals; no target's figures change.
+ *
+ * `f` is filled in rather than copied: the raw costs worked out here are remembered for this very
+ * summary (calc/keeping.ts), so a screen that asks for the book with it does not work them out
+ * again. The book must be given `f`, or it would ask computeFarm for one and never finish.
+ */
+function addProducts(s: Snapshot, f: FarmSummary): FarmSummary {
+  if (s.productLogs.length === 0) return f
+  const book = productBook(s, { full: { s, f } })
+  f.productRevenue = book.revenue
+  f.productCost = book.cashOut + book.stockCost
+  f.totalRevenue += f.productRevenue
+  f.totalCost += f.productCost
+  f.totalProfit = f.totalRevenue - f.totalCost
+  return f
 }
 
 /**
@@ -352,6 +380,8 @@ function computeFarmWith(s: Snapshot, purchases: FeedPurchase[], grownPurchases:
     totalRevenue,
     totalCost,
     totalProfit: totalRevenue - totalCost,
+    productRevenue: 0,
+    productCost: 0,
     unallocatedFeedCost,
     unallocatedExpense,
     feedLoggedToday: feedLoggedToday(s),
