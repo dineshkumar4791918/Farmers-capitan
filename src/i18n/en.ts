@@ -1136,6 +1136,10 @@ export const en = {
     groveAreaHint: 'Optional. With an area the grove shares its land costs by area, as a season does.',
     costPerKgFeed: 'Cost per kg as feed',
   },
+  products: {
+    makes: 'This farm makes products',
+    makesHint: 'Such as paneer from milk or oil from copra. You can change this later in Settings.',
+  },
   problem: {
     title: 'Something went wrong',
     safe: 'Your data is safe. Nothing you logged is lost.',

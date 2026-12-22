@@ -359,9 +359,9 @@ export const ProductLogSchema = v.object({
   type: v.picklist(['made', 'sold', 'home', 'spoiled']),
   qty: finite,
   inputs: opt(v.array(productInput)),
-  inputCosts: opt(v.record(text, num)),
-  byProducts: opt(v.array(v.object({ label: text, qty: num, unit: text }))),
-  pricePerUnit: opt(num),
+  inputCosts: opt(v.record(text, finite)),
+  byProducts: opt(v.array(v.object({ label: text, qty: finite, unit: text }))),
+  pricePerUnit: opt(finite),
   notes: opt(text),
   ...syncFields,
 })

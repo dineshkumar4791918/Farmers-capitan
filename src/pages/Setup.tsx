@@ -30,6 +30,7 @@ export default function Setup({ onBack }: { onBack: () => void }) {
   const [name, setName] = useState('')
   const [currency, setCurrency] = useState('INR')
   const [keeps, setKeeps] = useState<Keeps>('animals')
+  const [makesProducts, setMakesProducts] = useState(false)
   // Pre-set from the first-run chooser (or a language chosen earlier), so this field and the
   // language the screen is written in never disagree.
   const [language, setLang] = useState<Language>(savedLanguage)
@@ -39,7 +40,7 @@ export default function Setup({ onBack }: { onBack: () => void }) {
     if (!name.trim()) return
     setBusy(true)
     markWalkthroughPending()
-    const r = await createFarm(db, { name, currency, language, keeps })
+    const r = await createFarm(db, { name, currency, language, keeps, makesProducts })
     if (r.ok && keeps !== 'animals') await seedCropTypes(db, r.id)
   }
 
@@ -79,6 +80,13 @@ export default function Setup({ onBack }: { onBack: () => void }) {
             icon: k === 'animals' ? '/icons/goat.svg' : k === 'crops' ? '/icons/paddy.svg' : '/icons/cow.svg',
           }))}
         />
+        <div>
+          <label className="check">
+            <input type="checkbox" checked={makesProducts} onChange={(e) => setMakesProducts(e.target.checked)} />
+            <span>{t('products.makes')}</span>
+          </label>
+          <div className="muted small">{t('products.makesHint')}</div>
+        </div>
         <Field label={t('setup.currency')}>
           <Select
             value={currency}
