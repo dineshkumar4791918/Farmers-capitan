@@ -251,7 +251,10 @@ and why:
 - **Chunked push.** Pending rows go oldest first in chunks of `PUSH_CHUNK_ROWS` (500), one
   `push_changes` call each; after each chunk `lastPushedAt` moves to its newest stamp (rows
   sharing a stamp are never split), so a run that dies on the wire resumes with the rest and
-  no row is sent twice. Rejections returned before the failure are kept in memory and
+  no row is sent twice. The pending products, pens, animals, batches and feed items that a
+  chunk's logs name go in a push of their own before the chunk, whatever their stamp, because
+  the server refuses a new log whose parent it does not have; the cursor does not move for
+  them. Rejections returned before the failure are kept in memory and
   reverted by the next run that completes (they are lost if the app is closed in between;
   the row then stays as the phone has it until its next remote change). Pulls are not
   chunked: a full pull of a farm is one response.

@@ -107,7 +107,9 @@ create policy "owner: delete" on public.product_logs for delete using (
 revoke all on public.product_logs from anon;
 grant select, insert, update, delete on public.product_logs to authenticated;
 
--- Last, in this order: a product is known before the logs that name it.
+-- The new tables join the sync. pull_changes and the row quota walk this list; push_changes only
+-- checks names against it and takes the tables in the order jsonb_each gives, so the phone sends a
+-- product in a push before the logs that name it (src/sync/engine.ts).
 create or replace function public.sync_tables() returns text[]
 language sql immutable set search_path = public as $$
   select array['farms', 'pens', 'animals', 'batches', 'batch_events', 'feed_items', 'feed_purchases',

@@ -132,6 +132,22 @@ function chunksOf(rows: Pending[], size: number): Pending[][] {
   return out
 }
 
+const TARGET_TABLES: Readonly<Record<string, SyncTable>> = { animal: 'animals', batch: 'batches', pen: 'pens' }
+
+/** The rows a log names, which the server wants to have before a new log (the SQL reference_missing), as keys. */
+function parentsOf({ table, row }: Pending): string[] {
+  const id = (column: string) => row[column] as string | null
+  if (table === 'product_logs') return [key('products', id('product_id'))]
+  if (table === 'batch_events') return [key('batches', id('batch_id'))]
+  if (!['feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'pen_moves'].includes(table)) return []
+  const out: string[] = []
+  const target = TARGET_TABLES[row.target_type as string]
+  if (target) out.push(key(target, id('target_id')))
+  if (table === 'feed_logs') out.push(key('feed_items', id('feed_item_id')))
+  if (table === 'pen_moves') out.push(key('pens', id('pen_id')))
+  return out
+}
+
 /** Rejection reasons after which the local change is dropped in favour of the server's row. */
 function isRevertReason(reason: string): boolean {
   return (
@@ -164,6 +180,12 @@ export class SyncEngine {
    * run that completes. Mirrored in syncState.carried, so a restart in between forgets nothing.
    */
   private carried = new Map<string, PushRejection>()
+  /**
+   * Rows sent ahead of the logs that name them, with the stamp they were sent at, until a run
+   * completes: the cursor has not passed them, so a run that died would send them again and
+   * hear 'stale'. In memory only; after a restart that harmless refusal is what happens.
+   */
+  private sentAhead = new Map<string, string | undefined>()
 
   constructor(
     readonly db: FarmDB,
@@ -224,10 +246,11 @@ export class SyncEngine {
       const pending = await this.collectPending(farmId, state)
       let cursor = state.lastPushedAt
       const result: PushResult = { applied: 0, rejected: [] }
-      for (const chunk of chunksOf(pending, this.chunkRows)) {
+      const send = async (sending: Pending[]): Promise<boolean> => {
+        if (sending.length === 0) return false
         const changes: PushChanges = {}
         for (const t of SYNC_TABLES) {
-          const rows = chunk.filter((p) => p.table === t).map((p) => p.row)
+          const rows = sending.filter((p) => p.table === t).map((p) => p.row)
           if (rows.length) changes[t] = rows
         }
         const r = await this.api.rpc<PushResult>(RPC.pushChanges, { p_farm_id: farmId, p_changes: changes })
@@ -239,6 +262,26 @@ export class SyncEngine {
             this.carried.set(key(rej.table, rej.id), rej)
             carriedMore = true
           }
+        return carriedMore
+      }
+      // The server refuses a new log whose product, pen, animal, batch or feed item it does not
+      // have, and the phone then drops the log. An edit gives such a parent a newer stamp than
+      // its logs, and inside one push the server goes table by table in an order of its own, so
+      // the pending parents of a chunk go in a push before it. The cursor does not move for
+      // them. A deleted parent is not sent ahead: that would refuse logs of an earlier chunk.
+      const byKey = new Map(pending.map((p) => [key(p.table, p.row.id), p]))
+      const isAhead = (p: Pending) => {
+        const k = key(p.table, p.row.id)
+        return this.sentAhead.has(k) && this.sentAhead.get(k) === p.updatedAt
+      }
+      for (const chunk of chunksOf(pending, this.chunkRows)) {
+        const parents = [...new Set(chunk.flatMap(parentsOf))]
+          .map((k) => byKey.get(k))
+          .filter((p): p is Pending => !!p && !p.row.deleted_at && !isAhead(p))
+        const aheadCarried = await send(parents)
+        for (const p of parents) this.sentAhead.set(key(p.table, p.row.id), p.updatedAt)
+        if (aheadCarried) await this.db.syncState.update(farmId, { carried: [...this.carried.values()] })
+        const carriedMore = await send(chunk.filter((p) => !isAhead(p)))
         // Every pending row stamped up to the chunk's newest stamp has now landed (rows sharing
         // a stamp are never split), so the cursor can move there even if the run dies next. The
         // rejections go with it, so a restart before the run completes still reverts them.
@@ -284,6 +327,7 @@ export class SyncEngine {
         skipped.push(...again.skipped)
       }
       this.carried.clear()
+      this.sentAhead.clear()
       if (skipped.length) this.log(`${skipped.length} pulled row(s) failed the row schema and were skipped`, skipped)
 
       await this.db.syncState.update(farmId, {
@@ -521,6 +565,7 @@ export class SyncEngine {
 
   /** Records the farm this phone follows. The first sync then pushes everything (lastPushedAt null) and pulls everything (lastPulledAt null). */
   async link(farmId: string, role: Role, userId: string): Promise<void> {
+    this.sentAhead.clear()
     await this.db.syncState.clear()
     await this.db.syncState.put({ farmId, role, userId, lastPulledAt: null, lastPushedAt: null, dirty: true })
     this.db.role = role

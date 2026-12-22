@@ -2326,6 +2326,27 @@ describe('products (migration 0019)', () => {
     expect((await pull(FARM_P)).tables.product_logs!.find((l) => l.id === 'w-made')!.qty).toBe(4)
   })
 
+  it('one push takes its tables in jsonb key order, feed_logs before feed_items: why the engine sends parents first', async () => {
+    await signIn(OWNER)
+    const stamp = { client_updated_at: iso(HOUR) }
+    const item = { ...stamp, id: 'bran', name: 'Bran', unit: 'kg' }
+    const log = {
+      ...stamp,
+      id: 'fl-bran',
+      date: '2026-12-12',
+      session: 'morning',
+      feed_item_id: 'bran',
+      qty: 1,
+      target_type: 'farm',
+      target_id: FARM_P,
+    }
+    const together = await push(FARM_P, { feed_items: [item], feed_logs: [log] })
+    expect(together.rejected).toEqual([
+      { table: 'feed_logs', id: 'fl-bran', reason: 'missing reference: feed_items/bran' },
+    ])
+    expect(await push(FARM_P, { feed_logs: [log] })).toEqual({ applied: 1, rejected: [] })
+  })
+
   it('farms.makes_products round-trips and a worker receives it', async () => {
     await signIn(OWNER)
     const set = (v: boolean, hours: number) =>

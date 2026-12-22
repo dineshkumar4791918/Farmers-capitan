@@ -364,7 +364,9 @@ export class FakeServer {
     const reject = (table: SyncTable, id: string | null, reason: string) => {
       rejected.push({ table, id, reason })
     }
-    for (const [tn, rows] of Object.entries(changes)) {
+    // The SQL walks jsonb_each, whose keys come shortest first, then by name: feed_logs before feed_items.
+    const inOrder = Object.entries(changes).sort(([a], [b]) => a.length - b.length || (a < b ? -1 : 1))
+    for (const [tn, rows] of inOrder) {
       const t = tn as SyncTable
       const store = f.tables.get(t)!
       const money = MONEY_COLUMNS[t] ?? []

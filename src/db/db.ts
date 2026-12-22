@@ -140,7 +140,11 @@ export class FarmDB extends Dexie {
     this.version(4).stores({ cropTypes: 'id, farmId' })
 
     // Products (item 22): what the farm makes from its produce, and what happened to it.
-    this.version(5).stores({ products: 'id, farmId', productLogs: 'id, farmId, productId, date' })
+    // The version before this one could not store these rows or farms.makesProducts, yet moved its
+    // pull cursor past them; forgetting the cursor makes the next sync pull everything once.
+    this.version(5)
+      .stores({ products: 'id, farmId', productLogs: 'id, farmId, productId, date' })
+      .upgrade((tx) => tx.table('syncState').toCollection().modify({ lastPulledAt: null }))
 
     // Arrow functions: the hooks never use Dexie's hook context (`this.onsuccess`), so `this` stays the database.
     for (const t of TABLE_NAMES) {
