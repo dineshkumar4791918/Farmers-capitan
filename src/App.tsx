@@ -92,7 +92,7 @@ export default function App() {
   const toast = useToast()
   const { t } = useTranslation()
   const wide = useIsWide()
-  useEnterSaves('.form-page', wide)
+  useEnterSaves('.form-page, [data-enter-scope]', wide)
   // First run only: whether this phone has ever chosen a language. Read from localStorage during
   // the first render, not in an effect, so a returning phone never flashes the chooser.
   const [askLanguage, setAskLanguage] = useState(languageChoicePending)

@@ -1,8 +1,11 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App'
 import { rememberLanguageChoice } from './components/LanguageChoice'
+import { saveFeedLog } from './db/logs'
+import type { Animal } from './db/types'
 import { useSnapshot } from './hooks/useSnapshot'
 import { WIDE_QUERY } from './lib/wide'
 import { FARM, snapshot } from './test/fixtures'
@@ -16,19 +19,24 @@ vi.mock('./sync/useSync', async (original) => ({
   ...(await original<typeof import('./sync/useSync')>()),
   useSyncScheduler: () => {},
 }))
+vi.mock('./db/logs', async (original) => ({
+  ...(await original<typeof import('./db/logs')>()),
+  saveFeedLog: vi.fn(async () => 'new-id'),
+}))
 
 // jsdom lays nothing out, so it has no scrolling; the shell resets the scroll on every route.
 Element.prototype.scrollTo = () => {}
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.mocked(saveFeedLog).mockClear()
 })
 
-function show(wide: boolean, path = '/more') {
+function show(wide: boolean, path = '/more', animals: Animal[] = []) {
   vi.stubGlobal('matchMedia', (query: string) =>
     Object.assign(new EventTarget(), { matches: wide && query === WIDE_QUERY }),
   )
-  vi.mocked(useSnapshot).mockReturnValue({ ...snapshot({ farm: FARM }), windowFrom: '2026-01-01' })
+  vi.mocked(useSnapshot).mockReturnValue({ ...snapshot({ farm: FARM, animals }), windowFrom: '2026-01-01' })
   const { container } = render(
     <MemoryRouter initialEntries={[path]}>
       <App />
@@ -70,4 +78,31 @@ test('with no farm on the device a wide screen has neither navigation', () => {
   expect(screen.getByRole('heading', { name: 'Farmers Captain' })).toBeInTheDocument()
   expect(container.querySelector('.sidenav')).toBeNull()
   expect(container.querySelector('.tabbar')).toBeNull()
+})
+
+const GOAT: Animal = {
+  id: 'goat-1',
+  farmId: FARM.id,
+  tagNo: 'G-1',
+  species: 'goat',
+  sex: 'female',
+  entryDate: '2026-01-01',
+  entryType: 'purchased',
+  purchasePrice: 0,
+  status: 'active',
+}
+
+// The feed form on the Log page is a card: neither a sheet nor a full-screen form.
+test('on wide Enter saves the feed form on the Log page', async () => {
+  show(true, '/log', [GOAT])
+  await userEvent.click(await screen.findByRole('button', { name: /G-1/ }))
+  await userEvent.type(screen.getByLabelText('Quantity (kg)'), '2{Enter}')
+  expect(saveFeedLog).toHaveBeenCalledTimes(1)
+})
+
+test('on a phone Enter does not save the feed form on the Log page', async () => {
+  show(false, '/log', [GOAT])
+  await userEvent.click(await screen.findByRole('button', { name: /G-1/ }))
+  await userEvent.type(screen.getByLabelText('Quantity (kg)'), '2{Enter}')
+  expect(saveFeedLog).not.toHaveBeenCalled()
 })
