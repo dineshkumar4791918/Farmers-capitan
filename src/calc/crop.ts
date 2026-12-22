@@ -105,7 +105,7 @@ export interface CropSeason {
 /** Worked out for the whole farm at once, so one result per snapshot however many lots ask. */
 const drawnCache = new WeakMap<Snapshot, Map<string, number>>()
 
-function drawnFrom(s: Snapshot, lotId: string): number {
+export function drawnFrom(s: Snapshot, lotId: string): number {
   let drawn = drawnCache.get(s)
   if (!drawn) {
     drawn = harvestDrawn(s)

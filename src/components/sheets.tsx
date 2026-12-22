@@ -274,6 +274,10 @@ export function OutputSheet({
   const [busy, run] = useBusy()
   const unit = OUTPUT_DEFAULT_UNIT[type]
   const q = parseFloat(qty)
+  // Kept to make a product from (item 22). Nothing is made from 'other', and an entry already kept
+  // still says so after the farm stops making products.
+  const forProducts = (!!s.farm.makesProducts && type !== 'other') || existing?.disposition === 'stored'
+  const disposition: Disposition = disp === 'stored' && !forProducts ? 'sold' : disp
   const write = (replaceId?: string) =>
     run(async () => {
       if (!(q > 0)) return
@@ -289,7 +293,7 @@ export function OutputSheet({
           qty: q,
           unit,
           pricePerUnit: price ? toPaise(price) : undefined,
-          disposition: disp,
+          disposition,
         },
         { replaceId },
       )
@@ -374,18 +378,19 @@ export function OutputSheet({
       <div className="field-row">
         <Field label={t('log.disposition')}>
           <Select
-            value={disp}
+            value={disposition}
             onChange={(e) => setDisp(e.target.value as Disposition)}
             options={[
               { value: 'sold', label: t('log.sold') },
               { value: 'home', label: t('log.home') },
               { value: 'fed_back', label: t('log.fedBack') },
+              ...(forProducts ? [{ value: 'stored', label: t('products.forProducts') }] : []),
             ]}
           />
         </Field>
         <OwnerOnly fallback={<div />}>
           <Field label={`${t('log.pricePerUnit')} (${s.farm.currency})`}>
-            <NumberInput value={price} onChange={(e) => setPrice(e.target.value)} disabled={disp !== 'sold'} />
+            <NumberInput value={price} onChange={(e) => setPrice(e.target.value)} disabled={disposition !== 'sold'} />
           </Field>
         </OwnerOnly>
       </div>

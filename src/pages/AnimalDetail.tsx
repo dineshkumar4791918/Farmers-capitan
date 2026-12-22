@@ -28,6 +28,7 @@ import { Link } from 'react-router-dom'
 import { Timeline } from '../components/Timeline'
 import { LineChart } from '../components/charts'
 import { DairyCard } from '../components/DairyCard'
+import { WentToProducts } from '../components/ProductCards'
 import { isDairy } from '../calc/dairy'
 import { SellSignalCard, useSellSignals } from '../components/SellSignal'
 import { HealthPlanCard } from '../components/HealthPlan'
@@ -73,6 +74,9 @@ function AnimalDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
     .sort((a, b) => a.date.localeCompare(b.date))
   const mother = a.motherId ? s.animals.find((x) => x.id === a.motherId) : undefined
   const kids = offspringOf(s, id)
+  const toProducts = s.outputLogs
+    .filter((o) => o.targetType === 'animal' && o.targetId === id && o.type === 'milk' && o.disposition === 'stored')
+    .reduce((sum, o) => sum + o.qty, 0)
   const pregnancy = s.breedings.find((b) => b.motherId === id && b.status === 'expecting')
   // Progress towards the sale target (item 12). Nothing at all until a weight is logged.
   const target = a.status === 'active' ? targetProgress(a.targetWeightKg, sum.lastWeight, sum.adgKg) : undefined
@@ -151,6 +155,7 @@ function AnimalDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
 
       {/* A cow is judged on her milk, not her weight (Deferred: the dairy shape). */}
       {isDairy(s, a) && <DairyCard s={s} animal={a} sum={sum} f={f} />}
+      {s.farm.makesProducts && <WentToProducts qty={toProducts} unit="litre" />}
 
       {target && (
         <div className="card">
