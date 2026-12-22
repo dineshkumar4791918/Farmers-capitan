@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -13,7 +14,7 @@ import { createPortal } from 'react-dom'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { dateDisplay, money } from '../lib/format'
-import { farmTabPath, rememberFarmTab, type FarmHalf } from '../lib/farmTab'
+import { farmTabPath, rememberFarmTab, subscribeFarmTab, type FarmHalf } from '../lib/farmTab'
 import type { Keeps } from '../db/types'
 import { sheetGeometry, type SheetGeometry } from '../lib/viewport'
 import { Glyph } from './glyphs'
@@ -333,11 +334,12 @@ export function Seg<T extends string>({
 
 /**
  * The two halves of the Farm tab (item 21): Animals and Crops, at the top of both screens on a
- * farm that keeps both.
+ * farm that keeps both. Showing it remembers the half, however the farmer got there.
  */
 export function FarmSwitch({ on }: { on: FarmHalf }) {
   const { t } = useTranslation()
   const nav = useNavigate()
+  useEffect(() => rememberFarmTab(on), [on])
   return (
     <Seg
       className="farm-switch"
@@ -694,6 +696,8 @@ const FARM_PATHS = ['/animals', '/batches', '/crops', '/palms']
 export function TabBar({ keeps }: { keeps?: Keeps }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
+  // Redraws the bar when the remembered half changes, so the Farm tab's link is never stale.
+  useSyncExternalStore(subscribeFarmTab, farmTabPath)
   const onFarm = FARM_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'))
   return (
     <nav className="tabbar">

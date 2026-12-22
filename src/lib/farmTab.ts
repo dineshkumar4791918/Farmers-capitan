@@ -6,12 +6,21 @@ export type FarmHalf = 'animals' | 'crops'
 
 const KEY = 'fc.farmTab'
 
+const listeners = new Set<() => void>()
+
+/** For useSyncExternalStore: the tab bar is drawn before the screen it points at has arrived. */
+export function subscribeFarmTab(onChange: () => void): () => void {
+  listeners.add(onChange)
+  return () => listeners.delete(onChange)
+}
+
 export function rememberFarmTab(which: FarmHalf): void {
   try {
     localStorage.setItem(KEY, which)
   } catch {
     /* a phone that refuses storage opens Animals */
   }
+  listeners.forEach((l) => l())
 }
 
 export function farmTabPath(): '/animals' | '/crops' {

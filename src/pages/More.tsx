@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { PageHead } from '../components/ui'
+import { PageHead, tabsFor } from '../components/ui'
 import { MoreExtras } from '../components/MoreExtras'
 import { useIsOwner } from '../sync/role'
 import { keepsAnimals, keepsCrops } from '../db/types'
@@ -121,11 +121,10 @@ export default function More({ s }: PageProps) {
   const crops = keepsCrops(s.farm)
   const items = [
     { to: '/more/reports', label: t('reports.title'), sub: '', ownerOnly: true, icon: glyph.chart },
-    // On a farm that keeps both, Feed is listed here with the rest of the stock-keeping as well
-    // as on its tab.
-    ...(animals && crops
-      ? [{ to: '/feed', label: t('feed.title'), sub: `${s.feedItems.length}`, icon: glyph.wheat }]
-      : []),
+    // More lists what the tab bar does not: Feed is here only if it has no tab.
+    ...(tabsFor(s.farm.keeps).some((tab) => tab.to === '/feed')
+      ? []
+      : [{ to: '/feed', label: t('feed.title'), sub: `${s.feedItems.length}`, icon: glyph.wheat }]),
     {
       to: '/more/pens',
       label: crops ? (animals ? t('more.pensAndPlots') : t('more.plots')) : t('more.pens'),

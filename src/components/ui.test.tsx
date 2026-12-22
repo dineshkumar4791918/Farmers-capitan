@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { farmTabPath } from '../lib/farmTab'
 import { FarmSwitch, TabBar, tabsFor } from './ui'
 
 function Where() {
@@ -55,6 +56,19 @@ describe('FarmSwitch', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Crops' }))
 
     expect(screen.getByRole('status')).toHaveTextContent('/crops')
+    expect(screen.getByRole('link', { name: 'Farm' })).toHaveAttribute('href', '/crops')
+  })
+})
+
+describe('arriving on a half of the farm by any link', () => {
+  it('is remembered, and the Farm tab points there at once', () => {
+    render(
+      <MemoryRouter initialEntries={['/crops']}>
+        <TabBar keeps="both" />
+        <FarmSwitch on="crops" />
+      </MemoryRouter>,
+    )
+    expect(farmTabPath()).toBe('/crops')
     expect(screen.getByRole('link', { name: 'Farm' })).toHaveAttribute('href', '/crops')
   })
 })
