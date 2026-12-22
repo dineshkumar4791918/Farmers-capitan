@@ -1,0 +1,237 @@
+// What the farm's own raw material cost to produce (docs/PRODUCT_PLAN.md item 22), so a batch of
+// paneer can be charged for the litres that went into it.
+//
+//   milk, eggs   the cost of keeping the herd or the flocks over the 28 days ending on the batch
+//                (feed, health, expenses and their share of the farm's) ÷ what they gave in those
+//                days. The whole dairy herd, dry cows and heifers included, because the milk has
+//                to pay for them too. Not what an animal cost to buy: a cow is not used up by a
+//                litre of milk.
+//   harvest      the cost per unit its season or grove already shows, averaged over the lots that
+//                harvested in the last 365 days, weighted by what each gave in them
+//   manure       nothing: the milk, the eggs and the meat already carry the keeping
+//
+// Nothing is stored. When a cost cannot be worked out the answer says what is missing, never zero.
+// These read a history, so they take a FullSnapshot. Money is paise, a unit cost is not rounded.
+
+import type { Expense, FeedLog, FeedPurchase, HealthLog, OutputLog, ProductRawType } from '../db/types'
+import { isLayer } from '../db/types'
+import { allTargets, targetKey, type FullSnapshot, type Target } from './snapshot'
+import { allocateCosts, type FarmSummary } from './summary'
+import { addDays, inclusiveDays, maxDate, minDate } from './dates'
+import { cropLots, cropSeason, cropTypeOf, harvestsOf } from './crop'
+import { isDairy } from './dairy'
+import { isFodderType } from './fodder'
+import { gradeOf, roundsOf, standingTargets, standingYear } from './standing'
+
+/** Days the cost of a litre or an egg is read over, ending on the batch date. */
+export const RAW_WINDOW_DAYS = 28
+/** How far back a lot's harvest still counts towards what a harvested unit costs. */
+export const HARVEST_LOOKBACK_DAYS = 365
+
+export type RawCost = { ok: true; perUnit: number } | { ok: false; missing: 'feed' | 'output' | 'harvest' }
+
+/** A lot with a known cost per unit, and the harvests that cost is counted in. */
+interface CostedLot {
+  costPerUnit: number
+  harvests: OutputLog[]
+}
+
+/** What is worked out once per snapshot, however many batches ask. */
+interface Prepared {
+  /** By date, so a window is found by binary search. */
+  feedLogs: FeedLog[]
+  healthLogs: HealthLog[]
+  outputLogs: OutputLog[]
+  producers: Map<'milk' | 'eggs', Target[]>
+  lots: Map<string, CostedLot[]>
+  costs: Map<string, RawCost>
+}
+const preparedCache = new WeakMap<FullSnapshot, Prepared>()
+
+function prepared(s: FullSnapshot): Prepared {
+  let p = preparedCache.get(s)
+  if (!p) {
+    p = {
+      feedLogs: byDate(s.feedLogs),
+      healthLogs: byDate(s.healthLogs),
+      outputLogs: byDate(s.outputLogs),
+      producers: new Map(),
+      lots: new Map(),
+      costs: new Map(),
+    }
+    preparedCache.set(s, p)
+  }
+  return p
+}
+
+function byDate<T extends { date: string }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** The rows of a date-sorted list within [from, to]. */
+function between<T extends { date: string }>(rows: T[], from: string, to: string): T[] {
+  const firstWhere = (past: (date: string) => boolean) => {
+    let lo = 0
+    let hi = rows.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (past(rows[mid].date)) hi = mid
+      else lo = mid + 1
+    }
+    return lo
+  }
+  return rows.slice(
+    firstWhere((d) => d >= from),
+    firstWhere((d) => d > to),
+  )
+}
+
+/** The part of each expense that falls within [from, to], by the days of its period inside it. */
+function expensesWithin(expenses: Expense[], from: string, to: string): Expense[] {
+  const out: Expense[] = []
+  for (const e of expenses) {
+    const periodStart = maxDate(e.periodStart, from)
+    const periodEnd = minDate(e.periodEnd, to)
+    const inside = inclusiveDays(periodStart, periodEnd)
+    if (inside === 0) continue
+    out.push({ ...e, periodStart, periodEnd, amount: (e.amount * inside) / inclusiveDays(e.periodStart, e.periodEnd) })
+  }
+  return out
+}
+
+function keepingWithin(s: FullSnapshot, targets: Target[], from: string, to: string, purchases: FeedPurchase[]) {
+  const p = prepared(s)
+  const rows = {
+    feedLogs: between(p.feedLogs, from, to),
+    healthLogs: between(p.healthLogs, from, to),
+    expenses: expensesWithin(s.expenses, from, to),
+  }
+  // Shared out over the whole farm, so a goat in the cows' pen takes its share before they do.
+  const { byTarget } = allocateCosts(s, rows, allTargets(s), purchases)
+  let feed = 0
+  let total = 0
+  for (const t of targets) {
+    const a = byTarget.get(targetKey(t.type, t.row.id))
+    if (!a) continue
+    feed += a.feedCost
+    total += a.feedCost + a.healthCost + a.directExpense + a.sharedExpense
+  }
+  return { feed, total }
+}
+
+/** Feed, health and expenses charged to `targets` within [from, to]; an expense is prorated by the days of its period inside the window. */
+export function keepingCost(
+  s: FullSnapshot,
+  targets: Target[],
+  from: string,
+  to: string,
+  purchases: FeedPurchase[],
+): number {
+  return keepingWithin(s, targets, from, to, purchases).total
+}
+
+/** What one unit of the farm's own raw material cost to produce, for a batch made on `date`. `f` is the snapshot's own summary. */
+export function rawCostOn(
+  s: FullSnapshot,
+  f: FarmSummary,
+  raw: { rawType: ProductRawType; rawCropTypeId?: string },
+  date: string,
+): RawCost {
+  const { costs } = prepared(s)
+  const key = `${raw.rawType}|${raw.rawCropTypeId ?? ''}|${date}`
+  let cost = costs.get(key)
+  if (!cost) {
+    cost = workOut(s, f, raw, date)
+    costs.set(key, cost)
+  }
+  return cost
+}
+
+function workOut(
+  s: FullSnapshot,
+  f: FarmSummary,
+  raw: { rawType: ProductRawType; rawCropTypeId?: string },
+  date: string,
+): RawCost {
+  switch (raw.rawType) {
+    case 'milk':
+    case 'eggs':
+      return producedCost(s, f, raw.rawType, date)
+    case 'manure':
+      return { ok: true, perUnit: 0 }
+    case 'harvest':
+      return harvestCost(s, f, raw.rawCropTypeId, date)
+    case 'other':
+    case 'product':
+      // Neither is an output the farm logs, so there is no output to divide a cost by.
+      return { ok: false, missing: 'output' }
+  }
+}
+
+function producersOf(s: FullSnapshot, type: 'milk' | 'eggs'): Target[] {
+  const { producers } = prepared(s)
+  let targets = producers.get(type)
+  if (!targets) {
+    targets = allTargets(s).filter((t) =>
+      type === 'milk' ? t.type === 'animal' && isDairy(s, t.row) : t.type === 'batch' && isLayer(t.row),
+    )
+    producers.set(type, targets)
+  }
+  return targets
+}
+
+function producedCost(s: FullSnapshot, f: FarmSummary, type: 'milk' | 'eggs', date: string): RawCost {
+  const from = addDays(date, -(RAW_WINDOW_DAYS - 1))
+  const targets = producersOf(s, type)
+  const cost = keepingWithin(s, targets, from, date, [...s.feedPurchases, ...f.grownPurchases])
+  if (cost.feed <= 0) return { ok: false, missing: 'feed' }
+  // Only what these targets gave: eggs off a flock whose keeping is not in the cost would make
+  // every egg look cheaper than it was.
+  const keys = new Set(targets.map((t) => targetKey(t.type, t.row.id)))
+  let qty = 0
+  for (const o of between(prepared(s).outputLogs, from, date)) {
+    if (o.type === type && keys.has(targetKey(o.targetType, o.targetId))) qty += o.qty
+  }
+  return qty > 0 ? { ok: true, perUnit: cost.total / qty } : { ok: false, missing: 'output' }
+}
+
+/** The seasons, groves and tagged palms of one crop that have a cost per unit. A fodder crop has none here: its cuttings are feed. */
+function costedLots(s: FullSnapshot, f: FarmSummary, cropTypeId: string): CostedLot[] {
+  const { lots } = prepared(s)
+  let out = lots.get(cropTypeId)
+  if (out) return out
+  out = []
+  const type = cropTypeOf(s, { cropTypeId })
+  if (!isFodderType(type)) {
+    for (const lot of cropLots(s)) {
+      const sum = f.targets.get(targetKey('batch', lot.id))
+      if (lot.cropTypeId !== cropTypeId || !sum) continue
+      const { costPerUnit } = cropSeason(s, lot, sum)
+      if (costPerUnit !== undefined) out.push({ costPerUnit, harvests: harvestsOf(s, lot.id) })
+    }
+    for (const t of standingTargets(s)) {
+      const sum = f.targets.get(targetKey(t.type, t.row.id))
+      if (t.row.cropTypeId !== cropTypeId || !sum) continue
+      const { costPerUnit, unit } = standingYear(s, t, sum)
+      if (costPerUnit === undefined) continue
+      // A grove's cost per unit is per nut, so only its nuts weigh: kilos of copra are not nuts.
+      out.push({ costPerUnit, harvests: roundsOf(s, t).filter((r) => (gradeOf(type, r)?.unit ?? r.unit) === unit) })
+    }
+  }
+  lots.set(cropTypeId, out)
+  return out
+}
+
+function harvestCost(s: FullSnapshot, f: FarmSummary, cropTypeId: string | undefined, date: string): RawCost {
+  if (!cropTypeId) return { ok: false, missing: 'harvest' }
+  const from = addDays(date, -HARVEST_LOOKBACK_DAYS)
+  let qty = 0
+  let cost = 0
+  for (const lot of costedLots(s, f, cropTypeId)) {
+    for (const h of between(lot.harvests, from, date)) {
+      qty += h.qty
+      cost += h.qty * lot.costPerUnit
+    }
+  }
+  return qty > 0 ? { ok: true, perUnit: cost / qty } : { ok: false, missing: 'harvest' }
+}

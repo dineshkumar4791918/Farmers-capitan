@@ -12,7 +12,7 @@ import {
   weightedHeadDaysInPen,
 } from './headcount'
 import { isCropBatch, isTree } from '../db/types'
-import type { FeedLog, FeedPurchase, OutputLog, Session, WeightLog } from '../db/types'
+import type { Expense, FeedLog, FeedPurchase, HealthLog, OutputLog, Session, WeightLog } from '../db/types'
 import { feedCoster } from './feed'
 import { grownPurchases } from './fodder'
 import { feedLogDryKg } from './ration'
@@ -82,7 +82,8 @@ export interface FarmSummary {
   worst?: TargetSummary
 }
 
-interface Acc {
+/** What keeping one target cost: its feed, its health, its own expenses and its share of the farm's. */
+export interface KeepingAcc {
   feedCost: number
   feedQtyKg: number
   healthCost: number
@@ -90,7 +91,7 @@ interface Acc {
   sharedExpense: number
 }
 
-function acc(): Acc {
+function acc(): KeepingAcc {
   return { feedCost: 0, feedQtyKg: 0, healthCost: 0, directExpense: 0, sharedExpense: 0 }
 }
 
@@ -220,26 +221,32 @@ export function computeFarm(s: Snapshot): FarmSummary {
   return computeFarmWith(s, [...s.feedPurchases, ...grown], grown)
 }
 
-function computeFarmWith(s: Snapshot, purchases: FeedPurchase[], grownPurchases: FeedPurchase[]): FarmSummary {
-  const targets = allTargets(s)
-  const accs = new Map<string, Acc>()
+/**
+ * Every feed log, health log and expense in `rows` charged to the targets it fell on. The farm's
+ * summary passes everything it has; the cost of a litre (calc/keeping.ts) passes four weeks.
+ */
+export function allocateCosts(
+  s: Snapshot,
+  rows: { feedLogs: FeedLog[]; healthLogs: HealthLog[]; expenses: Expense[] },
+  targets: Target[],
+  purchases: FeedPurchase[],
+): { byTarget: Map<string, KeepingAcc>; unallocatedFeedCost: number; unallocatedExpense: number } {
+  const accs = new Map<string, KeepingAcc>()
   for (const t of targets) accs.set(targetKey(t.type, t.row.id), acc())
   const get = (type: string, id: string) => accs.get(targetKey(type, id))
 
-  let unallocatedFeedCost = 0
   let unallocatedExpense = 0
 
   // Feed: direct to animal/batch, or split across a pen by head count on that date.
-  const feed = allocateFeed(s, s.feedLogs, targets, purchases)
+  const feed = allocateFeed(s, rows.feedLogs, targets, purchases)
   for (const [key, share] of feed.byTarget) {
     const a = accs.get(key)!
     a.feedCost = share.feedCost
     a.feedQtyKg = share.feedQtyKg
   }
-  unallocatedFeedCost += feed.unallocatedCost
 
   // Health: direct, or split across a pen by head count on that date.
-  for (const h of s.healthLogs) {
+  for (const h of rows.healthLogs) {
     if (h.targetType === 'pen') {
       const members = targetsInPenOn(s, h.targetId, h.date, targets)
       const counts = members.map((m) => costShareOn(s, m, h.date))
@@ -259,7 +266,7 @@ function computeFarmWith(s: Snapshot, purchases: FeedPurchase[], grownPurchases:
   }
 
   // Expenses: farm-wide by weighted head-days, pen by weighted head-days of members, else direct.
-  for (const e of s.expenses) {
+  for (const e of rows.expenses) {
     if (e.targetType === 'animal' || e.targetType === 'batch') {
       const a = get(e.targetType, e.targetId ?? '')
       if (a) a.directExpense += e.amount
@@ -300,6 +307,13 @@ function computeFarmWith(s: Snapshot, purchases: FeedPurchase[], grownPurchases:
     })
   }
 
+  return { byTarget: accs, unallocatedFeedCost: feed.unallocatedCost, unallocatedExpense }
+}
+
+function computeFarmWith(s: Snapshot, purchases: FeedPurchase[], grownPurchases: FeedPurchase[]): FarmSummary {
+  const targets = allTargets(s)
+  const { byTarget, unallocatedFeedCost, unallocatedExpense } = allocateCosts(s, s, targets, purchases)
+
   // Weights and outputs grouped by target once, instead of a scan of both tables per target.
   const weightsByTarget = groupByTarget(s.weightLogs)
   const outputsByTarget = groupByTarget(s.outputLogs)
@@ -308,7 +322,7 @@ function computeFarmWith(s: Snapshot, purchases: FeedPurchase[], grownPurchases:
     const key = targetKey(t.type, t.row.id)
     summaries.set(
       key,
-      summarize(s, t, get(t.type, t.row.id)!, weightsByTarget.get(key) ?? [], outputsByTarget.get(key) ?? []),
+      summarize(s, t, byTarget.get(key)!, weightsByTarget.get(key) ?? [], outputsByTarget.get(key) ?? []),
     )
   }
 
@@ -359,7 +373,13 @@ function groupByTarget<T extends { targetType: string; targetId: string }>(rows:
 }
 
 /** `weightRows` and `outputRows` are the target's own logs, in snapshot order. */
-function summarize(s: Snapshot, t: Target, a: Acc, weightRows: WeightLog[], outputRows: OutputLog[]): TargetSummary {
+function summarize(
+  s: Snapshot,
+  t: Target,
+  a: KeepingAcc,
+  weightRows: WeightLog[],
+  outputRows: OutputLog[],
+): TargetSummary {
   const weights = [...weightRows].sort((x, y) => x.date.localeCompare(y.date))
   const firstWeight = weights[0] ? { date: weights[0].date, kg: weights[0].weightKg } : undefined
   const lastW = weights[weights.length - 1]
