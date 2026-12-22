@@ -255,6 +255,41 @@ describe('the running average', () => {
     expect(state.costPerUnit).toBeUndefined()
   })
 
+  test.each([[undefined], [[]]])(
+    'a batch with no inputs (%j) is missing them, and counts as unknown in the average',
+    (inputs) => {
+      const priced = { ...copra, salePrice: 38000, rawPrice: 4500 }
+      const empty = log('copra', 'made', 5, ago(2), { inputs })
+      const good = madeFor('copra', 5, 10000, ago(3))
+      const state = productBook(snapshot({ products: [priced], productLogs: [good, empty] })).byId.get('copra')!
+      const b = state.batches[1]
+      expect(b).toMatchObject({ known: false, missing: ['inputs'], other: 0 })
+      expect(b.cost).toBeUndefined()
+      expect(b.costPerUnit).toBeUndefined()
+      expect(b.againstRaw).toBeUndefined()
+      expect(state).toMatchObject({ qty: 10, costKnown: false })
+      expect(state.costPerUnit).toBeUndefined()
+      expect(state.margin).toBeUndefined()
+      // Forgotten once it is all gone, as any incomplete batch is.
+      const later = [log('copra', 'sold', 10, ago(1)), madeFor('copra', 5, 10000, TODAY)]
+      const next = productBook(snapshot({ products: [priced], productLogs: [good, empty, ...later] }))
+      expect(next.byId.get('copra')).toMatchObject({ qty: 5, costKnown: true, costPerUnit: 2000 })
+    },
+  )
+
+  test.each([0, -2])('a made log of %d adds no stock and leaves the average a number', (qty) => {
+    const bad = madeFor('copra', qty, 5000, ago(2))
+    const good = madeFor('copra', 5, 10000, ago(3))
+    const state = productBook(snapshot({ products: [copra], productLogs: [good, bad] })).byId.get('copra')!
+    expect(state).toMatchObject({ qty: 5, costKnown: true, costPerUnit: 2000, oldestOn: ago(3) })
+    expect(state.batches[1].costPerUnit).toBeUndefined()
+    // Also with stock below zero, and with nothing in stock at all.
+    const sale = log('copra', 'sold', 1, ago(4))
+    const short = productBook(snapshot({ products: [copra], productLogs: [sale, bad] })).byId.get('copra')!
+    expect(short).toMatchObject({ qty: -1, costKnown: true })
+    expect(short.costPerUnit).toBeUndefined()
+  })
+
   test('a log whose product is gone is skipped everywhere', () => {
     const s = snapshot({
       products: [copra],

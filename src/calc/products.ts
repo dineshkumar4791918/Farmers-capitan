@@ -19,13 +19,16 @@ import { rawCostOn } from './keeping'
 import { liveProductLogs, ownRawQty } from './productDraw'
 import { omit } from '../lib/omit'
 
-/** What kept a batch's cost from being worked out. 'history' is not loaded here, rather than not logged. */
-export type Missing = 'feed' | 'output' | 'harvest' | 'amount' | 'stockPrice' | 'product' | 'history'
+/**
+ * What kept a batch's cost from being worked out. 'inputs' is a batch that says nothing of what
+ * went in; 'history' is not loaded here, rather than not logged.
+ */
+export type Missing = 'feed' | 'output' | 'harvest' | 'amount' | 'stockPrice' | 'product' | 'history' | 'inputs'
 
 export interface BatchCost {
   log: ProductLog
   known: boolean
-  /** Absent when not known, as is costPerUnit. */
+  /** Absent when not known, as is costPerUnit, which also needs a quantity made. */
   cost?: number
   costPerUnit?: number
   missing: Missing[]
@@ -33,7 +36,7 @@ export interface BatchCost {
   other: number
   /** The farm's own raw material that went in. */
   ownRawQty: number
-  /** What making it earned over selling the raw. Needs both prices and every other input priced, not the raw's cost. */
+  /** What making it earned over selling the raw. Needs both prices, the inputs recorded and every other input priced, not the raw's cost. */
   againstRaw?: number
 }
 
@@ -92,6 +95,8 @@ function takeOut(r: Running, qty: number) {
 }
 
 function putIn(r: Running, qty: number, cost: number | undefined) {
+  // A save refuses such a batch; one that arrives anyway adds no stock and prices nothing.
+  if (!(qty > 0)) return
   // Stock below zero was taken out before this batch was entered: it comes out of this batch, at
   // this batch's cost, so what is left is priced by the batch alone.
   const short = Math.max(0, -r.qty)
@@ -220,6 +225,10 @@ export function productBook(
     let own = 0
     let paid = 0
     let otherKnown = true
+    if (!log.inputs?.length) {
+      missing.add('inputs')
+      otherKnown = false
+    }
     for (const i of log.inputs ?? []) {
       const price = priceOf(product, log, i)
       if (!price.ok) {
@@ -240,7 +249,7 @@ export function productBook(
     batch.known = missing.size === 0
     if (batch.known) {
       batch.cost = batch.other + own
-      batch.costPerUnit = batch.cost / log.qty
+      if (log.qty > 0) batch.costPerUnit = batch.cost / log.qty
     }
     if (otherKnown) batch.againstRaw = againstRaw(product, log, batch.other)
     return batch
@@ -290,7 +299,7 @@ function oldestOnHand({ qty, batches }: ProductState): string | undefined {
   if (qty <= 0) return undefined
   let left = qty
   for (let i = batches.length - 1; i >= 0; i--) {
-    left -= batches[i].log.qty
+    left -= Math.max(0, batches[i].log.qty)
     if (left < NOTHING) return batches[i].log.date
   }
   return batches[0]?.log.date
