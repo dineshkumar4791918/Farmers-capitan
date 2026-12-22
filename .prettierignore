@@ -8,6 +8,7 @@ playwright-report
 test-results
 .vercel
 .claude
+.superpowers
 
 # Generated
 package-lock.json
