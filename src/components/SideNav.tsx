@@ -12,15 +12,16 @@ import { useIsOwner } from '../sync/role'
 import { tabsFor } from './ui'
 
 /**
- * Home, the farm, Feed or Inputs, then everything More lists. Log is not here: it is the button
+ * Home, the farm, Feed or Inputs (or Products), then everything More lists. Log is not here: it is the button
  * above the list. `match` marks an entry that is current on more screens than its own address.
  */
 // eslint-disable-next-line react-refresh/only-export-components -- the list lives with the nav that draws it
 export function sideNavFor(
   keeps: Keeps | undefined,
   more: ReturnType<typeof moreItems>,
+  makesProducts?: boolean,
 ): { to: string; label: string; icon: ReactNode; match?: RegExp }[] {
-  const tabs = tabsFor(keeps)
+  const tabs = tabsFor(keeps, makesProducts)
     .filter((tab) => tab.key !== 'log' && tab.key !== 'more')
     .map((tab) => ({
       to: tab.to,
@@ -48,7 +49,7 @@ export function SideNav({ s }: { s: WindowedSnapshot }) {
         {t('tabs.log')}
       </NavLink>
       <nav aria-label={t('nav.main')}>
-        {sideNavFor(s.farm.keeps, moreItems(s, isOwner)).map((item) => {
+        {sideNavFor(s.farm.keeps, moreItems(s, isOwner), s.farm.makesProducts).map((item) => {
           const inside = (
             <>
               <i aria-hidden="true">{item.icon}</i>

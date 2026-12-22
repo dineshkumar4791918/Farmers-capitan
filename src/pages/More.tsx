@@ -4,7 +4,7 @@ import i18n from '../i18n'
 import type { WindowedSnapshot } from '../calc/snapshot'
 import { Link } from 'react-router-dom'
 import type { PageProps } from '../App'
-import { PageHead } from '../components/ui'
+import { PageHead, tabsFor } from '../components/ui'
 import { Glyph } from '../components/glyphs'
 import { MoreExtras } from '../components/MoreExtras'
 import { useIsOwner } from '../sync/role'
@@ -114,7 +114,21 @@ export function moreItems(
   const t = i18n.t
   const animals = keepsAnimals(s.farm)
   const crops = keepsCrops(s.farm)
+  // On a farm that makes products, Products has the tab Feed or Inputs had (item 22).
+  const feed = s.farm.makesProducts
+    ? [
+        {
+          to: '/feed',
+          key: 'feed',
+          label: s.farm.keeps === 'crops' ? t('tabs.inputs') : t('tabs.feed'),
+          sub: '',
+          ownerOnly: false,
+          icon: tabsFor(s.farm.keeps).find((tab) => tab.to === '/feed')!.icon,
+        },
+      ]
+    : []
   return [
+    ...feed,
     { to: '/more/reports', key: 'reports', label: t('reports.title'), sub: '', ownerOnly: true, icon: glyph.chart },
     {
       to: '/more/pens',

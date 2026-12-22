@@ -9,7 +9,7 @@
 // Nothing here is stored. A cost that cannot be worked out is absent and says what is missing:
 // no figure, no zero. Money is paise, a unit cost is not rounded.
 
-import type { FeedLog, Product, ProductInput, ProductLog } from '../db/types'
+import type { FeedLog, Language, Product, ProductInput, ProductLog } from '../db/types'
 import type { FullSnapshot, Snapshot } from './snapshot'
 import { computeFarm, type FarmSummary } from './summary'
 import { daysBetween } from './dates'
@@ -129,6 +129,11 @@ function historyOf(s: Snapshot & { windowFrom?: string }): History | undefined {
     ownHistory.set(s, h)
   }
   return h
+}
+
+/** A product's name in the farm's language. */
+export function productName(p: Pick<Product, 'name' | 'nameTa'>, language: Language): string {
+  return language === 'ta' ? p.nameTa?.trim() || p.name : p.name
 }
 
 /** What the farm's own raw material in a batch cost to produce. */

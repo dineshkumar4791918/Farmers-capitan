@@ -20,6 +20,19 @@ describe('tabsFor', () => {
     expect(tabsFor('crops').map((x) => x.key)).toEqual(['home', 'crops', 'log', 'inputs', 'more'])
     expect(tabsFor(undefined).map((x) => x.key)).toEqual(['home', 'animals', 'log', 'feed', 'more'])
   })
+
+  it('gives a farm that makes products Products where Feed was', () => {
+    expect(tabsFor('animals', true).map((x) => x.key)).toEqual(['home', 'animals', 'log', 'products', 'more'])
+    expect(tabsFor('crops', true).map((x) => x.key)).toEqual(['home', 'crops', 'log', 'products', 'more'])
+    expect(tabsFor('both', true).map((x) => x.key)).toEqual(['home', 'farm', 'log', 'products', 'more'])
+    expect(tabsFor(undefined, true).map((x) => x.key)).toEqual(['home', 'animals', 'log', 'products', 'more'])
+  })
+
+  it('leaves a farm that makes nothing as it was', () => {
+    expect(tabsFor('both', false).map((x) => x.key)).toEqual(['home', 'farm', 'log', 'feed', 'more'])
+    expect(tabsFor('animals', false).map((x) => x.key)).toEqual(['home', 'animals', 'log', 'feed', 'more'])
+    expect(tabsFor('crops', false).map((x) => x.key)).toEqual(['home', 'crops', 'log', 'inputs', 'more'])
+  })
 })
 
 describe('the Farm tab in the bar', () => {

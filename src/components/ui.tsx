@@ -679,6 +679,20 @@ const icons = {
       <path d="M9 8V5a3 3 0 0 1 6 0v3" />
     </svg>
   ),
+  products: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M21 8 12 3 3 8v8l9 5 9-5z" />
+      <path d="m3 8 9 5 9-5" />
+      <path d="M12 13v8" />
+    </svg>
+  ),
   more: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
       <circle cx="5" cy="12" r="1.2" />
@@ -697,18 +711,25 @@ const icons = {
  * so Animals becomes Crops and Feed becomes Inputs — the same two screens, named for what is on
  * them. A farm that keeps both has one Farm tab for the two, with FarmSwitch at the top of each
  * screen, which leaves Feed its slot (item 21).
+ *
+ * A farm that makes products has Products in that fourth slot, whatever it keeps, and Feed or
+ * Inputs moves under More (item 22).
  */
-export function tabsFor(keeps: Keeps | undefined): { to: string; key: keyof typeof icons; icon: ReactNode }[] {
+export function tabsFor(
+  keeps: Keeps | undefined,
+  makesProducts = false,
+): { to: string; key: keyof typeof icons; icon: ReactNode }[] {
   const tab = (to: string, key: keyof typeof icons) => ({ to, key, icon: icons[key] })
   const home = tab('/', 'home')
   const log = tab('/log', 'log')
   const more = tab('/more', 'more')
-  if (keeps === 'crops') return [home, tab('/crops', 'crops'), log, tab('/feed', 'inputs'), more]
-  if (keeps === 'both') return [home, tab(farmTabPath(), 'farm'), log, tab('/feed', 'feed'), more]
-  return [home, tab('/animals', 'animals'), log, tab('/feed', 'feed'), more]
+  const fourth = makesProducts ? tab('/products', 'products') : tab('/feed', keeps === 'crops' ? 'inputs' : 'feed')
+  if (keeps === 'crops') return [home, tab('/crops', 'crops'), log, fourth, more]
+  if (keeps === 'both') return [home, tab(farmTabPath(), 'farm'), log, fourth, more]
+  return [home, tab('/animals', 'animals'), log, fourth, more]
 }
 
-export function TabBar({ keeps }: { keeps?: Keeps }) {
+export function TabBar({ keeps, makesProducts }: { keeps?: Keeps; makesProducts?: boolean }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   // Redraws the bar when the remembered half changes, so the Farm tab's link is never stale.
@@ -716,7 +737,7 @@ export function TabBar({ keeps }: { keeps?: Keeps }) {
   const onFarm = FARM_PATHS.farm.test(pathname)
   return (
     <nav className="tabbar">
-      {tabsFor(keeps).map((tab) =>
+      {tabsFor(keeps, makesProducts).map((tab) =>
         // Not a NavLink: the Farm tab is current on screens its own address does not cover.
         tab.key === 'farm' ? (
           <Link key={tab.key} to={tab.to} className={onFarm ? 'on' : ''} aria-current={onFarm ? 'page' : undefined}>

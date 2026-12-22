@@ -26,7 +26,7 @@ const positive = (n: number | undefined): boolean => n !== undefined && Number.i
 const trimmed = (s: string | undefined): string | undefined => s?.trim() || undefined
 
 /** Whether the chain of "made from" that starts at `from` arrives at `id`. */
-function madeFrom(products: Product[], from: string | undefined, id: string): boolean {
+export function madeFrom(products: Product[], from: string | undefined, id: string): boolean {
   const byId = new Map(products.map((p) => [p.id, p]))
   const seen = new Set<string>()
   for (let at = from; at && !seen.has(at); at = byId.get(at)?.rawProductId) {
