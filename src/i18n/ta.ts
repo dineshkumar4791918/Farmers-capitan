@@ -546,6 +546,11 @@ export const ta: Translation = {
       'கடந்த 30 நாட்கள்: ஒவ்வொரு கொட்டகையின் ஆடுகள் கொடுத்த தீவனத்திற்கு எத்தனை கிலோ வளர்ந்தன, அதிகம் கொடுத்த தீவனத்துடன்.',
     kgPer100: '{{kg}} kg / ₹100',
     monthsShort: 'ஜன பிப் மார் ஏப் மே ஜூன் ஜூலை ஆக செப் அக் நவ டிச',
+    // The columns of the cash-flow table on a wide screen (item 21). Native review pending.
+    month: 'மாதம்',
+    moneyIn: 'வரவு',
+    moneyOut: 'செலவு',
+    net: 'நிகரம்',
   },
   cloud: {
     title: 'கிளவுட் காப்பு',

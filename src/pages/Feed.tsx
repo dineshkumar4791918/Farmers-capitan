@@ -63,7 +63,7 @@ export default function Feed({ s }: PageProps) {
     })
 
   return (
-    <div className="page stack">
+    <div className="page stack feed-page">
       <PageHead
         title={crops && !animals ? t('feed.inputsTitle') : t('feed.title')}
         // Icon actions, not two text buttons: at 360 px the two labels pushed the title onto a

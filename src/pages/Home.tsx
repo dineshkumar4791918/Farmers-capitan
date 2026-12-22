@@ -104,7 +104,7 @@ export default function Home({ s }: PageProps) {
     iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
 
   return (
-    <div className="page stack">
+    <div className="page stack home-page">
       {/* 1. Feed. The header is the round: what is fed, and the two biggest targets on the screen. */}
       <header className="hero bleed home-hero">
         <div className="greeting">

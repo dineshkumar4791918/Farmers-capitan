@@ -534,6 +534,10 @@ export const en = {
     kgPer100: '{{kg}} kg / ₹100',
     // Twelve short month names, space separated, for the cash-flow chart's axis (src/pages/Reports.tsx).
     monthsShort: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec',
+    month: 'Month',
+    moneyIn: 'Money in',
+    moneyOut: 'Money out',
+    net: 'Net',
   },
   cloud: {
     title: 'Cloud backup',

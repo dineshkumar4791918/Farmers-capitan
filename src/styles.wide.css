@@ -178,6 +178,141 @@
     justify-content: flex-end;
   }
 
+  /* Home: the header and the figures across the top, then the round on the left and everything
+     else on the right. The same elements in the same order as the phone's, placed by the grid. */
+  .home-page,
+  .reports-page,
+  .feed-page {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--sp-4);
+    align-content: start;
+    align-items: start;
+  }
+  /* The top four rows are the full-width parts. Any of them may be absent, so they are all held
+     here, or the cards below would move up into the gap. */
+  .home-page::before {
+    content: '';
+    grid-area: 1 / 1 / 5 / -1;
+  }
+  .home-page > .home-hero {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .home-page > .empty-card {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .home-page > .note-card {
+    grid-area: 3 / 1 / 4 / -1;
+  }
+  .home-page > .home-tiles {
+    grid-area: 4 / 1 / 5 / -1;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .home-page > .start-cards {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+  /* The grid's gap spaces them; the stacked cards' margin would drop all but the first. */
+  .home-page .start-cards > .card {
+    margin-top: 0;
+  }
+  /* The demo button and its line are not a fourth card: a row of their own, at a button's width. */
+  .home-page .start-cards > div {
+    grid-column: 1 / -1;
+    width: min(100%, 400px);
+    justify-self: center;
+  }
+  /* With a round, it has the left three fifths, and the other column is never narrower than a
+     phone's cards, which the banners and the Tamil rows are drawn for. It spans down into the one flexible row, so its
+     height is taken there and does not spread apart the cards beside it. */
+  .home-page:has(> .round-card) {
+    grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+    grid-template-rows: repeat(24, auto) 1fr;
+  }
+  .home-page:has(> .round-card) > :not(.home-hero, .empty-card, .note-card, .home-tiles, .round-card) {
+    grid-column: 2;
+  }
+  .home-page > .round-card {
+    grid-area: 5 / 1 / -1 / 2;
+  }
+
+  /* Reports: the two charted cards take the width, the rest sit side by side where there is room. */
+  .reports-page {
+    grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  }
+  .reports-page > :is(.page-head, .chips, .hero, .report-card) {
+    grid-column: 1 / -1;
+  }
+  .report-card {
+    container-type: inline-size;
+  }
+  .report-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-4);
+    align-items: start;
+  }
+  /* Beside each other where the card is wide enough to read both; else the table is underneath. */
+  @container (min-width: 760px) {
+    .report-pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .report-table {
+    overflow-x: auto;
+  }
+  .report-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  /* The card's heading already says it on screen; the caption names the table. */
+  .report-table caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .report-table :is(th, td) {
+    padding: var(--sp-2);
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .report-table thead th {
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+  .report-table tbody th {
+    max-width: 16ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+  }
+  .report-table tfoot :is(th, td) {
+    border-bottom: 0;
+    font-weight: 800;
+  }
+  .report-table :is(th, td).num {
+    text-align: right;
+  }
+  .report-card.pad0 .report-table {
+    padding: 0 var(--sp-2) var(--sp-2);
+  }
+
+  /* Feed: the stock cards in as many columns as fit. */
+  .feed-page {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  }
+  .feed-page > :is(.page-head, .note-card, .empty-card) {
+    grid-column: 1 / -1;
+  }
+
   /* A sheet is a dialog: centred, rounded all round, and no handle to drag it by. */
   .sheet-back {
     align-items: center;
