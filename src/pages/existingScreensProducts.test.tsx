@@ -196,7 +196,10 @@ describe('the output sheet', () => {
 describe('Home', () => {
   it('says how much milk is kept and not yet used, and Make opens the batch form', async () => {
     home(dairy())
-    expect(screen.getByText('40 litre milk kept for products, not yet used')).toBeInTheDocument()
+    // The row's one line is cut short on a phone, so the quantity and the raw material stand in the
+    // title by themselves and the rest is under it.
+    expect(screen.getByText('40 litre milk')).toHaveClass('title')
+    expect(screen.getByText('kept for products, not yet used')).toHaveClass('meta')
     await userEvent.click(screen.getByRole('button', { name: 'Make' }))
     expect(screen.getByTestId('where')).toHaveTextContent('/products/p1/make')
   })
@@ -274,6 +277,31 @@ describe('the Log', () => {
     expect(screen.getByRole('button', { name: /Curd/ })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Paneer/ }))
     expect(screen.getByTestId('where')).toHaveTextContent('/products/p1/make')
+  })
+
+  const today = (farm: Snapshot['farm']) =>
+    log(
+      dairy({
+        farm,
+        outputLogs: [
+          output('milk', { date: TODAY }),
+          output('eggs', { date: TODAY, targetType: 'batch', targetId: 'h1', type: 'eggs', qty: 30, unit: 'count' }),
+        ],
+        batches: [hens],
+      }),
+      '/log?mode=today',
+    )
+
+  it('says stored milk and eggs are for products on a farm that makes them', () => {
+    today(MAKES)
+    expect(screen.getByText('· Milk 60 litre · For products')).toBeInTheDocument()
+    expect(screen.getByText('· Eggs 30 nos · For products')).toBeInTheDocument()
+  })
+
+  it('says they are in store on a farm that makes nothing', () => {
+    today(FARM)
+    expect(screen.getByText('· Milk 60 litre · In store')).toBeInTheDocument()
+    expect(screen.getByText('· Eggs 30 nos · In store')).toBeInTheDocument()
   })
 
   it('lists none under Feed, or on a farm that makes nothing', () => {

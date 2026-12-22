@@ -45,12 +45,19 @@ export function entryText(s: Snapshot, e: LogEntry, t: TFunction): { target: str
         target: targetName(e.row.targetType, e.row.targetId) ?? '?',
         what: `${t('log.weight')} ${num(e.row.weightKg)} kg${e.row.method === 'estimate' ? ` (${t('log.estimate')})` : ''}`,
       }
-    case 'output':
+    case 'output': {
+      const { type, disposition } = e.row
+      // Milk and eggs stored on a farm that makes products were kept to make them from (item 22).
+      const forProducts = !!s.farm.makesProducts && disposition === 'stored' && (type === 'milk' || type === 'eggs')
+      const became = forProducts
+        ? t('products.forProducts')
+        : t(`log.${disposition === 'fed_back' ? 'fedBack' : disposition}`)
       return {
         target: targetName(e.row.targetType, e.row.targetId) ?? '?',
-        what: `${t(`log.${e.row.type}`)} ${num(e.row.qty)} ${unitLabel(t, e.row.unit)} · ${t(`log.${e.row.disposition === 'fed_back' ? 'fedBack' : e.row.disposition}`)}`,
+        what: `${t(`log.${type}`)} ${num(e.row.qty)} ${unitLabel(t, e.row.unit)} · ${became}`,
         session: e.row.session ? t(`session.${e.row.session}`) : undefined,
       }
+    }
     case 'health':
       return {
         target: targetName(e.row.targetType, e.row.targetId) ?? '?',

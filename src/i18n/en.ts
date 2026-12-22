@@ -1236,7 +1236,7 @@ export const en = {
     recentDays: 'Last 28 days',
     someLeftOut: 'Last 28 days, some batches left out',
     forProducts: 'For products',
-    keptUnused: '{{qty}} {{raw}} kept for products, not yet used',
+    keptUnused: 'kept for products, not yet used',
     makeNow: 'Make',
     againstRawWeek: 'Products against selling raw, 7 days',
     weekLeftOut: '(some batches left out)',

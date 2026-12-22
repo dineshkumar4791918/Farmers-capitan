@@ -106,9 +106,11 @@ export function RawKeptCard({ s }: { s: Snapshot }) {
         {rows.map(({ key, products, left, unit }) => (
           <li key={key}>
             <div className="grow">
+              {/* The title is cut short on a narrow phone: the quantity and what it is are all of it. */}
               <div className="title">
-                {t('products.keptUnused', { qty: `${num(left)} ${unitLabel(t, unit)}`, raw: rawName(products[0]) })}
+                {num(left)} {unitLabel(t, unit)} {rawName(products[0])}
               </div>
+              <div className="meta">{t('products.keptUnused')}</div>
             </div>
             <button
               type="button"
