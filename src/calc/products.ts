@@ -197,16 +197,22 @@ function withoutMoney(s: Snapshot): Snapshot {
  * `full` is the whole history and its summary, for a caller whose own snapshot is a window;
  * without it, what needs a history is missing 'history'. `money: false` is a worker's book:
  * quantities, and no figure in rupees.
+ *
+ * `rawCost: false` leaves what the farm's own raw material cost unworked (manure is still
+ * nothing): a batch that used any is missing 'history', and so is every figure built on it, a
+ * cost, a cost per unit, a margin, and the price of a product made from it, which `againstRaw`
+ * takes off. Only for a caller that reads revenue, cashOut, stockCost and grownStockCost.
  */
 export function productBook(
   snapshot: Snapshot,
-  opts: { full?: { s: FullSnapshot; f: FarmSummary }; money?: boolean } = {},
+  opts: { full?: { s: FullSnapshot; f: FarmSummary }; money?: boolean; rawCost?: boolean } = {},
 ): ProductBook {
   const money = opts.money !== false
   const s = money ? snapshot : withoutMoney(snapshot)
   // Asked for only when an input needs it: summarising a farm is not free.
   const history = () => opts.full ?? historyOf(snapshot)
   const stockPrice = stockPricer(s, history)
+  const rawHistory = opts.rawCost === false ? () => undefined : history
 
   const book: ProductBook = { byId: new Map(), revenue: 0, cashOut: 0, stockCost: 0, grownStockCost: 0, cashRows: [] }
   const running = new Map<string, Running>()
@@ -219,7 +225,7 @@ export function productBook(
     const qty = i.qty ?? 0
     switch (i.kind) {
       case 'own':
-        return ownPrice(product, qty, log.date, history)
+        return ownPrice(product, qty, log.date, rawHistory)
       case 'bought':
       case 'cost': {
         const paid = log.inputCosts?.[i.id]

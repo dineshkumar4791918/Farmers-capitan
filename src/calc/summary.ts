@@ -235,13 +235,13 @@ export function computeFarm(s: Snapshot): FarmSummary {
 /**
  * Adds what products brought in and cost to the farm's totals; no target's figures change.
  *
- * `f` is filled in rather than copied: the raw costs worked out here are remembered for this very
- * summary (calc/keeping.ts), so a screen that asks for the book with it does not work them out
- * again. The book must be given `f`, or it would ask computeFarm for one and never finish.
+ * Neither total depends on what the farm's own raw material cost, so that is not worked out here:
+ * over years of batches it is most of the time this would take. The book must be given `f`, or a
+ * fodder stock input would have it ask computeFarm for one and never finish.
  */
 function addProducts(s: Snapshot, f: FarmSummary): FarmSummary {
   if (s.productLogs.length === 0) return f
-  const book = productBook(s, { full: { s, f } })
+  const book = productBook(s, { full: { s, f }, rawCost: false })
   f.productRevenue = book.revenue
   f.productCost = book.cashOut + book.stockCost - book.grownStockCost
   f.totalRevenue += f.productRevenue

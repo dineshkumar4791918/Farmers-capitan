@@ -346,6 +346,41 @@ test('a worker book carries quantities and no money', () => {
     expect(keys).not.toContain(money)
 })
 
+test('without raw cost, what depends on it is unknown, never a figure short of it, and the money is the same', () => {
+  const laddu = product('laddu', { rawType: 'product', rawProductId: 'paneer', salePrice: 50000, rawPrice: 30000 })
+  const s = dairy({
+    products: [paneer, laddu],
+    productLogs: [
+      paneerBatch({ date: ago(1) }),
+      log('laddu', 'made', 2, TODAY, { inputs: [draws('paneer', 1)] }),
+      log('paneer', 'sold', 5, TODAY, { pricePerUnit: 38000 }),
+    ],
+  })
+  const full = { s, f: computeFarm(s) }
+  const priced = productBook(s, { full })
+  const book = productBook(s, { full, rawCost: false })
+
+  const [b] = book.byId.get('paneer')!.batches
+  // Against raw cancels the raw's own cost, so a batch without a product input keeps it.
+  expect(b).toMatchObject({ known: false, missing: ['history'], other: 67000, againstRaw: 38000 })
+  expect(b.cost).toBeUndefined()
+  expect(b.costPerUnit).toBeUndefined()
+  expect(book.byId.get('paneer')).toMatchObject({ costKnown: false })
+  expect(book.byId.get('paneer')!.costPerUnit).toBeUndefined()
+  expect(book.byId.get('paneer')!.margin).toBeUndefined()
+
+  // A product input is priced at its source's average, which holds the raw cost: so here against
+  // raw does depend on it.
+  expect(priced.byId.get('laddu')!.batches[0].againstRaw).toBeDefined()
+  const [made] = book.byId.get('laddu')!.batches
+  expect(made).toMatchObject({ known: false, missing: ['product'] })
+  expect(made.cost).toBeUndefined()
+  expect(made.againstRaw).toBeUndefined()
+
+  const { revenue, cashOut, stockCost, grownStockCost, cashRows } = priced
+  expect(book).toMatchObject({ revenue, cashOut, stockCost, grownStockCost, cashRows })
+})
+
 test('the oldest stock is first in first out and marks a product past its keeping days', () => {
   const curd = product('curd', { keepsDays: 3 })
   const logs = [madeFor('curd', 5, 1000, ago(6)), madeFor('curd', 5, 1000, ago(3))]

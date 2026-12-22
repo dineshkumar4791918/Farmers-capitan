@@ -22,7 +22,7 @@ import {
   readHistoryForTarget,
   windowStart,
 } from './loaders'
-import { loadProducts } from './loadSeed'
+import { buildLoadFarm, loadProducts } from './loadSeed'
 import { computeFarm } from '../calc/summary'
 import { productBook } from '../calc/products'
 import type { FullSnapshot } from '../calc/snapshot'
@@ -367,5 +367,27 @@ describe(`the same farm making three products for ${YEARS} years`, () => {
       console.log(`[scale] ${doubled.productLogs.length} product logs · cold product book ${bookMs.toFixed(0)} ms`)
     // Generous, as above: this catches a cost worked out per batch or a scan per log.
     expect(bookMs).toBeLessThan(10_000)
+  }, 60_000)
+})
+
+describe('the load farm with three years of products', () => {
+  it('prices the farm in little more time than it takes without them', async () => {
+    const d = buildLoadFarm(TODAY)
+    const s = { ...d, farm: d.farms[0], today: TODAY }
+    const median = async (x: typeof s) => {
+      const runs: number[] = []
+      // A copy each time, so nothing remembered for the last run is found again.
+      for (let i = 0; i < 5; i++) runs.push(await ms(async () => computeFarm({ ...x })))
+      return runs.sort((a, b) => a - b)[2]
+    }
+    const without = await median({ ...s, productLogs: [] })
+    const withThem = await median(s)
+    if ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.PERF)
+      console.log(
+        `[scale] computeFarm, load farm · without products ${without.toFixed(1)} ms · with ${withThem.toFixed(1)} ms`,
+      )
+    // Against the same farm on the same machine, with a floor for timer noise. Working out what each
+    // day's milk cost here takes many times longer than all the rest of computeFarm.
+    expect(withThem).toBeLessThan(Math.max(without * 4, 150))
   }, 60_000)
 })
