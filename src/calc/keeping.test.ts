@@ -154,10 +154,12 @@ describe('milk', () => {
     expect(costOf(unmilked, 'milk')).toEqual({ ok: false, missing: 'output' })
   })
 
-  test('the same question of the same snapshot is answered once', () => {
+  test('the same question of the same snapshot and summary is answered once', () => {
     const s = snapshot({ animals: herd, feedLogs: [penFeed(28000)], outputLogs: milk })
-    expect(costOf(s, 'milk')).toBe(costOf(s, 'milk'))
-    expect(costOf(s, 'milk', undefined, ago(1))).not.toBe(costOf(s, 'milk'))
+    const f = computeFarm(s)
+    const today = rawCostOn(s, f, { rawType: 'milk' }, TODAY)
+    expect(rawCostOn(s, f, { rawType: 'milk' }, TODAY)).toBe(today)
+    expect(rawCostOn(s, f, { rawType: 'milk' }, ago(1))).not.toBe(today)
   })
 })
 
@@ -273,5 +275,40 @@ describe('harvest', () => {
       outputLogs: [harvest('A', 300)],
     })
     expect(costOf(s, 'harvest', 'groundnut')).toEqual({ ok: false, missing: 'harvest' })
+  })
+})
+
+describe('two summaries of one snapshot', () => {
+  // computeFarm prices a fodder farm in two passes, so one snapshot can be asked about with either.
+  const lot = (name: string, cropTypeId: string, cost: number) =>
+    batch(name, { species: 'crop', kind: 'crop', cropTypeId, purchasePrice: cost, penId: undefined })
+
+  test('a litre is priced from the summary it was asked with', () => {
+    const s = snapshot({
+      feedItems: [MAIZE, { id: 'grass', farmId, name: 'Grass', unit: 'kg' }],
+      cropTypes: [{ id: 'napier', farmId, name: 'Napier', shape: 'fodder', unit: 'kg', feedItemId: 'grass' }],
+      animals: [animal('c1')],
+      batches: [lot('plot', 'napier', 5000)],
+      feedLogs: [penFeed(1000), { ...penFeed(0), feedItemId: 'grass', qty: 100, costAtLog: undefined }],
+      outputLogs: [harvest('plot', 100, { date: ago(10), disposition: 'fed_back' }), output('c1', 100)],
+    })
+    const final = computeFarm(s)
+    const boughtOnly = { ...final, grownPurchases: [] }
+    expect(rawCostOn(s, boughtOnly, { rawType: 'milk' }, TODAY)).toEqual({ ok: true, perUnit: expect.closeTo(10) })
+    expect(rawCostOn(s, final, { rawType: 'milk' }, TODAY)).toEqual({ ok: true, perUnit: expect.closeTo(60) })
+  })
+
+  test('a harvest is priced from the summary it was asked with', () => {
+    const s = snapshot({
+      cropTypes: [{ id: 'groundnut', farmId, name: 'Groundnut', shape: 'season', unit: 'kg' }],
+      batches: [lot('A', 'groundnut', 3000)],
+      outputLogs: [harvest('A', 100)],
+    })
+    const raw = { rawType: 'harvest' as const, rawCropTypeId: 'groundnut' }
+    const f = computeFarm(s)
+    const sum = f.targets.get('batch:A')!
+    const dearer = { ...f, targets: new Map([['batch:A', { ...sum, costBeforeShared: 6000 }]]) }
+    expect(rawCostOn(s, f, raw, TODAY)).toEqual({ ok: true, perUnit: expect.closeTo(30) })
+    expect(rawCostOn(s, dearer, raw, TODAY)).toEqual({ ok: true, perUnit: expect.closeTo(60) })
   })
 })

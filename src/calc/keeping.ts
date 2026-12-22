@@ -43,6 +43,14 @@ interface Prepared {
   healthLogs: HealthLog[]
   outputLogs: OutputLog[]
   producers: Map<'milk' | 'eggs', Target[]>
+  priced: WeakMap<FarmSummary, Priced>
+}
+
+/**
+ * What also depends on the summary asked with. One snapshot can have two: computeFarm prices a
+ * farm that grows fodder in two passes, and only the second knows what the grass cost.
+ */
+interface Priced {
   lots: Map<string, CostedLot[]>
   costs: Map<string, RawCost>
 }
@@ -56,10 +64,19 @@ function prepared(s: FullSnapshot): Prepared {
       healthLogs: byDate(s.healthLogs),
       outputLogs: byDate(s.outputLogs),
       producers: new Map(),
-      lots: new Map(),
-      costs: new Map(),
+      priced: new WeakMap(),
     }
     preparedCache.set(s, p)
+  }
+  return p
+}
+
+function pricedWith(s: FullSnapshot, f: FarmSummary): Priced {
+  const { priced } = prepared(s)
+  let p = priced.get(f)
+  if (!p) {
+    p = { lots: new Map(), costs: new Map() }
+    priced.set(f, p)
   }
   return p
 }
@@ -130,14 +147,14 @@ export function keepingCost(
   return keepingWithin(s, targets, from, to, purchases).total
 }
 
-/** What one unit of the farm's own raw material cost to produce, for a batch made on `date`. `f` is the snapshot's own summary. */
+/** What one unit of the farm's own raw material cost to produce, for a batch made on `date`. `f` is a summary of `s`: it carries what home-grown feed and each lot cost. */
 export function rawCostOn(
   s: FullSnapshot,
   f: FarmSummary,
   raw: { rawType: ProductRawType; rawCropTypeId?: string },
   date: string,
 ): RawCost {
-  const { costs } = prepared(s)
+  const { costs } = pricedWith(s, f)
   const key = `${raw.rawType}|${raw.rawCropTypeId ?? ''}|${date}`
   let cost = costs.get(key)
   if (!cost) {
@@ -197,7 +214,7 @@ function producedCost(s: FullSnapshot, f: FarmSummary, type: 'milk' | 'eggs', da
 
 /** The seasons, groves and tagged palms of one crop that have a cost per unit. A fodder crop has none here: its cuttings are feed. */
 function costedLots(s: FullSnapshot, f: FarmSummary, cropTypeId: string): CostedLot[] {
-  const { lots } = prepared(s)
+  const { lots } = pricedWith(s, f)
   let out = lots.get(cropTypeId)
   if (out) return out
   out = []
