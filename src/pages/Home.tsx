@@ -24,6 +24,8 @@ import { plotsOf } from '../calc/plots'
 import { feedStocksFrom } from '../calc/feed'
 import { useFeedTotals } from '../hooks/useSnapshot'
 import { HomeMoneyTile } from '../components/HomeMoneyTile'
+import { ProductStockCard, RawKeptCard } from '../components/ProductCards'
+import { productBook } from '../calc/products'
 import { keepsAnimals, keepsCrops, type Session, type Species } from '../db/types'
 import { feedRound, sessionNow } from '../calc/round'
 import { IconTile, SpeciesIcon, speciesIcon } from '../components/SpeciesIcon'
@@ -87,6 +89,8 @@ export default function Home({ s }: PageProps) {
   const totals = useFeedTotals(s)
   const stocks = useMemo(() => (totals ? feedStocksFrom(s.feedItems, totals) : []), [s.feedItems, totals])
   const births = useMemo(() => expectedBirths(s), [s])
+  // What the farm made and still has (item 22). Quantities only, the same for owner and worker.
+  const made = useMemo(() => (s.farm.makesProducts ? productBook(s, { money: false }) : undefined), [s])
   const installPrompt = useInstallPrompt()
   const installable = useMemo(() => installHint(readInstallEnv()) === 'ios', []) || !!installPrompt
   const backupDue = hasAny && backupOverdue()
@@ -315,6 +319,12 @@ export default function Home({ s }: PageProps) {
       <HealthDueCard s={s} />
       {crops && <CropDueCard s={s} />}
       {crops && <WeakPalmsCard />}
+      {made && (
+        <>
+          <RawKeptCard s={s} />
+          <ProductStockCard book={made} language={s.farm.language} />
+        </>
+      )}
 
       {births.length > 0 && (
         <div className="card pad0">
@@ -359,7 +369,7 @@ export default function Home({ s }: PageProps) {
             <Tile label={t('crops.title')} value={counts.activeCrops} sub={`${plotsOf(s).length} ${t('home.plots')}`} />
           )}
           <OwnerOnly>
-            <HomeMoneyTile hidden={hidden} />
+            <HomeMoneyTile hidden={hidden} products={s.farm.makesProducts ? s : undefined} />
           </OwnerOnly>
         </div>
       )}

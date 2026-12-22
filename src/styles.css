@@ -2409,3 +2409,15 @@ textarea.chip {
   font-weight: 600;
   color: var(--muted-2);
 }
+
+/* Making a batch (item 22): each thing that went in is its own block, and the add buttons wrap. */
+.form-page .batch-row {
+  border-top: 1px solid var(--line);
+  padding-top: var(--sp-2);
+}
+.form-page .add-row {
+  margin-bottom: var(--sp-3);
+}
+.form-page .result-tiles {
+  margin-bottom: var(--sp-3);
+}

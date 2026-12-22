@@ -58,6 +58,10 @@ const ExpenseForm = lazy(() => import('./pages/ExpenseForm'))
 const ScheduleForm = lazy(() => import('./pages/ScheduleForm'))
 const HealthForm = lazy(() => import('./pages/HealthForm'))
 const CurveForm = lazy(() => import('./pages/CurveForm'))
+const Products = lazy(() => import('./pages/Products'))
+const ProductForm = lazy(() => import('./pages/ProductForm'))
+const MakeBatch = lazy(() => import('./pages/MakeBatch'))
+const ProductDetail = lazy(() => import('./pages/ProductDetail'))
 
 /**
  * What every screen gets: the herd whole and the recent weeks of logs (src/db/loaders.ts).
@@ -159,10 +163,11 @@ export default function App() {
   // A full-screen form owns the whole screen: no tab bar under its sticky Save bar. A wide screen
   // has no tab bar at all, and its side navigation stays beside a form.
   const onForm =
-    /^\/(animals|batches|crops|palms)\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
+    /^\/(animals|batches|crops|palms|products)\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
     /^\/crops\/grove\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
     /^\/(feed\/(ration|item)|more\/expenses|more\/settings\/(schedule|crop|curve))\/[^/]+$/.test(loc.pathname) ||
-    /^\/health\/[^/]+\/[^/]+$/.test(loc.pathname)
+    /^\/health\/[^/]+\/[^/]+$/.test(loc.pathname) ||
+    /^\/products\/[^/]+\/make(\/[^/]+)?$/.test(loc.pathname)
   const at = (path: string) => matchPath(path, loc.pathname) !== null
   // The boundary is keyed on the screen, so leaving a crashed one resets it. A list and its items
   // are one screen (SplitRoute), at every width: the key must hold while the item changes, or a wide
@@ -173,6 +178,14 @@ export default function App() {
     <ErrorBoundary screen={loc.pathname} names={redactNames}>
       {screen}
     </ErrorBoundary>
+  )
+  // The product screens exist only on a farm that makes products (item 22).
+  const ofProducts = (screen: ReactElement) =>
+    s.farm.makesProducts ? <Suspense fallback={null}>{screen}</Suspense> : <Navigate to="/" replace />
+  const productForm = ofProducts(
+    <OwnerOnly fallback={<Navigate to="/products" replace />}>
+      <ProductForm {...p} />
+    </OwnerOnly>,
   )
   return (
     <div className="shell">
@@ -292,6 +305,12 @@ export default function App() {
                 </OwnerOnly>
               }
             />
+            <Route path="/products" element={ofProducts(<Products {...p} />)} />
+            <Route path="/products/new" element={productForm} />
+            <Route path="/products/:id" element={ofProducts(<ProductDetail {...p} />)} />
+            <Route path="/products/:id/edit" element={productForm} />
+            <Route path="/products/:id/make" element={ofProducts(<MakeBatch {...p} />)} />
+            <Route path="/products/:id/make/:logId" element={ofProducts(<MakeBatch {...p} />)} />
             <Route path="/log" element={<Log {...p} />} />
             {/* Logging a treatment is six fields, so it is a page (item 12). Lazy like the other
                 form pages, and inside the same ErrorBoundary. */}
@@ -428,7 +447,7 @@ export default function App() {
           </Routes>
         </ErrorBoundary>
       </main>
-      {!wide && !onForm && <TabBar keeps={s.farm.keeps} />}
+      {!wide && !onForm && <TabBar keeps={s.farm.keeps} makesProducts={s.farm.makesProducts} />}
       {/* A farm of crops is not taught to put goats in pens (item 15). */}
       <WalkthroughHost track={s.farm.keeps === 'crops' ? 'c' : 's'} />
     </div>

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { lastMonths, monthEnd, monthlyCashFlow } from './reports'
+import { lastMonths, monthEnd, monthlyCashFlow, productCash } from './reports'
 import type { Snapshot } from './snapshot'
 import { DEFAULT_SPECIES_WEIGHTS } from '../db/types'
-import { toCsv } from '../lib/csv'
+import { rupees, toCsv } from '../lib/csv'
 
 const farmId = 'f1'
 function snap(over: Partial<Snapshot> = {}): Snapshot {
@@ -29,6 +29,8 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
     breedings: [],
     penMoves: [],
     cropTypes: [],
+    products: [],
+    productLogs: [],
     today: '2026-03-15',
     ...over,
   }
@@ -109,6 +111,62 @@ describe('monthly cash flow', () => {
   })
 })
 
+describe('what products move in cash', () => {
+  const makes = snap({
+    feedItems: [{ id: 'salt', farmId, name: 'Salt', unit: 'kg' }],
+    feedPurchases: [{ id: 'p', farmId, feedItemId: 'salt', date: '2026-01-05', qty: 10, totalCost: 40000 }],
+    products: [{ id: 'paneer', farmId, name: 'Paneer', unit: 'kg', rawType: 'milk' }],
+    productLogs: [
+      {
+        id: 'made',
+        farmId,
+        date: '2026-02-27',
+        productId: 'paneer',
+        type: 'made',
+        qty: 7.5,
+        inputs: [
+          { id: 'own', kind: 'own', qty: 40, unit: 'litre' },
+          { id: 'milk', kind: 'bought', qty: 10, unit: 'litre', from: 'Neighbour' },
+          { id: 'salt', kind: 'stock', feedItemId: 'salt', qty: 3 },
+          { id: 'labour', kind: 'cost', label: 'Labour' },
+          { id: 'gas', kind: 'cost', label: 'Gas' },
+        ],
+        // Nobody has said what the gas cost.
+        inputCosts: { milk: 42000, labour: 19000 },
+      },
+      { id: 'sold', farmId, date: '2026-03-02', productId: 'paneer', type: 'sold', qty: 5, pricePerUnit: 38000 },
+      { id: 'home', farmId, date: '2026-03-02', productId: 'paneer', type: 'home', qty: 1 },
+      { id: 'orphan', farmId, date: '2026-03-02', productId: 'gone', type: 'sold', qty: 5, pricePerUnit: 38000 },
+    ],
+  })
+
+  it('the month gains the sale and the cash paid, and not the stock input', () => {
+    const [jan, feb, mar] = monthlyCashFlow(makes, lastMonths(makes.today, 3))
+    expect(jan).toMatchObject({ revenue: 0, cost: 40000 }) // the salt, the day it was bought
+    expect(feb).toMatchObject({ revenue: 0, cost: 61000, profit: -61000 })
+    expect(mar).toMatchObject({ revenue: 190000, cost: 0, profit: 190000 })
+  })
+
+  it('names each row by its product and says what it was', () => {
+    expect(productCash(makes)).toEqual([
+      { date: '2026-02-27', kind: 'bought', name: 'Paneer', detail: 'Neighbour 10 litre', amount: 42000 },
+      { date: '2026-02-27', kind: 'cost', name: 'Paneer', detail: 'Labour', amount: 19000 },
+      { date: '2026-03-02', kind: 'sold', name: 'Paneer', detail: '5 kg', amount: 190000 },
+    ])
+  })
+
+  it('a sale with no price has no amount: an empty cell in the CSV, not a 0, and nothing in the month', () => {
+    const s = snap({
+      products: makes.products,
+      productLogs: [{ id: 'sold', farmId, date: '2026-03-02', productId: 'paneer', type: 'sold', qty: 5 }],
+    })
+    const rows = productCash(s)
+    expect(rows).toEqual([{ date: '2026-03-02', kind: 'sold', name: 'Paneer', detail: '5 kg', amount: undefined }])
+    expect(toCsv(['detail', 'amount'], [[rows[0].detail, rupees(rows[0].amount)]])).toContain('5 kg,\r\n')
+    expect(monthlyCashFlow(s, ['2026-03'])).toEqual([{ month: '2026-03', revenue: 0, cost: 0, profit: 0 }])
+  })
+})
+
 describe('csv', () => {
   it('escapes commas, quotes and newlines and adds a BOM', () => {
     const out = toCsv(
@@ -123,5 +181,45 @@ describe('csv', () => {
     expect(out).toContain('"x,y","say ""hi"""')
     expect(out).toContain('1,"two\nlines"')
     expect(out.trim().endsWith(',')).toBe(true)
+  })
+
+  const lineOf = (v: string | number) =>
+    toCsv(['a'], [[v]])
+      .split('\r\n')
+      .slice(1, -1)
+      .join('\r\n')
+
+  it.each([
+    ['=1+1', "'=1+1"],
+    ['+91 98', "'+91 98"],
+    ['-1+2', "'-1+2"],
+    ['@SUM(A1)', "'@SUM(A1)"],
+    ['\tx', `"'\tx"`],
+    ['\rx', `"'\rx"`],
+    ['  =1+1', "'  =1+1"],
+    ['=HYPERLINK("x","y")', `"'=HYPERLINK(""x"",""y"")"`],
+    // Not at the start, but where some spreadsheet splits the line.
+    ['x;=1+1', `"x;'=1+1"`],
+    ['x\t=1+1', `"x\t'=1+1"`],
+    ['a\n=1+1', `"a\n'=1+1"`],
+    ['a\r\n @SUM(A1)', `"a\r\n '@SUM(A1)"`],
+    ['a,+1', `"a,'+1"`],
+  ])('a text a spreadsheet would run as a formula is kept as text: %j', (text, cell) => {
+    expect(lineOf(text)).toBe(cell)
+  })
+
+  it.each([
+    ['a;b', '"a;b"'],
+    ['a\tb', '"a\tb"'],
+  ])('a text with a separator some spreadsheet splits on is quoted, unchanged: %j', (text, cell) => {
+    expect(lineOf(text)).toBe(cell)
+  })
+
+  it('leaves numbers and ordinary text alone', () => {
+    expect(lineOf(-12.5)).toBe('-12.5')
+    expect(lineOf(3)).toBe('3')
+    expect(lineOf('Goat-1 = best @ home')).toBe('Goat-1 = best @ home')
+    expect(lineOf('2026-03-15')).toBe('2026-03-15')
+    expect(lineOf('பனீர்')).toBe('பனீர்')
   })
 })

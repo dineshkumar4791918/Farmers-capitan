@@ -12,11 +12,12 @@ import { BatchEventSheet } from '../components/BatchEventSheet'
 import { HarvestSheet } from '../components/HarvestSheet'
 import { CropPlanCard } from '../components/CropPlan'
 import { FodderCard } from '../components/FodderCard'
+import { WentToProducts } from '../components/ProductCards'
 import { MovePenSheet } from '../components/sheets'
 import { db } from '../db/db'
 import { closeBatch, reopenBatch } from '../db/batches'
 import { exitAnimal } from '../db/animals'
-import { cropTypeName } from '../calc/crop'
+import { cropTypeName, drawnFrom } from '../calc/crop'
 import { gradeName, rankPalms, standingYear, type StandingYear } from '../calc/standing'
 import { unitLabel } from '../lib/units'
 import { money, num } from '../lib/format'
@@ -122,6 +123,8 @@ function GroveBody({ s, f, mode }: { s: FullSnapshot; f: FarmSummary; mode: 'gro
           <Tile label={t('animals.profit')} value={<Money v={c.profit} sign />} />
         </OwnerOnly>
       </div>
+
+      {s.farm.makesProducts && <WentToProducts qty={drawnFrom(s, id)} unit={c.unit} />}
 
       {c.grades.length > 1 && (
         <div className="card pad0">

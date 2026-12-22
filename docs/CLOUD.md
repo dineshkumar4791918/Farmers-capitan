@@ -215,6 +215,14 @@ schema exists, which on Supabase it does; the PGlite tests skip them.
 the owner's note to the workers, shown at the top of a worker's screens. Not money; a
 worker receives it and cannot write it, because a worker may not write `farms` at all.
 
+**Products** (`supabase/migrations/0019_products.sql`, proved in `src/sync/sql.test.ts`).
+Two tables, `products` and `product_logs`, and the column `farms.makes_products`; the money
+columns join `money_columns()`, `product_logs` joins `worker_writable_tables()` and the
+referential check, and `create_farm` carries the switch and the owner's note, which it dropped
+before. Idempotent. **The owner applies it to Supabase before the build that uses it is
+deployed**, which with `main` deploying on push means before the branch is merged: a phone on
+the new build pushes two tables an old database does not have.
+
 **Crash reports** (`supabase/migrations/0009_error_reports.sql`). Off until a
 farmer switches them on in More → Privacy. `report_error()` is the only way in:
 members only, every field truncated, 20 entries a call and 100 a day per user.

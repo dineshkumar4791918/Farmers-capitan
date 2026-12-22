@@ -34,6 +34,7 @@ export type FarmSettingsChanges = Partial<
     | 'healthSchedules'
     | 'keeps'
     | 'note'
+    | 'makesProducts'
   >
 >
 
@@ -55,10 +56,11 @@ export type FarmSettingsReason = 'required' | 'forbidden'
 /** Creates the farm (Setup screen) with the default species weights. The name is trimmed. */
 export function createFarm(
   db: FarmDB,
-  input: { name: string; currency: string; language: Language; keeps?: Keeps },
+  input: { name: string; currency: string; language: Language; keeps?: Keeps; makesProducts?: boolean },
 ): Promise<SaveResult<FarmCreateReason>> {
   const name = input.name.trim()
-  return singleFlight(keyOf('farm', undefined, [name, input.currency, input.language, input.keeps]), async () => {
+  const key = keyOf('farm', undefined, [name, input.currency, input.language, input.keeps, input.makesProducts])
+  return singleFlight(key, async () => {
     if (!name) return { ok: false, reason: 'required' }
     const id = newId()
     await db.farms.add({
@@ -70,6 +72,7 @@ export function createFarm(
       createdAt: new Date().toISOString(),
       // Absent means animals (item 15), so a farm of goats stores nothing new.
       ...(input.keeps && input.keeps !== 'animals' ? { keeps: input.keeps } : {}),
+      ...(input.makesProducts ? { makesProducts: true } : {}),
     })
     return { ok: true, id }
   })

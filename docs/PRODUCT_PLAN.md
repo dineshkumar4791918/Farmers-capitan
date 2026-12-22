@@ -1007,7 +1007,97 @@ animal, batch, season, grove or palm is one column beside its list.
 - Long Tamil feed names wrap on the Feed cards (on the phone too).
 - The new Tamil strings still want a native reader.
 
-Item 22 (products), Part B of the same design, is not built.
+Item 22 below is Part B of the same design.
+
+### 22. Products made on the farm — built, on the feature branch; cloud migration not yet applied
+
+**Why.** The ledger stopped at the farm gate: milk was sold, taken home or fed back, and
+nothing could be made from it. A product answers a fourth decision, **D4: is it worth
+making?** What a kilo cost, what it must sell for, and whether making it earned more than
+selling the raw output (design:
+`docs/superpowers/specs/2026-12-22-products-and-desktop-design.md`, Part B).
+
+**Done line.** On a farm with six cows logging milk and feed, the owner adds "Paneer"
+(kg, from milk, sells at Rs 380, raw milk at Rs 45); a batch of 40 L own milk, 10 L bought
+at Rs 420, Rs 60 of stock inputs and Rs 190 of labour making 7.5 kg shows the cost per kg,
+the break-even and the difference against raw that a unit test computes from the same
+figures; selling 5 kg leaves 2.5 kg in stock and adds its revenue to the month's cash flow;
+an oil batch drawing copra reduces copra stock and carries copra's cost; a batch with no
+feed logged in its window shows "cost incomplete" and no figure; a worker's pull carries
+the batch and never a price, proved in PGlite; browser tests cover the product form, Make a
+batch and a sale, in both languages, at phone and desktop widths; `scale.test.ts` still
+holds.
+
+**Built.**
+
+- **A setting.** "This farm makes products", in Setup and in Settings. Off, the farm sees no
+  change. On, Products takes the tab Feed or Inputs had (Feed moves under More on a phone and
+  keeps its own entry in the wide side navigation).
+- **Products and their log.** Two tables: the products the owner defines, and what happened
+  to them: made, sold, used at home, spoiled. A worker records batches and movements and
+  corrects their own; only the owner defines a product.
+- **A batch** takes the farm's own milk, eggs, manure or harvest, raw material bought in,
+  feed stock, a plain cost with a label, and another product. The form starts with what went
+  into the last batch, quantities included; only the money paid is left out.
+- **Cost.** Own milk and eggs at what keeping the herd or the layer flocks cost over the 28
+  days ending on the batch date; own harvest at the lots' cost per unit over the 365 days
+  before; manure at nothing. A product's cost per unit is the running average of what is in
+  stock, which is also its break-even price. A cost that cannot be worked out says "Cost
+  incomplete" and what is missing, with no figure and no zero.
+- **Against raw** is what a batch earned over selling its raw material at the listed prices.
+  It needs both prices and every other input priced, not the raw's own cost, so it can stand
+  beside "Cost incomplete".
+- **Stock** of a product, of a feed item and of a harvest in store drops by what batches drew.
+- **The ledger.** Farm totals and the monthly cash flow gain sales and what was paid for
+  batches; the money CSV lists the same. Totals also count priced bought stock used up.
+  Home-grown fodder used in a product is not added to farm cost a second time. An animal's
+  profit does not change; her page, a layer flock's and a crop lot's say how much went to
+  products.
+- **Screens.** The Products list (Stock, Made, Sold), the product form, Make a batch, the
+  product page with its "Take out" sheet (batches are a table on wide), product stock and
+  "kept for products, not yet used" on Home, a line on the owner's money tile for the week's
+  batches against raw, and the products listed under Milk / eggs on Log.
+- **Milk, eggs and manure can be kept:** "For products" on the output sheet, stored as the
+  existing `stored` disposition.
+- **The demo farm** makes paneer: seven batches and two sales.
+- **CSV.** A text cell that begins with `=`, `+`, `-`, `@`, a tab or a carriage return is
+  written with a single quote in front, in every export, so a spreadsheet does not run a
+  name or a note as a formula. The same quote goes in front of `=`, `+`, `-` or `@` after a
+  comma, semicolon, tab, double quote or line break inside the text, and a text holding any
+  of those is quoted whole, whichever separator the spreadsheet splits on. A product sale
+  with no price has an empty amount, not a 0.
+- **Cloud.** Migration `0019_products.sql`, which also makes `create_farm` keep the owner's
+  note: one written before the farm was uploaded used to be lost. **The owner applies it to
+  Supabase before the build that uses it is deployed** (docs/CLOUD.md).
+- **Tests.** Unit and PGlite tests, a three-year load farm with three products, and
+  `e2e/products.spec.ts` with additions to the worker, desktop and one-line specs.
+
+**Narrower than, or different from, the design.**
+
+- A batch must say what went in: the form will not save one with no input, and one that
+  arrives without is "cost incomplete". A cost amount needs its label.
+- A farm's own raw material can be an input only of a product made from milk, eggs, manure
+  or a harvest.
+- A price or a cost of 0 is stored as not set.
+- The Products list does not stop at the loaded window: for an owner with stock whose cost
+  the window cannot say, it reads the whole history and shows the dash until it has.
+- The break-even price is the cost per unit, shown once.
+
+**Known limits.**
+
+- A harvest's cost is the lot's figure as of today, not as of the batch date.
+- A feed with only some of its logs priced gives a low cost, with no warning.
+- Eggs from a flock that is not a layer flock are not costed.
+- A chain of three products all made on one day (one from another from another) is ordered
+  by id, so the middle or last one can read "cost incomplete".
+- A row on the Make form with neither a quantity nor an amount is left out of the save without
+  saying so. With an amount typed, Save waits for the quantity.
+- "Same as last time" and the "logged / left" hint see only the loaded 120 days.
+- The product page's "Cost incomplete" card covers every batch ever made, old ones included.
+- Turning the setting off leaves past product money in the farm totals.
+- Home pays for one raw-cost working the first time it shows the week's figure. Timings on a
+  real phone are not measured.
+- The new Tamil strings still want a native reader, and some are cut short at 360 px.
 
 ### Deferred (not scheduled)
 

@@ -8,7 +8,7 @@
 // The tables split in two by how they grow.
 //
 //   Core     farm, pens, animals, batches, batch events, feed items, feed purchases, expenses,
-//            breedings, pen moves, crop types. These grow with the herd and with things that happen to it:
+//            breedings, pen moves, crop types, products, product logs. These grow with the herd and with things that happen to it:
 //            a few hundred rows after years. Always loaded whole, because almost every screen
 //            needs to name an animal or price a feed item.
 //
@@ -28,8 +28,9 @@
 
 import type { EntityTable } from 'dexie'
 import { db as appDb, TABLE_NAMES, type FarmDB, type TableName } from './db'
-import type { FeedItem, FeedLog, FeedPurchase, OutputLog } from './types'
+import type { FeedItem, FeedLog, FeedPurchase, OutputLog, ProductLog } from './types'
 import { addDays } from '../calc/dates'
+import { stockInputQty } from '../calc/productDraw'
 
 /** Tables loaded whole: bounded by the size of the herd, not by how long it has been kept. */
 export const CORE_TABLES = [
@@ -44,6 +45,8 @@ export const CORE_TABLES = [
   'breedings',
   'penMoves',
   'cropTypes',
+  'products',
+  'productLogs',
 ] as const satisfies readonly TableName[]
 
 /** Tables loaded by a window: one row per logged event, for ever. */
@@ -107,9 +110,9 @@ export interface FeedTotals {
   purchasedQty: Map<string, number>
   /** feedItemId -> what those purchases cost, in paise. */
   purchasedCost: Map<string, number>
-  /** feedItemId -> quantity ever fed, rations charged to their ingredients as dry kg. */
+  /** feedItemId -> quantity ever fed or put into a product, rations charged to their ingredients as dry kg. */
   usedQty: Map<string, number>
-  /** feedItemId -> quantity fed in the last 14 days, which is what "days left" divides by. */
+  /** feedItemId -> quantity used the same ways in the last 14 days, which is what "days left" divides by. */
   recentQty: Map<string, number>
   /**
    * feedItemId -> kg cut off the farm's own fodder and fed rather than sold (item 17). Stock
@@ -121,9 +124,10 @@ export interface FeedTotals {
 const bump = (m: Map<string, number>, k: string, n: number) => m.set(k, (m.get(k) ?? 0) + n)
 
 /**
- * Adds up every feed purchase and every feed log in the database, one row at a time, keeping
- * only the running totals. This is the one lifetime figure the morning screen needs, and doing
- * it this way is what lets the morning screen stop loading a lifetime of logs to get it.
+ * Adds up every feed purchase, every feed log and the feed that went into products (item 22) in
+ * the database, one row at a time, keeping only the running totals. This is the one lifetime
+ * figure the morning screen needs, and doing it this way is what lets the morning screen stop
+ * loading a lifetime of logs to get it.
  *
  * `charge` turns a ration log into the dry kilos it drew from each ingredient; it is passed in
  * so this file does not have to know what a ration is (calc/ration.ts does).
@@ -132,7 +136,7 @@ export async function readFeedTotals(
   db: FarmDB,
   today: string,
   items: FeedItem[],
-  charge: (item: FeedItem, log: FeedLog) => { feedItemId: string; dryKg: number }[],
+  charge: (item: FeedItem, log: Pick<FeedLog, 'feedItemId' | 'qty'>) => { feedItemId: string; dryKg: number }[],
   /** cropTypeId -> feedItemId for the fodder crops (item 17); a cutting fed back is stock of that item. */
   fodderInto: Map<string, string> = new Map(),
 ): Promise<FeedTotals> {
@@ -164,14 +168,25 @@ export async function readFeedTotals(
     bump(totals.purchasedQty, p.feedItemId, p.qty)
     bump(totals.purchasedCost, p.feedItemId, p.totalCost)
   })
-  await db.feedLogs.each((l: FeedLog) => {
-    if (l.deletedAt) return
+  const draw = (l: Pick<FeedLog, 'feedItemId' | 'qty' | 'date'>) => {
     const recent = l.date >= since && l.date <= today
     const item = byId.get(l.feedItemId)
     for (const share of item ? charge(item, l) : [{ feedItemId: l.feedItemId, dryKg: l.qty }]) {
       bump(totals.usedQty, share.feedItemId, share.dryKg)
       if (recent) bump(totals.recentQty, share.feedItemId, share.dryKg)
     }
+  }
+  await db.feedLogs.each((l: FeedLog) => {
+    if (!l.deletedAt) draw(l)
+  })
+  // A log whose product is gone counts nowhere, as in calc/productDraw.ts liveProductLogs.
+  const products = new Set<string>()
+  await db.products.each((p) => {
+    if (!p.deletedAt) products.add(p.id)
+  })
+  await db.productLogs.each((l: ProductLog) => {
+    if (l.deletedAt || !products.has(l.productId)) return
+    for (const [feedItemId, { all }] of stockInputQty([l])) draw({ feedItemId, date: l.date, qty: all })
   })
   return totals
 }
@@ -190,6 +205,8 @@ export async function readCore(db: FarmDB = appDb) {
     breedings,
     penMoves,
     cropTypes,
+    products,
+    productLogs,
   ] = await Promise.all(CORE_TABLES.map((t) => db.table(t).toArray()))
   return {
     farms: live(farms),
@@ -203,5 +220,7 @@ export async function readCore(db: FarmDB = appDb) {
     breedings: live(breedings),
     penMoves: live(penMoves),
     cropTypes: live(cropTypes),
+    products: live(products),
+    productLogs: live(productLogs),
   }
 }

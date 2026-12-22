@@ -36,6 +36,12 @@ Docs: [Product plan](docs/PRODUCT_PLAN.md) · [Requirements](docs/REQUIREMENTS.m
 - CSV export of animals, feed logs, output logs and money records
 - Optional cloud sync with email sign-in: the owner and the farm's workers use the same farm from several phones, offline first, with changed records exchanged in the background and the later edit winning per record. A worker logs feed, weights, outputs, health and batch counts and never receives a price, cost or profit figure (enforced by the server, not only hidden). Setup in [docs/CLOUD.md](docs/CLOUD.md), design in [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md)
 
+## Products
+
+- For a farm that makes things from what it produces (paneer from milk, oil from copra): products, batches, stock, sales, home use and spoilage
+- The owner sees what a unit cost to make, from the farm's own feed and crop records, and whether making it beat selling the raw output; a cost that cannot be worked out says what is missing instead of showing a figure
+- A worker records batches and sales and never sees a price
+
 ## Distribution
 
 - First-run walkthrough: four screens (pens, animals vs batches, feed logging, backup) after the farm is created; **More → Show the guide again** replays it

@@ -13,6 +13,7 @@ import { SyncEngine, SyncError, type PhotoStore, type SyncApi } from './engine'
 import { FakeServer } from './fakeServer'
 import { roleFromState } from './role'
 import {
+  assertNoMoney,
   assertWorkerTrafficClean,
   freshDb,
   OWNER,
@@ -46,6 +47,8 @@ async function snapshotOf(db: FarmDB, today: string): Promise<Snapshot> {
     breedings: t.breedings,
     penMoves: t.penMoves,
     cropTypes: t.cropTypes,
+    products: t.products,
+    productLogs: t.productLogs,
     today,
   } as Snapshot
 }
@@ -320,6 +323,143 @@ describe('sync engine against the in-memory server', () => {
       expect(s.farms.get('f')!.tables.get('pens')!.get('pen')!.name).toBe('typed during sync')
       expect(await p1.countPending('f')).toBe(0)
     })
+  })
+
+  it('a product repriced after its batches still reaches the server before them, whatever the chunk (item 22)', async () => {
+    const s = server()
+    const db1 = freshDb('reprice')
+    const p1 = new SyncEngine(db1, s.as(OWNER), { ...quiet, pushChunkRows: 3 })
+    await db1.farms.add(farmRow)
+    await db1.products.add({ id: 'paneer', farmId: 'f', name: 'Paneer', unit: 'kg', rawType: 'milk' })
+    const logs = ['b1', 'b2', 'b3']
+    for (const id of logs) {
+      await sleep(3)
+      await db1.productLogs.add({
+        id,
+        farmId: 'f',
+        date: '2026-12-10',
+        productId: 'paneer',
+        type: 'made',
+        qty: 5,
+        inputs: [{ id: 'i1', kind: 'bought', qty: 10, unit: 'litre' }],
+        inputCosts: { i1: 42000 },
+      })
+    }
+    await sleep(3)
+    await db1.products.update('paneer', { salePrice: 40000 })
+
+    const r = await p1.uploadFarm(OWNER.id)
+    // create_farm made the farm row, so only its own older copy may be refused.
+    expect(r.rejected.filter((x) => x.table !== 'farms')).toEqual([])
+    await p1.sync('f')
+    for (const id of logs) expect((await db1.productLogs.get(id))!.deletedAt, id).toBeUndefined()
+    const cloud = s.farms.get('f')!.tables
+    expect([...cloud.get('product_logs')!.keys()].sort()).toEqual(logs)
+    expect(cloud.get('products')!.get('paneer')!.sale_price).toBe(40000)
+    expect(await p1.countPending('f')).toBe(0)
+    // Sent ahead, the product is not sent again in the chunk its own stamp falls in.
+    const sent = s.calls
+      .filter((c) => c.name === RPC.pushChanges)
+      .flatMap((c) => ((c.args.p_changes as PushChanges).products ?? []).map((p) => p.id))
+    expect(sent).toEqual(['paneer'])
+  })
+
+  it.each([2, 500])(
+    'every kind of log waits for the pen, animal, batch and feed item it names (chunks of %i)',
+    async (pushChunkRows) => {
+      const s = server()
+      const db1 = freshDb('parents')
+      const p1 = new SyncEngine(db1, s.as(OWNER), { ...quiet, pushChunkRows })
+      const at = { farmId: 'f', date: '2026-09-10' }
+      await db1.farms.add(farmRow)
+      await db1.pens.add({ id: 'pen', farmId: 'f', name: 'A' })
+      await db1.feedItems.add({ id: 'corn', farmId: 'f', name: 'Corn', unit: 'kg' })
+      await db1.animals.add({
+        id: 'goat',
+        farmId: 'f',
+        tagNo: 'G-1',
+        species: 'goat',
+        sex: 'female',
+        entryDate: '2026-08-01',
+        entryType: 'purchased',
+        purchasePrice: 0,
+        status: 'active',
+      })
+      await db1.batches.add({
+        id: 'lot',
+        farmId: 'f',
+        name: 'Lot',
+        species: 'chicken',
+        entryDate: '2026-08-01',
+        initialCount: 100,
+        purchasePrice: 0,
+        status: 'active',
+      })
+      await sleep(3)
+      const goat = { targetType: 'animal' as const, targetId: 'goat' }
+      await db1.feedLogs.add({ ...at, ...goat, id: 'fl', session: 'morning', feedItemId: 'corn', qty: 2 })
+      await sleep(3)
+      await db1.weightLogs.add({ ...at, ...goat, id: 'wl', weightKg: 20, method: 'scale' })
+      await sleep(3)
+      await db1.penMoves.add({ ...at, ...goat, id: 'pm', penId: 'pen' })
+      await sleep(3)
+      await db1.batchEvents.add({ ...at, id: 'be', batchId: 'lot', type: 'died', count: 1 })
+      await sleep(3)
+      // All four are edited after the logs that name them.
+      await db1.pens.update('pen', { name: 'Shed A' })
+      await db1.feedItems.update('corn', { name: 'Maize' })
+      await db1.animals.update('goat', { notes: 'limps' })
+      await db1.batches.update('lot', { notes: 'loud' })
+
+      const r = await p1.uploadFarm(OWNER.id)
+      expect(r.rejected.filter((x) => x.table !== 'farms')).toEqual([])
+      for (const t of ['feed_logs', 'weight_logs', 'pen_moves', 'batch_events'] as const)
+        expect(s.farms.get('f')!.tables.get(t)!.size, t).toBe(1)
+    },
+  )
+
+  it('a log written before its product was deleted still lands, and the delete after it', async () => {
+    const s = server()
+    const db1 = freshDb('then-deleted')
+    const p1 = new SyncEngine(db1, s.as(OWNER), { ...quiet, pushChunkRows: 1 })
+    await db1.farms.add(farmRow)
+    await db1.products.add({ id: 'ghee', farmId: 'f', name: 'Ghee', unit: 'kg', rawType: 'milk' })
+    await p1.uploadFarm(OWNER.id)
+    await sleep(5)
+    await db1.productLogs.add({ id: 'last', farmId: 'f', date: '2026-12-10', productId: 'ghee', type: 'sold', qty: 1 })
+    await sleep(3)
+    await db1.products.update('ghee', { deletedAt: new Date().toISOString() })
+    expect((await p1.sync('f')).rejected).toEqual([])
+    const cloud = s.farms.get('f')!.tables
+    expect(cloud.get('product_logs')!.has('last')).toBe(true)
+    expect(cloud.get('products')!.get('ghee')!.deleted_at).toBeTruthy()
+  })
+
+  it('a product sent ahead by a run that died is not sent, or reported as refused, by the next', async () => {
+    const s = server()
+    const db1 = freshDb('ahead-died')
+    const base = s.as(OWNER)
+    let drop = true
+    const api: SyncApi = {
+      rpc: async (name, args) => {
+        if (drop && name === RPC.pushChanges && (args!.p_changes as PushChanges).product_logs) {
+          drop = false
+          throw new Error('network dropped')
+        }
+        return base.rpc(name, args)
+      },
+    }
+    const p1 = new SyncEngine(db1, api, { ...quiet, pushChunkRows: 1 })
+    await db1.farms.add(farmRow)
+    await sleep(3)
+    await db1.productLogs.add({ id: 'b1', farmId: 'f', date: '2026-12-10', productId: 'curd', type: 'sold', qty: 1 })
+    await sleep(3)
+    await db1.products.add({ id: 'curd', farmId: 'f', name: 'Curd', unit: 'kg', rawType: 'milk' })
+    await expect(p1.uploadFarm(OWNER.id)).rejects.toMatchObject({ message: 'network dropped' })
+    const r = await p1.sync('f')
+    expect(r.rejected.filter((x) => x.table !== 'farms')).toEqual([])
+    expect(s.farms.get('f')!.tables.get('product_logs')!.has('b1')).toBe(true)
+    expect(await p1.countPending('f')).toBe(0)
   })
 
   it('a long-offline phone pushes in chunks, resumes after a failed chunk, and sends every row exactly once', async () => {
@@ -769,6 +909,76 @@ describe('sync engine against the in-memory server', () => {
         .sort(),
     ).toEqual([])
     expect(feedCoster(snap)(snap.feedLogs[0])).toBe(9000) // 3 kg at ₹30
+  })
+
+  it("the owner's note written before the upload is still on the phone after it, and reaches the worker", async () => {
+    const s = server()
+    const ownerDb = freshDb('note-owner'),
+      workerDb = freshDb('note-worker')
+    const owner = new SyncEngine(ownerDb, s.as(OWNER), quiet)
+    const worker = new SyncEngine(workerDb, s.as(WORKER), quiet)
+    await ownerDb.farms.add({ ...farmRow, note: 'Vet comes Thursday' })
+    await owner.uploadFarm(OWNER.id)
+    expect((await ownerDb.farms.get('f'))!.note).toBe('Vet comes Thursday')
+    await owner.api.rpc(RPC.inviteMember, { p_farm_id: 'f', p_email: WORKER.email, p_role: 'worker' })
+    await worker.api.rpc(RPC.acceptInvites)
+    await worker.openFarm('f', 'worker', WORKER.id)
+    expect((await workerDb.farms.get('f'))!.note).toBe('Vet comes Thursday')
+  })
+
+  it('products: the worker gets the batch without its cost, their own batch reaches the owner, and a log of a deleted product is refused (item 22)', async () => {
+    const s = server()
+    const ownerDb = freshDb('products-owner'),
+      workerDb = freshDb('products-worker')
+    const owner = new SyncEngine(ownerDb, s.as(OWNER), quiet)
+    const worker = new SyncEngine(workerDb, s.as(WORKER), quiet)
+    await ownerDb.farms.add({ ...farmRow, makesProducts: true })
+    for (const [id, name] of [
+      ['paneer', 'Paneer'],
+      ['ghee', 'Ghee'],
+    ])
+      await ownerDb.products.add({
+        id,
+        farmId: 'f',
+        name,
+        unit: 'kg',
+        rawType: 'milk',
+        salePrice: 38000,
+        rawPrice: 4500,
+      })
+    const batch = {
+      farmId: 'f',
+      date: '2026-12-10',
+      productId: 'paneer',
+      type: 'made' as const,
+      qty: 7.5,
+      inputs: [{ id: 'i1', kind: 'bought' as const, qty: 10, unit: 'litre' }],
+    }
+    await ownerDb.productLogs.add({ ...batch, id: 'made', inputCosts: { i1: 42000 } })
+    await owner.uploadFarm(OWNER.id)
+    expect((await ownerDb.farms.get('f'))!.makesProducts).toBe(true) // the first sync does not switch it off again
+    await owner.api.rpc(RPC.inviteMember, { p_farm_id: 'f', p_email: WORKER.email, p_role: 'worker' })
+    await worker.api.rpc(RPC.acceptInvites)
+    await worker.openFarm('f', 'worker', WORKER.id)
+
+    expect((await workerDb.farms.get('f'))!.makesProducts).toBe(true)
+    expect((await workerDb.products.toArray()).map((p) => p.id).sort()).toEqual(['ghee', 'paneer'])
+    expect((await workerDb.productLogs.get('made'))!.inputs).toEqual(batch.inputs)
+    await assertNoMoney(workerDb)
+
+    await sleep(5)
+    await ownerDb.products.update('ghee', { deletedAt: new Date().toISOString() })
+    await owner.sync('f')
+    await workerDb.productLogs.add({ ...batch, id: 'w-made' })
+    await workerDb.productLogs.add({ ...batch, id: 'w-ghee', productId: 'ghee' })
+    const w = await worker.sync('f')
+    expect(w.rejected.map((r) => [r.id, r.reason])).toEqual([['w-ghee', 'missing reference: products/ghee']])
+    expect((await workerDb.productLogs.get('w-ghee'))!.deletedAt).toBeTruthy()
+
+    await owner.sync('f')
+    expect(await ownerDb.productLogs.get('w-made')).toMatchObject({ qty: 7.5, createdBy: WORKER.id })
+    expect((await ownerDb.productLogs.get('made'))!.inputCosts).toEqual({ i1: 42000 })
+    expect(await ownerDb.productLogs.get('w-ghee')).toBeUndefined()
   })
 
   it('a pulled row that fails the row schema is skipped and counted; the good rows land and the run completes (item 11)', async () => {

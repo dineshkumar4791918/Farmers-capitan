@@ -26,13 +26,13 @@ create or replace function public.sync_tables() returns text[]
 language sql immutable set search_path = public as $$
   select array['farms', 'pens', 'animals', 'batches', 'batch_events', 'feed_items', 'feed_purchases',
                'feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'expenses', 'breedings', 'pen_moves',
-               'crop_types']
+               'crop_types', 'products', 'product_logs']
 $$;
 
 -- Tables a worker may insert into and update (own rows only).
 create or replace function public.worker_writable_tables() returns text[]
 language sql immutable set search_path = public as $$
-  select array['batch_events', 'feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'pen_moves']
+  select array['batch_events', 'feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'pen_moves', 'product_logs']
 $$;
 
 -- Tables a worker never receives at all.
@@ -52,6 +52,8 @@ language sql immutable set search_path = public as $$
     when 'feed_logs' then array['cost_at_log']
     when 'output_logs' then array['price_per_unit']
     when 'health_logs' then array['cost']
+    when 'products' then array['sale_price', 'raw_price']
+    when 'product_logs' then array['input_costs', 'price_per_unit']
     else array[]::text[]
   end
 $$;
@@ -160,7 +162,7 @@ begin
     raise exception 'create_farm: farm % already exists', v_id using errcode = 'unique_violation';
   end if;
 
-  insert into public.farms (id, name, currency, language, species_weights, growth_curves, market_rates, health_schedules, keeps, created_at, created_by)
+  insert into public.farms (id, name, currency, language, species_weights, growth_curves, market_rates, health_schedules, keeps, makes_products, note, created_at, created_by)
   values (
     v_id,
     coalesce(nullif(p_farm->>'name', ''), 'My farm'),
@@ -171,6 +173,8 @@ begin
     nullif(p_farm->'market_rates', 'null'::jsonb),
     nullif(p_farm->'health_schedules', 'null'::jsonb),
     nullif(p_farm->>'keeps', ''),
+    (p_farm->>'makes_products')::boolean,
+    nullif(p_farm->>'note', ''),
     coalesce((p_farm->>'created_at')::timestamptz, now()),
     v_uid);
   insert into public.farm_members (farm_id, user_id, role) values (v_id, v_uid, 'owner');
@@ -383,7 +387,8 @@ begin
 end $$;
 
 -- What a new log row points at that is not there (migration 0016): the live animal, batch or
--- pen it targets, the feed item it names, the batch it counts, the pen it moves into. Returns
+-- pen it targets, the feed item it names, the batch it counts, the pen it moves into, the
+-- product it is about (migration 0019). Returns
 -- '<table>/<id>' for the first thing missing, null when everything is there. Only the log
 -- tables are checked, and only on insert: an edit of a row already stored must always land, or
 -- a correction could be refused for a pen deleted since. A soft-deleted row counts as missing,
@@ -395,13 +400,20 @@ declare
   v_id text;
   v_ok boolean;
 begin
-  if not (p_table = any(array['feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'pen_moves', 'batch_events'])) then
+  if not (p_table = any(array['feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'pen_moves', 'batch_events',
+                               'product_logs'])) then
     return null;
   end if;
   if p_table = 'batch_events' then
     v_id := p_row->>'batch_id';
     select exists (select 1 from public.batches b where b.farm_id = p_farm_id and b.id = v_id and b.deleted_at is null) into v_ok;
     if not v_ok then return 'batches/' || coalesce(v_id, ''); end if;
+    return null;
+  end if;
+  if p_table = 'product_logs' then
+    v_id := p_row->>'product_id';
+    select exists (select 1 from public.products p where p.farm_id = p_farm_id and p.id = v_id and p.deleted_at is null) into v_ok;
+    if not v_ok then return 'products/' || coalesce(v_id, ''); end if;
     return null;
   end if;
   v_type := p_row->>'target_type';

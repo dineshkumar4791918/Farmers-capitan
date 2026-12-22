@@ -18,6 +18,8 @@ import {
   type OutputLog,
   type Pen,
   type PenMove,
+  type Product,
+  type ProductLog,
   type Session,
   type WeightLog,
 } from './types'
@@ -54,6 +56,7 @@ const DEMO_TEXT = {
     dewormer: 'Albendazole',
     vaccine: 'Lasota (ND)',
     wages: 'Monthly wages',
+    firewood: 'Firewood',
   },
   ta: {
     farmName: 'மாதிரி பண்ணை',
@@ -74,6 +77,7 @@ const DEMO_TEXT = {
     dewormer: 'அல்பெண்டசோல்',
     vaccine: 'லசோட்டா',
     wages: 'மாத ஊதியம்',
+    firewood: 'விறகு',
   },
 } as const satisfies Record<Language, Record<string, string>>
 
@@ -94,6 +98,8 @@ export interface DemoData {
   breedings: Breeding[]
   penMoves: PenMove[]
   cropTypes: CropType[]
+  products: Product[]
+  productLogs: ProductLog[]
 }
 
 /** Builds the demo farm. Ids are deterministic (prefixed `demo-`) and every date is relative to `today`. */
@@ -112,6 +118,7 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
     createdAt: new Date(d(90) + 'T08:00:00Z').toISOString(),
     demo: true,
     marketRates: { goat: { perKgLive: rs(450), enteredOn: d(5) } },
+    makesProducts: true,
   }
   const goatPen: Pen = { id: 'demo-pen-goats', farmId: F, name: w.goatPen }
   const chickPen: Pen = { id: 'demo-pen-chicks', farmId: F, name: w.chickPen }
@@ -367,6 +374,66 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
       })
   }
 
+  // Paneer (item 22): for the last week both does are milked in the evening too, that milk is kept,
+  // and most of it goes into a batch the same day. Two sales leave half a kilo in stock.
+  const paneer: Product = {
+    id: 'demo-product-paneer',
+    farmId: F,
+    name: 'Paneer',
+    nameTa: 'பனீர்',
+    unit: 'kg',
+    rawType: 'milk',
+    salePrice: rs(600),
+    salePriceOn: d(7),
+    rawPrice: rs(60),
+    rawPriceOn: d(7),
+  }
+  const productLogs: ProductLog[] = []
+  for (let n = 7; n >= 1; n--) {
+    for (const [doe, goat, qty] of [
+      ['g2', 'demo-goat-2', 1.5],
+      ['g5', 'demo-goat-5', 1.5],
+    ] as const)
+      outputLogs.push({
+        id: `demo-o-${doe}-kept-${n}`,
+        farmId: F,
+        date: d(n),
+        session: 'evening',
+        targetType: 'animal',
+        targetId: goat,
+        type: 'milk',
+        qty,
+        unit: 'litre',
+        disposition: 'stored',
+      })
+    productLogs.push({
+      id: `demo-pl-made-${n}`,
+      farmId: F,
+      date: d(n),
+      productId: paneer.id,
+      type: 'made',
+      qty: 0.5,
+      inputs: [
+        { id: `demo-in-milk-${n}`, kind: 'own', qty: 2.8, unit: 'litre' },
+        { id: `demo-in-wood-${n}`, kind: 'cost', label: w.firewood },
+      ],
+      inputCosts: { [`demo-in-wood-${n}`]: rs(5) },
+    })
+  }
+  for (const [n, qty] of [
+    [4, 1.25],
+    [1, 1.75],
+  ])
+    productLogs.push({
+      id: `demo-pl-sold-${n}`,
+      farmId: F,
+      date: d(n),
+      productId: paneer.id,
+      type: 'sold',
+      qty,
+      pricePerUnit: rs(600),
+    })
+
   // Health: a pen-wide deworming that is due again in 5 days, and the batch's vaccine.
   const healthLogs: HealthLog[] = [
     {
@@ -420,6 +487,8 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
     breedings,
     penMoves: [],
     cropTypes: [],
+    products: [paneer],
+    productLogs,
   }
 }
 

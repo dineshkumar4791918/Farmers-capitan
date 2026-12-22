@@ -14,6 +14,8 @@ import type {
   OutputLog,
   Pen,
   PenMove,
+  Product,
+  ProductLog,
   Role,
   SyncState,
   WeightLog,
@@ -35,6 +37,8 @@ export const TABLE_NAMES = [
   'breedings',
   'penMoves',
   'cropTypes',
+  'products',
+  'productLogs',
 ] as const
 export type TableName = (typeof TABLE_NAMES)[number]
 
@@ -52,6 +56,8 @@ export const LOCAL_MONEY_FIELDS: Partial<Record<TableName, readonly string[]>> =
   feedLogs: ['costAtLog'],
   outputLogs: ['pricePerUnit'],
   healthLogs: ['cost'],
+  products: ['salePrice', 'rawPrice'],
+  productLogs: ['inputCosts', 'pricePerUnit'],
 }
 
 /** Marker the sync engine sets on a transaction so the hooks leave pulled rows untouched. */
@@ -82,6 +88,8 @@ export class FarmDB extends Dexie {
   breedings!: EntityTable<Breeding, 'id'>
   penMoves!: EntityTable<PenMove, 'id'>
   cropTypes!: EntityTable<CropType, 'id'>
+  products!: EntityTable<Product, 'id'>
+  productLogs!: EntityTable<ProductLog, 'id'>
   syncState!: EntityTable<SyncState, 'farmId'>
 
   /** Role of this phone in its farm; 'owner' until a cloud farm is linked. Kept in step with syncState by src/sync/role.ts. */
@@ -130,6 +138,13 @@ export class FarmDB extends Dexie {
     // Crops (item 15): the crop types the farm grows. The new columns on farms, pens, batches,
     // feed items and output logs are not indexed, so they need no store change.
     this.version(4).stores({ cropTypes: 'id, farmId' })
+
+    // Products (item 22): what the farm makes from its produce, and what happened to it.
+    // The version before this one could not store these rows or farms.makesProducts, yet moved its
+    // pull cursor past them; forgetting the cursor makes the next sync pull everything once.
+    this.version(5)
+      .stores({ products: 'id, farmId', productLogs: 'id, farmId, productId, date' })
+      .upgrade((tx) => tx.table('syncState').toCollection().modify({ lastPulledAt: null }))
 
     // Arrow functions: the hooks never use Dexie's hook context (`this.onsuccess`), so `this` stays the database.
     for (const t of TABLE_NAMES) {

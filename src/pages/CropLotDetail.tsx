@@ -12,6 +12,7 @@ import { BatchEventSheet } from '../components/BatchEventSheet'
 import { HarvestSheet } from '../components/HarvestSheet'
 import { CropPlanCard } from '../components/CropPlan'
 import { FodderCard } from '../components/FodderCard'
+import { WentToProducts } from '../components/ProductCards'
 import { isFodderType } from '../calc/fodder'
 import { MovePenSheet } from '../components/sheets'
 import { db } from '../db/db'
@@ -116,7 +117,12 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           {!fodder && (
             <Tile
               label={t('crops.breakEven')}
-              value={c.breakEvenPrice !== undefined ? money(c.breakEvenPrice, { decimals: 2 }) : t('crops.allSold')}
+              value={
+                c.breakEvenPrice !== undefined
+                  ? money(c.breakEvenPrice, { decimals: 2 })
+                  : // Nothing is in store, and not because it was all sold (item 22).
+                    t(c.toProductsQty > 0 ? 'products.noneInStore' : 'crops.allSold')
+              }
               sub={c.breakEvenPrice !== undefined ? t('crops.breakEvenHint', { unit }) : undefined}
             />
           )}
@@ -133,6 +139,8 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           />
         </OwnerOnly>
       </div>
+
+      {s.farm.makesProducts && <WentToProducts qty={c.toProductsQty} unit={c.unit} />}
 
       <FodderCard s={s} lot={lot} sum={sum} />
 

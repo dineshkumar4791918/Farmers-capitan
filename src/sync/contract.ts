@@ -28,6 +28,8 @@ export const SYNC_TABLES = [
   'breedings',
   'pen_moves',
   'crop_types',
+  'products',
+  'product_logs',
 ] as const
 export type SyncTable = (typeof SYNC_TABLES)[number]
 
@@ -43,6 +45,8 @@ export const MONEY_COLUMNS: Partial<Record<SyncTable, readonly string[]>> = {
   feed_logs: ['cost_at_log'],
   output_logs: ['price_per_unit'],
   health_logs: ['cost'],
+  products: ['sale_price', 'raw_price'],
+  product_logs: ['input_costs', 'price_per_unit'],
 }
 
 /** Tables a worker never receives from pull_changes and may not push at all. */
@@ -56,6 +60,7 @@ export const WORKER_WRITABLE_TABLES = [
   'output_logs',
   'health_logs',
   'pen_moves',
+  'product_logs',
 ] as const satisfies readonly SyncTable[]
 
 /** Names of the SQL functions, as passed to supabase.rpc(). */

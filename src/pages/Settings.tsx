@@ -36,6 +36,7 @@ export default function Settings({ s }: PageProps) {
   const [currency, setCurrency] = useState(s.farm.currency)
   const [language, setLang] = useState<Language>(s.farm.language)
   const [keeps, setKeeps] = useState<Keeps>(s.farm.keeps ?? 'animals')
+  const [makesProducts, setMakesProducts] = useState(s.farm.makesProducts === true)
   // Light or dark is this phone's choice, applied as it is picked, never synced (docs/REDESIGN.md).
   const [theme, setThemeState] = useState<Theme>(savedTheme)
   const [weights, setWeights] = useState<Record<string, string>>(
@@ -64,6 +65,8 @@ export default function Settings({ s }: PageProps) {
       speciesWeights,
       marketRates,
       keeps,
+      // Off is stored as absent, so a farm that never made anything is written as before.
+      makesProducts: makesProducts || undefined,
       note: note.trim() || undefined,
     })
     // Switching crops on for the first time puts the built-in crops on the farm, so the planting
@@ -139,6 +142,15 @@ export default function Settings({ s }: PageProps) {
             icon: k === 'animals' ? '/icons/goat.svg' : k === 'crops' ? '/icons/paddy.svg' : '/icons/cow.svg',
           }))}
         />
+      </OwnerOnly>
+      <OwnerOnly>
+        <div>
+          <label className="check">
+            <input type="checkbox" checked={makesProducts} onChange={(e) => setMakesProducts(e.target.checked)} />
+            <span>{t('products.makes')}</span>
+          </label>
+          <div className="muted small">{t('products.makesHint')}</div>
+        </div>
       </OwnerOnly>
       <OwnerOnly>
         {keepsAnimals(s.farm) && (

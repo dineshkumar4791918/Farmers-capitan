@@ -4,6 +4,8 @@ import type { Snapshot } from './snapshot'
 import { DEFAULT_SPECIES_WEIGHTS, type Animal, type Batch } from '../db/types'
 import { headDays, countOn } from './headcount'
 import { feedStocks } from './feed'
+import { productBook } from './products'
+import type { CropType, Product, ProductLog } from '../db/types'
 
 const farmId = 'f1'
 function goat(id: string, extra: Partial<Animal> = {}): Animal {
@@ -62,6 +64,8 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
     breedings: [],
     penMoves: [],
     cropTypes: [],
+    products: [],
+    productLogs: [],
     today: '2026-03-30',
     ...over,
   }
@@ -372,5 +376,176 @@ describe('profit and growth', () => {
     expect(b.mortalityPct).toBe(10)
     expect(b.saleRevenue).toBe(1600000)
     expect(b.costPerHead).toBe(8000)
+  })
+})
+
+describe('what products do to the farm totals', () => {
+  const TODAY = '2026-03-30'
+  const cow = goat('cow-1', { species: 'cow', purchasePrice: 5000000 })
+  /** 60 L kept for products over the month, on ₹1,200 of feed: ₹20 a litre. */
+  const dairy = (over: Partial<Snapshot> = {}) =>
+    snap({
+      animals: [cow],
+      feedItems: [{ id: 'maize', farmId, name: 'Maize', unit: 'kg' }],
+      feedPurchases: [{ id: 'buy', farmId, feedItemId: 'maize', date: '2026-03-01', qty: 100, totalCost: 200000 }],
+      feedLogs: [
+        {
+          id: 'fed',
+          farmId,
+          date: '2026-03-28',
+          session: 'morning',
+          feedItemId: 'maize',
+          qty: 60,
+          targetType: 'animal',
+          targetId: 'cow-1',
+        },
+      ],
+      outputLogs: [
+        {
+          id: 'milk',
+          farmId,
+          date: '2026-03-29',
+          targetType: 'animal',
+          targetId: 'cow-1',
+          type: 'milk',
+          qty: 60,
+          unit: 'litre',
+          disposition: 'stored',
+        },
+      ],
+      ...over,
+    })
+  const paneer: Product = { id: 'paneer', farmId, name: 'Paneer', unit: 'kg', rawType: 'milk' }
+  /** 40 L of own milk, 10 L bought for ₹420, 3 kg of maize at ₹20, ₹190 of labour. */
+  const batch: ProductLog = {
+    id: 'made',
+    farmId,
+    date: '2026-03-29',
+    productId: 'paneer',
+    type: 'made',
+    qty: 7.5,
+    inputs: [
+      { id: 'own', kind: 'own', qty: 40, unit: 'litre' },
+      { id: 'bought', kind: 'bought', qty: 10, unit: 'litre' },
+      { id: 'stock', kind: 'stock', feedItemId: 'maize', qty: 3 },
+      { id: 'labour', kind: 'cost', label: 'Labour' },
+    ],
+    inputCosts: { bought: 42000, labour: 19000 },
+  }
+  const sale: ProductLog = {
+    id: 'sold',
+    farmId,
+    date: TODAY,
+    productId: 'paneer',
+    type: 'sold',
+    qty: 5,
+    pricePerUnit: 38000,
+  }
+  const makesPaneer = { products: [paneer], productLogs: [batch, sale] }
+
+  it('a farm that makes nothing has the totals it had', () => {
+    const f = computeFarm(dairy())
+    expect(f.productRevenue).toBe(0)
+    expect(f.productCost).toBe(0)
+    expect(f.totalRevenue).toBe(0)
+    expect(f.totalCost).toBe(5000000 + 120000) // the cow and what she ate
+    expect(f.totalProfit).toBe(-5120000)
+    // A product defined and never made is still a farm that makes nothing.
+    expect(computeFarm(dairy({ products: [paneer] }))).toEqual(f)
+  })
+
+  it('sold paneer is revenue; bought milk, labour and stock inputs are cost; own milk is not counted twice', () => {
+    const before = computeFarm(dairy())
+    const f = computeFarm(dairy(makesPaneer))
+    expect(f.productRevenue).toBe(190000)
+    expect(f.productCost).toBe(42000 + 19000 + 6000)
+    expect(f.totalRevenue).toBe(before.totalRevenue + 190000)
+    expect(f.totalCost).toBe(before.totalCost + 67000)
+    expect(f.totalProfit).toBe(f.totalRevenue - f.totalCost)
+  })
+
+  it('milk kept for products is not revenue to the cow, and her profit is what it was', () => {
+    const before = computeFarm(dairy())
+    const f = computeFarm(dairy(makesPaneer))
+    expect(f.targets.get('animal:cow-1')!.outputRevenue).toBe(0)
+    expect(f.targets).toEqual(before.targets)
+    expect(f.best).toEqual(before.best)
+  })
+
+  it('working out a farm with products ends, and its summary prices the own milk in a batch', () => {
+    const s = dairy(makesPaneer)
+    const made = productBook(s, { full: { s, f: computeFarm(s) } }).byId.get('paneer')!.batches[0]
+    expect(made).toMatchObject({ known: true, cost: 67000 + 40 * 2000 })
+  })
+
+  it('an input nobody priced adds nothing, and a log whose product is gone is left out', () => {
+    const unpaid = { ...batch, inputCosts: { labour: 19000 } }
+    const orphan = { ...sale, id: 'orphan', productId: 'gone' }
+    const f = computeFarm(dairy({ products: [paneer], productLogs: [unpaid, sale, orphan] }))
+    expect(f.productRevenue).toBe(190000)
+    expect(f.productCost).toBe(19000 + 6000)
+  })
+
+  /** The dairy with an ₹8,000 field that gave 1,000 kg of grass: ₹8 a kilo. */
+  const withField = (over: Partial<Snapshot> = {}) => {
+    const co4: CropType = { id: 'co4', farmId, name: 'CO-4', shape: 'fodder', unit: 'kg', feedItemId: 'grass' }
+    const s = dairy({
+      ...makesPaneer,
+      feedItems: [
+        { id: 'maize', farmId, name: 'Maize', unit: 'kg' },
+        { id: 'grass', farmId, name: 'Grass', unit: 'kg' },
+      ],
+      cropTypes: [co4],
+      batches: [chicks('field', { species: 'crop', kind: 'crop', cropTypeId: 'co4', initialCount: 1, penId: 'p1' })],
+      ...over,
+    })
+    s.outputLogs.push({
+      id: 'cut',
+      farmId,
+      date: '2026-03-20',
+      targetType: 'batch',
+      targetId: 'field',
+      type: 'harvest',
+      qty: 1000,
+      unit: 'kg',
+      disposition: 'fed_back',
+    })
+    return s
+  }
+  const grass = (qty: number) => ({ id: 'g', kind: 'stock' as const, feedItemId: 'grass', qty })
+
+  it('on a farm that grows its own fodder the products are counted once, and the grass in them stays with its field', () => {
+    const s = withField()
+    // The paneer was wrapped in 2 kg of grass.
+    const wrapped = { ...batch, inputs: [...batch.inputs!, grass(2)] }
+    const before = computeFarm({ ...s, productLogs: [] })
+    const f = computeFarm({ ...s, productLogs: [wrapped, sale] })
+    expect(f.grownPurchases).toHaveLength(1)
+    expect(f.productRevenue).toBe(190000)
+    expect(f.productCost).toBe(67000)
+    expect(f.totalRevenue).toBe(before.totalRevenue + 190000)
+    expect(f.totalCost).toBe(before.totalCost + 67000)
+    // What the batch cost still has the grass in it: 40 L of own milk at ₹20, the rest, ₹16 of grass.
+    const book = productBook({ ...s, productLogs: [wrapped, sale] }, { full: { s, f } })
+    expect(book.byId.get('paneer')!.batches[0].cost).toBe(80000 + 67000 + 1600)
+  })
+
+  it('a field whose grass all went into a product costs the farm what the field cost', () => {
+    const pressed = { ...batch, inputs: [grass(1000)], inputCosts: undefined }
+    const f = computeFarm(
+      withField({ animals: [], feedLogs: [], outputLogs: [], products: [paneer], productLogs: [pressed] }),
+    )
+    expect(f.productCost).toBe(0)
+    expect(f.totalCost).toBe(800000)
+    expect(f.totalProfit).toBe(-800000)
+  })
+
+  it('of a feed both bought and grown, only what was paid for the bought part is added', () => {
+    const bought = { id: 'hay', farmId, feedItemId: 'grass', date: '2026-03-10', qty: 1000, totalCost: 400000 }
+    // ₹4,000 bought and ₹8,000 grown over 2,000 kg: ₹6 a kilo, ₹2 of it paid for.
+    const s = withField({ feedPurchases: [bought], productLogs: [{ ...batch, inputs: [grass(100)] }] })
+    const f = computeFarm(s)
+    expect(f.productCost).toBe(20000)
+    expect(productBook(s, { full: { s, f } }).byId.get('paneer')!.batches[0].cost).toBe(60000)
   })
 })

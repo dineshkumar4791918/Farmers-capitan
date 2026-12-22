@@ -10,10 +10,10 @@ afterEach(() => {
   setRole('owner')
 })
 
-function show(keeps: Keeps, path = '/') {
+function show(keeps: Keeps, path = '/', makesProducts?: boolean) {
   render(
     <MemoryRouter initialEntries={[path]}>
-      <SideNav s={{ ...snapshot({ farm: { ...FARM, keeps } }), windowFrom: '2026-01-01' }} />
+      <SideNav s={{ ...snapshot({ farm: { ...FARM, keeps, makesProducts } }), windowFrom: '2026-01-01' }} />
     </MemoryRouter>,
   )
   const nav = screen.getByRole('navigation', { name: 'Main' })
@@ -88,4 +88,19 @@ test.each<Keeps>(['animals', 'crops', 'both'])('a farm of %s ends the list with 
 
 test('More is not current on a screen behind it that has its own entry', () => {
   expect(show('animals', '/more/pens').current).toEqual(['Pens'])
+})
+
+test.each<[Keeps, string[]]>([
+  ['animals', ['Home', 'Animals', 'Products', 'Feed']],
+  ['crops', ['Home', 'Crops', 'Products', 'Inputs']],
+  ['both', ['Home', 'Farm', 'Products', 'Feed']],
+])('a farm of %s that makes products lists Products and Feed', (keeps, first) => {
+  const { labels, hrefs, current } = show(keeps, '/products', true)
+  expect(labels.slice(0, 4)).toEqual(first)
+  expect(hrefs.filter((h) => h === '/feed')).toHaveLength(1)
+  expect(current).toEqual(['Products'])
+})
+
+test.each<Keeps>(['animals', 'crops', 'both'])('a farm of %s that makes nothing lists no Products', (keeps) => {
+  expect(show(keeps).hrefs).not.toContain('/products')
 })

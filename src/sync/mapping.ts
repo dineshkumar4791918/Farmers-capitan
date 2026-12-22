@@ -23,6 +23,8 @@ import type {
   OutputLog,
   Pen,
   PenMove,
+  Product,
+  ProductLog,
   Role,
   WeightLog,
 } from '../db/types'
@@ -49,6 +51,7 @@ const FARMS: Columns<Farm> = {
   healthSchedules: 'health_schedules',
   keeps: 'keeps',
   note: 'note',
+  makesProducts: 'makes_products',
 }
 const PENS: Columns<Pen> = { id: 'id', name: 'name', notes: 'notes', kind: 'kind', area: 'area', areaUnit: 'area_unit' }
 const ANIMALS: Columns<Animal> = {
@@ -213,6 +216,32 @@ const CROP_TYPES: Columns<CropType> = {
   feedItemId: 'feed_item_id',
   notes: 'notes',
 }
+const PRODUCTS: Columns<Product> = {
+  id: 'id',
+  name: 'name',
+  nameTa: 'name_ta',
+  unit: 'unit',
+  rawType: 'raw_type',
+  rawCropTypeId: 'raw_crop_type_id',
+  rawProductId: 'raw_product_id',
+  keepsDays: 'keeps_days',
+  salePrice: 'sale_price',
+  salePriceOn: 'sale_price_on',
+  rawPrice: 'raw_price',
+  rawPriceOn: 'raw_price_on',
+}
+const PRODUCT_LOGS: Columns<ProductLog> = {
+  id: 'id',
+  date: 'date',
+  productId: 'product_id',
+  type: 'type',
+  qty: 'qty',
+  inputs: 'inputs',
+  inputCosts: 'input_costs',
+  byProducts: 'by_products',
+  pricePerUnit: 'price_per_unit',
+  notes: 'notes',
+}
 
 export interface TableMapping {
   /** The Dexie table. */
@@ -237,6 +266,8 @@ export const TABLES: Readonly<Record<SyncTable, TableMapping>> = {
   breedings: { local: 'breedings', columns: BREEDINGS },
   pen_moves: { local: 'penMoves', columns: PEN_MOVES },
   crop_types: { local: 'cropTypes', columns: CROP_TYPES },
+  products: { local: 'products', columns: PRODUCTS },
+  product_logs: { local: 'productLogs', columns: PRODUCT_LOGS },
 }
 
 /** Local field name of a money column, e.g. ('animals', 'purchase_price') -> 'purchasePrice'. */

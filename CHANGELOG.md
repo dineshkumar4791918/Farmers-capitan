@@ -9,6 +9,16 @@ moves the Unreleased section under a new version and tags it.
 
 ### Added
 
+- **Products made on the farm.** Turn on "This farm makes products" in Setup or
+  Settings, define a product (paneer from milk, oil from copra), record each batch
+  and what was sold, used at home or spoiled. The owner sees what a unit cost to
+  make, or what is missing to say it, and what a batch earned against selling the
+  raw output; product sales and costs join the farm totals, the cash flow and the
+  money CSV. Milk, eggs and manure can be logged "For products". A worker records
+  quantities and never sees a price. Needs cloud migration `0019_products.sql`
+  before this build is deployed.
+- CSV exports put a single quote in front of a text cell that a spreadsheet would
+  run as a formula.
 - **The wide layout.** From 900 px the app is laid out for a laptop: a side
   navigation in place of the tab bar, Animals and Crops with the list beside
   the open page, Home in two columns, Feed as a grid, Reports with tables

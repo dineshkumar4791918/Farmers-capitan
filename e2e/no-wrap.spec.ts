@@ -23,6 +23,12 @@ const ROUTES = [
   '/more/backup',
   '/more/cloud',
   '/more/privacy',
+  // Item 22: the demo farm makes paneer.
+  '/products',
+  '/products/new',
+  '/products/demo-product-paneer',
+  '/products/demo-product-paneer/edit',
+  '/products/demo-product-paneer/make',
 ]
 
 const SIZES = [
@@ -32,7 +38,7 @@ const SIZES = [
 
 for (const lang of ['en', 'ta'] as const) {
   test(`nothing wraps or is clipped in ${lang === 'en' ? 'English' : 'Tamil'}`, async ({ page }) => {
-    test.slow() // two viewports × 14 routes in one test
+    test.slow() // two viewports × 19 routes in one test
     // The language is picked on the first-run dialog, before the demo farm is seeded, so the
     // Tamil run measures the Tamil demo data (pen, feed, batch and breed names) too — seeding
     // first and switching afterwards would have left English strings in the rows.

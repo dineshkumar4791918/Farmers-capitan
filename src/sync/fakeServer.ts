@@ -200,6 +200,8 @@ export class FakeServer {
       market_rates: p.market_rates ?? null,
       health_schedules: p.health_schedules ?? null, // functions.sql create_farm inserts it like growth_curves (item 8)
       keeps: p.keeps ?? null, // migration 0011: what the farm keeps travels with the farm
+      makes_products: p.makes_products ?? null, // migration 0019: and whether it makes products
+      note: p.note ?? null, // migration 0019: and the owner's note
       created_at: (p.created_at as string) ?? now,
       created_by: user.id,
       updated_at: now,
@@ -326,6 +328,7 @@ export class FakeServer {
       return !!r && !r.deleted_at
     }
     if (t === 'batch_events') return live('batches', row.batch_id) ? undefined : `batches/${row.batch_id ?? ''}`
+    if (t === 'product_logs') return live('products', row.product_id) ? undefined : `products/${row.product_id ?? ''}`
     if (!['feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'pen_moves'].includes(t)) return undefined
     const target: SyncTable | undefined =
       row.target_type === 'animal'
@@ -362,7 +365,9 @@ export class FakeServer {
     const reject = (table: SyncTable, id: string | null, reason: string) => {
       rejected.push({ table, id, reason })
     }
-    for (const [tn, rows] of Object.entries(changes)) {
+    // The SQL walks jsonb_each, whose keys come shortest first, then by name: feed_logs before feed_items.
+    const inOrder = Object.entries(changes).sort(([a], [b]) => a.length - b.length || (a < b ? -1 : 1))
+    for (const [tn, rows] of inOrder) {
       const t = tn as SyncTable
       const store = f.tables.get(t)!
       const money = MONEY_COLUMNS[t] ?? []

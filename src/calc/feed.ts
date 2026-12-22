@@ -1,6 +1,7 @@
 import type { FullSnapshot, Snapshot } from './snapshot'
 import type { FeedItem, FeedLog, FeedPurchase } from '../db/types'
 import { cuttingIsFeed, fodderInto } from './fodder'
+import { liveProductLogs, stockInputQty } from './productDraw'
 import { addDays } from './dates'
 import { chargeFeedLog, dryEquivalentKg, ingredientShares, isRation, rationCostWith } from './ration'
 import type { FeedTotals } from '../db/loaders'
@@ -21,10 +22,11 @@ export interface FeedStock {
 }
 
 /**
- * Stock per feed item: purchases minus feed logs. A ration log (units of prepared feed) is
- * charged to its ingredients as the dry kg each contributed (calc/ration.ts), so the grain
- * stock falls with every bucket fed; the ration row itself is made to order and shows no
- * stock, only its usage in trough units and its cost per unit today.
+ * Stock per feed item: purchases minus feed logs and what went into products (item 22). A
+ * ration log (units of prepared feed) is charged to its ingredients as the dry kg each
+ * contributed (calc/ration.ts), so the grain stock falls with every bucket fed; the ration row
+ * itself is made to order and shows no stock, only its usage in trough units and its cost per
+ * unit today.
  */
 export function feedStocks(s: FullSnapshot, grown: FeedPurchase[] = []): FeedStock[] {
   if (grown.length > 0) return feedStocksFrom(s.feedItems, totalsFromSnapshot(s), grownCosts(grown))
@@ -126,7 +128,7 @@ function totalsFromSnapshot(s: FullSnapshot): FeedTotals {
       if (crop) bump(totals.grownQty, into.get(crop)!, o.qty)
     }
   }
-  for (const l of s.feedLogs) {
+  const draw = (l: Pick<FeedLog, 'feedItemId' | 'qty' | 'date'>) => {
     const recent = l.date >= since && l.date <= s.today
     const item = byId.get(l.feedItemId)
     for (const share of item ? chargeFeedLog(item, l) : [{ feedItemId: l.feedItemId, dryKg: l.qty }]) {
@@ -134,6 +136,10 @@ function totalsFromSnapshot(s: FullSnapshot): FeedTotals {
       if (recent) bump(totals.recentQty, share.feedItemId, share.dryKg)
     }
   }
+  for (const l of s.feedLogs) draw(l)
+  // Feed that went into a product left the store as surely as feed an animal ate (item 22).
+  for (const [feedItemId, { byDate }] of stockInputQty(liveProductLogs(s)))
+    for (const [date, qty] of byDate) draw({ feedItemId, date, qty })
   return totals
 }
 

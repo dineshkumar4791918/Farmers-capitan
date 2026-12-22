@@ -1,7 +1,7 @@
 // File backup and restore next to the cloud link (scenario: restore over a linked farm).
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
-import { db } from './db'
+import { db, wipeLocal } from './db'
 import { BackupError, checkBackup, exportBackup, importBackup } from './backup'
 import { RPC } from '../sync/contract'
 import { SyncEngine } from '../sync/engine'
@@ -197,6 +197,42 @@ describe('importBackup checks the file against the schema before writing anythin
     expect(r.value.animals[0]).toMatchObject({ purchasePrice: 85000 })
     await importBackup(file)
     expect(await db.animals.get('a')).not.toHaveProperty('futureField')
+  })
+
+  it('a backup from before products imports, and one with products round-trips', async () => {
+    // good() carries neither tables.products nor tables.productLogs, like any older file.
+    await importBackup(good())
+    expect(await db.products.count()).toBe(0)
+    expect(await db.productLogs.count()).toBe(0)
+
+    await db.products.add({
+      id: 'pr',
+      farmId: 'f',
+      name: 'Paneer',
+      unit: 'kg',
+      rawType: 'milk',
+      salePrice: 38000,
+      salePriceOn: '2026-12-01',
+    })
+    await db.productLogs.add({
+      id: 'made',
+      farmId: 'f',
+      date: '2026-12-01',
+      productId: 'pr',
+      type: 'made',
+      qty: 7.5,
+      inputs: [{ id: 'i1', kind: 'bought', qty: 10, unit: 'litre', from: 'neighbour' }],
+      inputCosts: { i1: 42000 },
+      byProducts: [{ label: 'whey', qty: 8, unit: 'litre' }],
+    })
+    const product = await db.products.get('pr')
+    const log = await db.productLogs.get('made')
+    const file = JSON.parse(JSON.stringify(await exportBackup()))
+    await wipeLocal()
+    await importBackup(file)
+    // The restore re-stamps every row as a fresh local change.
+    expect(await db.products.get('pr')).toEqual({ ...product, updatedAt: expect.any(String) })
+    expect(await db.productLogs.get('made')).toEqual({ ...log, updatedAt: expect.any(String) })
   })
 
   it('an empty tables object is refused', async () => {

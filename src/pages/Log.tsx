@@ -22,6 +22,7 @@ import { useSyncStatus } from '../sync/useSync'
 import { cropIcon, speciesIcon } from '../components/SpeciesIcon'
 import { IconTile } from '../components/SpeciesIcon'
 import type { Species } from '../db/types'
+import { productName } from '../calc/products'
 import { OwnerNote } from '../components/NoteCard'
 
 type Pick = FeedTarget
@@ -169,6 +170,10 @@ export default function Log({ s }: PageProps) {
             s.animals.find((a) => a.id === chosen.id && isTree(a)),
           )
         : null
+  // What can be made from the day's output is logged here too (item 22).
+  const products = s.farm.makesProducts
+    ? [...s.products].sort((a, b) => productName(a, s.farm.language).localeCompare(productName(b, s.farm.language)))
+    : []
   const sess = defaultSession()
   const [day, setDay] = useState(s.today) // the day the Today tab shows (item 7)
   const dayCount = useMemo(() => entriesOn(s, day).length, [s, day])
@@ -246,6 +251,25 @@ export default function Log({ s }: PageProps) {
               // A session tick belongs to a feeding; an application has no session.
               done={(p) => mode === 'feed' && !p.crop && loggedToday.has(`${p.type}:${p.id}:${sess}`)}
             />
+          )}
+          {mode === 'output' && products.length > 0 && (
+            <>
+              <h2>{t('tabs.products')}</h2>
+              <div className="card pad0">
+                <ul className="list">
+                  {products.map((p) => (
+                    <li key={p.id} className="clickable">
+                      <RowBody onClick={() => nav(`/products/${p.id}/make`)}>
+                        <div className="grow">
+                          <div className="title">{productName(p, s.farm.language)}</div>
+                        </div>
+                        <span className="muted">›</span>
+                      </RowBody>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </>
           )}
         </>
       )}

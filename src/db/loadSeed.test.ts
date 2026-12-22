@@ -11,6 +11,9 @@ import { allHealthDue } from '../calc/healthSchedule'
 import { feedStocks } from '../calc/feed'
 import { entriesOn } from './logs'
 import type { Snapshot } from '../calc/snapshot'
+import { productBook } from '../calc/products'
+import { TABLE_SCHEMAS } from './schema'
+import * as v from 'valibot'
 
 const TODAY = '2026-09-16'
 
@@ -83,6 +86,36 @@ describe('load-test farm seed', () => {
     // Pen moves are the animals' current pens, so the list and the history agree.
     for (const m of a.penMoves) expect(a.animals.find((x) => x.id === m.targetId)?.penId).toBe(m.penId)
   })
+
+  it('the load farm has three products and three years of daily batches', () => {
+    const a = buildLoadFarm(TODAY)
+    expect(a.farms[0].makesProducts).toBe(true)
+    const [milk, harvest, second] = a.products
+    expect(a.products).toHaveLength(3)
+    expect(milk.rawType).toBe('milk')
+    expect(harvest).toMatchObject({ rawType: 'harvest', rawCropTypeId: 'load-crop-groundnut' })
+    expect(second).toMatchObject({ rawType: 'product', rawProductId: harvest.id })
+    for (const p of a.products) {
+      const logs = a.productLogs.filter((l) => l.productId === p.id)
+      const made = logs.filter((l) => l.type === 'made')
+      expect(new Set(made.map((l) => l.date)).size).toBe(3 * 365)
+      expect(made).toHaveLength(3 * 365)
+      expect(made.every((l) => (l.inputs?.length ?? 0) > 0)).toBe(true)
+      expect(logs.filter((l) => l.type === 'sold')).toHaveLength(365)
+    }
+    for (const p of a.products) expect(v.safeParse(TABLE_SCHEMAS.products, p).issues).toBeUndefined()
+    for (const l of a.productLogs) expect(v.safeParse(TABLE_SCHEMAS.productLogs, l).issues).toBeUndefined()
+
+    // Milk is logged and kept, so a recent batch of each has a cost and the ledger is really worked.
+    const s = snapshotOf(TODAY)
+    const book = productBook(s, { full: { s, f: computeFarm(s) } })
+    for (const p of a.products) {
+      const state = book.byId.get(p.id)!
+      expect(state.qty, p.name).toBeGreaterThan(0)
+      expect(state.batches.at(-1)!.known, p.name).toBe(true)
+    }
+    // Three years of batches validated and priced: seconds on a loaded runner.
+  }, 60_000)
 
   it('computes a sensible summary: 55 goats and one lot of about 490 birds on the farm', () => {
     const s = snapshotOf(TODAY)

@@ -23,4 +23,29 @@ describe('More', () => {
     )
     expect(screen.getAllByRole('link', { name: /Privacy/ })).toHaveLength(1)
   })
+
+  it.each([
+    ['animals', /^Feed/],
+    ['crops', /^Inputs/],
+  ] as const)('lists Feed first on a farm of %s that makes products', (keeps, name) => {
+    render(
+      <MemoryRouter>
+        <More s={{ ...snapshot({ farm: { ...FARM, keeps, makesProducts: true } }), windowFrom: '2026-01-01' }} />
+      </MemoryRouter>,
+    )
+    const first = screen.getAllByRole('link')[0]
+    expect(first).toHaveAttribute('href', '/feed')
+    expect(first).toHaveAccessibleName(name)
+  })
+
+  it('lists neither Feed nor Products without the setting', () => {
+    render(
+      <MemoryRouter>
+        <More s={{ ...snapshot(), windowFrom: '2026-01-01' }} />
+      </MemoryRouter>,
+    )
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'))
+    expect(hrefs).not.toContain('/feed')
+    expect(hrefs).not.toContain('/products')
+  })
 })

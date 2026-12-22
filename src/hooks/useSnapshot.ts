@@ -196,7 +196,7 @@ export function useSummary(s: FullSnapshot | null | undefined): FarmSummary | un
  * (src/db/loaders.ts). This is what lets the feed screen and the morning's "days of feed left"
  * be right without the morning screen loading three years of feed logs to get there.
  *
- * Recomputed when a write touches the feed tables, debounced by Dexie's own live query.
+ * Recomputed when a write touches the feed tables or the product logs, debounced by Dexie's own live query.
  */
 export function useFeedTotals(s: Snapshot | null | undefined): FeedTotals | undefined {
   const [totals, setTotals] = useState<FeedTotals | undefined>(undefined)

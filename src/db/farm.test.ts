@@ -59,6 +59,30 @@ describe('farm settings by role (item 7)', () => {
   })
 })
 
+describe('a farm that makes products (item 22)', () => {
+  it('a worker cannot change it', () => {
+    expect(farmChangesFor('worker', { makesProducts: true })).toEqual({})
+    expect(farmChangesFor('worker', { makesProducts: undefined, language: 'ta' })).toEqual({ language: 'ta' })
+  })
+  it('createFarm stores it only when it is on', async () => {
+    const db = fresh()
+    const base = { currency: 'INR', language: 'en' as const }
+    const on = await createFarm(db, { ...base, name: 'On', makesProducts: true })
+    const off = await createFarm(db, { ...base, name: 'Off', makesProducts: false })
+    if (!on.ok || !off.ok) throw new Error('setup')
+    expect((await db.farms.get(on.id))!.makesProducts).toBe(true)
+    expect(await db.farms.get(off.id)).not.toHaveProperty('makesProducts')
+  })
+  it('the owner switches it on and off again', async () => {
+    const db = fresh()
+    await seed(db)
+    await saveFarmSettings(db, 'owner', 'f', { makesProducts: true })
+    expect((await db.farms.get('f'))!.makesProducts).toBe(true)
+    await saveFarmSettings(db, 'owner', 'f', { makesProducts: undefined })
+    expect(await db.farms.get('f')).not.toHaveProperty('makesProducts')
+  })
+})
+
 describe('farm write path (item 11)', () => {
   it('createFarm writes the farm with the default species weights and a trimmed name; an empty name is refused; two taps make one farm', async () => {
     const db = fresh()

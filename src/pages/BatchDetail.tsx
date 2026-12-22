@@ -13,6 +13,7 @@ import { healthLogPath } from '../components/HealthFields'
 import { Timeline } from '../components/Timeline'
 import { OnTrackTiles } from '../components/OnTrack'
 import { LayerTiles } from '../components/LayerTiles'
+import { WentToProducts } from '../components/ProductCards'
 import { CostPerKiloCard } from '../components/SaleCalculator'
 import { BatchEventSheet } from '../components/BatchEventSheet'
 import { HealthPlanCard } from '../components/HealthPlan'
@@ -45,6 +46,9 @@ function BatchDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   if (!b || !sum) return <MissingItem />
   const pen = s.pens.find((p) => p.id === b.penId)
   const close = () => setSheet(null)
+  const toProducts = s.outputLogs
+    .filter((o) => o.targetType === 'batch' && o.targetId === id && o.type === 'eggs' && o.disposition === 'stored')
+    .reduce((total, o) => total + o.qty, 0)
   const toggleClose = async () => {
     if (b.status === 'active') {
       if (!confirm(t('common.confirm'))) return
@@ -73,6 +77,7 @@ function BatchDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
       />
 
       {isLayer(b) ? <LayerTiles s={s} batch={b} sum={sum} f={f} /> : <OnTrackTiles s={s} batch={b} sum={sum} />}
+      {s.farm.makesProducts && isLayer(b) && <WentToProducts qty={toProducts} unit="count" />}
 
       <div className="tiles">
         <Tile

@@ -2,6 +2,7 @@ import type { Snapshot } from './snapshot'
 import type { FeedPurchase, FeedUnit, OutputType, OutputUnit } from '../db/types'
 import { addDays, inclusiveDays, maxDate, minDate } from './dates'
 import { feedCoster } from './feed'
+import { liveProductLogs } from './productDraw'
 import { feedLogDryKg, isRation } from './ration'
 
 export interface MonthRow {
@@ -35,6 +36,42 @@ export function lastMonths(today: string, n: number): string[] {
   return out
 }
 
+export interface ProductCashRow {
+  date: string
+  kind: 'sold' | 'bought' | 'cost'
+  /** The product's name. */
+  name: string
+  /** How much was sold or bought, and who from, or what the money was for. */
+  detail: string
+  /** Paise in for 'sold', out for the others. Absent for a sale with no price: not known, not 0. */
+  amount?: number
+}
+
+/**
+ * The money products moved, a row for each sale and each input that was paid for. Feed stock that
+ * went into a batch is not here: that money moved the day the feed was bought.
+ */
+export function productCash(s: Snapshot): ProductCashRow[] {
+  const products = new Map(s.products.map((p) => [p.id, p]))
+  const out: ProductCashRow[] = []
+  for (const log of liveProductLogs(s)) {
+    const { name, unit } = products.get(log.productId)!
+    const { date } = log
+    if (log.type === 'sold') {
+      const amount = log.pricePerUnit === undefined ? undefined : log.qty * log.pricePerUnit
+      out.push({ date, kind: 'sold', name, detail: `${log.qty} ${unit}`, amount })
+    } else if (log.type === 'made') {
+      for (const i of log.inputs ?? []) {
+        const amount = log.inputCosts?.[i.id] ?? 0
+        if ((i.kind !== 'bought' && i.kind !== 'cost') || amount <= 0) continue
+        const detail = i.kind === 'cost' ? i.label : [i.from, i.qty, i.unit].filter(Boolean).join(' ')
+        out.push({ date, kind: i.kind, name, detail: detail ?? '', amount })
+      }
+    }
+  }
+  return out
+}
+
 /** Cash-basis monthly revenue and cost. Expenses are prorated by day across their period. */
 export function monthlyCashFlow(s: Snapshot, months: string[]): MonthRow[] {
   const rows = new Map<string, MonthRow>()
@@ -56,6 +93,7 @@ export function monthlyCashFlow(s: Snapshot, months: string[]): MonthRow[] {
   for (const o of s.outputLogs) if (o.disposition === 'sold') add(o.date, 'revenue', o.qty * (o.pricePerUnit ?? 0))
   for (const p of s.feedPurchases) add(p.date, 'cost', p.totalCost)
   for (const h of s.healthLogs) add(h.date, 'cost', h.cost ?? 0)
+  for (const p of productCash(s)) add(p.date, p.kind === 'sold' ? 'revenue' : 'cost', p.amount ?? 0)
   for (const e of s.expenses) {
     const total = inclusiveDays(e.periodStart, e.periodEnd)
     if (total <= 0) continue

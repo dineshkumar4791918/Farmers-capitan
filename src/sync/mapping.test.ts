@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import schemaSql from '../../supabase/schema.sql?raw'
 import { LOCAL_MONEY_FIELDS, TABLE_NAMES } from '../db/db'
+import { omit } from '../lib/omit'
 import { MONEY_COLUMNS, SYNC_TABLES, WORKER_WRITABLE_TABLES } from './contract'
 import { localMoneyFields, TABLES, toLocal, toRemote } from './mapping'
 
@@ -249,5 +250,35 @@ describe('mapping.ts mirrors schema.sql and contract.ts', () => {
       'a',
     )
     expect(back).toEqual(row)
+  })
+
+  it('a made log round-trips whole for an owner, and carries no input_costs for a worker', () => {
+    const local = {
+      id: 'l1',
+      farmId: 'farm',
+      date: '2026-12-10',
+      productId: 'p1',
+      type: 'made',
+      qty: 7.5,
+      inputs: [{ id: 'i1', kind: 'bought', qty: 10, unit: 'litre', from: 'Neighbour' }],
+      inputCosts: { i1: 42000 },
+      byProducts: [{ label: 'Whey', qty: 30, unit: 'litre' }],
+      notes: 'morning milk',
+      updatedAt: '2026-12-10T00:00:00.000Z',
+    }
+    const back = (role: 'owner' | 'worker') => {
+      const { client_updated_at, ...columns } = toRemote('product_logs', local, role)!
+      const pulled = { ...columns, farm_id: 'farm', created_by: null, updated_at: 'server', deleted_at: null }
+      return { columns, local: toLocal('product_logs', pulled, 'farm', client_updated_at) }
+    }
+    const owner = back('owner')
+    expect(owner.columns).toMatchObject({ product_id: 'p1', input_costs: { i1: 42000 }, price_per_unit: null })
+    expect(owner.local).toEqual(local)
+
+    const worker = back('worker')
+    expect(worker.columns).not.toHaveProperty('input_costs')
+    expect(worker.columns).not.toHaveProperty('price_per_unit')
+    expect(worker.columns.inputs).toEqual(local.inputs)
+    expect(worker.local).toEqual(omit(local, 'inputCosts'))
   })
 })

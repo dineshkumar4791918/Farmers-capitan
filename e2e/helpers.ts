@@ -52,7 +52,10 @@ export async function fill(root: Root, label: string | RegExp, value: string): P
 export async function select(root: Root, label: string | RegExp, value: string | { label: string }): Promise<void> {
   const f = root.locator('.field', { hasText: label }).first()
   await f.waitFor() // a form page loads lazily; count() below does not wait on its own
-  if (await f.locator('select').count()) return f.locator('select').selectOption(value)
+  if (await f.locator('select').count()) {
+    await f.locator('select').selectOption(value)
+    return
+  }
   const choice =
     typeof value === 'string'
       ? f.locator(`input[type=radio][value="${value}"]`)
@@ -141,7 +144,7 @@ export async function startMyFarm(page: Page): Promise<void> {
 export async function setupFarm(
   page: Page,
   name = 'Hill farm',
-  opts: { keeps?: 'animals' | 'crops' | 'both'; lang?: 'en' | 'ta' } = {},
+  opts: { keeps?: 'animals' | 'crops' | 'both'; lang?: 'en' | 'ta'; makesProducts?: boolean } = {},
 ): Promise<void> {
   await page.goto('/')
   await chooseLanguage(page, opts.lang ?? 'en') // first run asks for a language before the welcome
@@ -149,6 +152,7 @@ export async function setupFarm(
   await expect(page.getByRole('heading', { name: /Set up your farm|உங்கள் பண்ணையை/ })).toBeVisible()
   await page.getByLabel(/Farm name|பண்ணை பெயர்/).fill(name)
   if (opts.keeps && opts.keeps !== 'animals') await select(page, /What do you keep|என்ன வளர்க்/, opts.keeps)
+  if (opts.makesProducts) await page.getByLabel(/This farm makes products|பண்ணை பொருட்கள் தயாரிக்கிறது/).check()
   await page.getByRole('button', { name: /^(Start|தொடங்கு)$/, exact: true }).click()
   await expect(page.locator('h1', { hasText: name })).toBeVisible()
   await dismissWalkthrough(page)
@@ -224,6 +228,96 @@ export async function addInput(page: Page, name: string, category: string, unit 
   await page.waitForURL(/\/feed$/)
   await expect(page.locator('.card', { hasText: name })).toBeVisible()
 }
+
+// ---- products (item 22). Every label is matched in English and Tamil. ----
+
+export interface ProductOpts {
+  name: string
+  unit?: 'kg' | 'litre' | 'count'
+  /** What it is made from; milk when not said. */
+  from?: 'milk' | 'eggs' | 'harvest' | 'manure' | 'other' | 'product'
+  /** `from: 'product'` only: that product's name. */
+  whichProduct?: string
+  salePrice?: string
+  rawPrice?: string
+}
+
+/** Adds a product through its form and returns to the Products list. */
+export async function addProduct(page: Page, p: ProductOpts): Promise<void> {
+  await page.goto('/products/new')
+  await fill(page, /^(Name|பெயர்)$/, p.name)
+  if (p.unit) await select(page, /^(Unit|அலகு)/, p.unit)
+  if (p.from) await select(page, /Made from|எதிலிருந்து/, p.from)
+  if (p.whichProduct) await select(page, /Which product|எந்தப் பொருள்/, { label: p.whichProduct })
+  if (p.salePrice) await fill(page, /Sale price per|விற்பனை விலை/, p.salePrice)
+  if (p.rawPrice) await fill(page, /Raw material price|மூலப்பொருள் விலை/, p.rawPrice)
+  await page.getByRole('button', { name: /^(Save|சேமி)$/ }).click()
+  await page.waitForURL(/\/products$/)
+  await expect(page.locator('.list li', { hasText: p.name })).toBeVisible()
+}
+
+/** Goes to the Products list and opens the product's page. */
+export async function openProduct(page: Page, name: string): Promise<void> {
+  await page.goto('/products')
+  await page.locator('.list li', { hasText: name }).getByRole('button').click()
+  await expect(page.locator('h1', { hasText: name })).toBeVisible()
+}
+
+/** One thing that went into a batch: `own` is the farm's raw material, named by what it is. */
+export interface BatchRow {
+  kind: 'own' | 'bought' | 'stock' | 'cost' | 'product'
+  qty?: string
+  amount?: string
+  /** `cost`: what the money was for. */
+  label?: string
+  /** `stock`: the feed item's name. `product`: the product's name. */
+  item?: string
+}
+
+const ROW_NAMES: Record<BatchRow['kind'], string> = {
+  own: 'Milk|Eggs|Manure|பால்|முட்டை|எரு',
+  bought: 'Bought|வாங்கியது',
+  stock: 'Feed stock|தீவன இருப்பு',
+  cost: 'Other cost|பிற செலவு',
+  product: 'Product|பொருள்',
+}
+
+/**
+ * On the Make a batch form: adds each row in order and fills in what came out. Nothing is saved, so
+ * the caller can read the result card first.
+ */
+export async function makeBatch(page: Page, rows: BatchRow[], made: string): Promise<void> {
+  const form = page.locator('.form-page')
+  await expect(form.getByRole('heading', { name: /^(Went in|உள்ளே சென்றவை)$/ })).toBeVisible()
+  for (const r of rows) {
+    await form.getByRole('button', { name: new RegExp(`^(Add|சேர்): (${ROW_NAMES[r.kind]})$`) }).click()
+    const row = form.getByRole('group', { name: new RegExp(`^(${ROW_NAMES[r.kind]})$`) }).last()
+    if (r.item)
+      await select(row, r.kind === 'stock' ? /^(Item|பொருள்)/ : /Which product|எந்தப் பொருள்/, { label: r.item })
+    if (r.qty) await fill(row, /^(Quantity|அளவு) \(/, r.qty)
+    if (r.label) await fill(row, /What for|எதற்காக/, r.label)
+    if (r.amount) await fill(row, /Amount paid|கொடுத்த தொகை/, r.amount)
+  }
+  await fill(form, /Quantity made|தயாரித்த அளவு/, made)
+}
+
+/** The Make a batch form's Save, back to wherever the form was opened from. */
+export async function saveForm(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^(Save|சேமி)$/ }).click()
+  await expect(page.locator('.form-page')).toHaveCount(0)
+}
+
+/** On a product's page: takes a quantity out as sold, at the price the sheet offers. */
+export async function sellProduct(page: Page, qty: string): Promise<void> {
+  await page.getByRole('button', { name: /^(Take out|வெளியே எடு)$/ }).click()
+  const sh = sheet(page)
+  await fill(sh, /^(Quantity|அளவு) \(/, qty)
+  await sh.getByRole('button', { name: /^(Save|சேமி)$/ }).click()
+  await expect(sh).toHaveCount(0)
+}
+
+/** A tile by its label. */
+export const tile = (root: Root, label: string | RegExp): Locator => root.locator('.tile', { hasText: label })
 
 // ---- data entry ----
 

@@ -395,4 +395,13 @@
       color: var(--on-hero);
     }
   }
+  /* A table row that opens its record (item 22): the first cell is the button. */
+  .report-table button.linkish {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--green);
+    font: inherit;
+    cursor: pointer;
+  }
 }

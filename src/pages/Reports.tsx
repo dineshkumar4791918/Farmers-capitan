@@ -8,7 +8,7 @@ import { FullPage } from '../components/FullPage'
 import { Chips, Money, PageHead, RowBody } from '../components/ui'
 import { PairedBars } from '../components/charts'
 import { ReportTable } from '../components/ReportTable'
-import { feedUsage, lastMonths, monthlyCashFlow, outputTotals, periodFrom } from '../calc/reports'
+import { feedUsage, lastMonths, monthlyCashFlow, outputTotals, periodFrom, productCash } from '../calc/reports'
 import { gainPerRupeeByPen, rankByGroup } from '../calc/decisions'
 import { useSellSignals } from '../components/SellSignal'
 import { money, num } from '../lib/format'
@@ -46,6 +46,7 @@ function ReportsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
       ...s.batches.map((b) => b.entryDate),
       ...s.expenses.map((e) => e.periodStart),
       ...s.feedPurchases.map((p) => p.date),
+      ...productCash(s).map((p) => p.date),
     ]
     const first = dates.length ? dates.reduce((a, b) => (a < b ? a : b)) : s.today
     const [fy, fm] = first.split('-').map(Number)
@@ -139,8 +140,9 @@ function ReportsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           rupees(r.saleRevenue),
           r.firstWeight?.kg,
           r.lastWeight?.kg,
-          r.adgKg !== undefined ? num(r.adgKg, 3) : '',
-          r.fcr !== undefined ? num(r.fcr, 2) : '',
+          // A number, not a text: it is below zero for an animal that lost weight.
+          r.adgKg !== undefined ? Math.round(r.adgKg * 1000) / 1000 : '',
+          r.fcr !== undefined ? Math.round(r.fcr * 100) / 100 : '',
           rupees(r.profitBefore),
           rupees(r.profitAfter),
         ]
@@ -217,6 +219,8 @@ function ReportsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           rupees(h.cost),
           h.nextDueDate,
         ]),
+        // Money in for 'sold', money out for 'bought' and 'cost'.
+        ...productCash(s).map((p): CsvRow => [p.date, 'product', p.kind, p.name, p.detail, rupees(p.amount), '']),
       ].sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
     )
 

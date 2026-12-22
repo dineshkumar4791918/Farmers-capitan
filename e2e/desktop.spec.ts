@@ -5,7 +5,21 @@
 // The document never scrolls (app shell), so "no sideways scroll" is asked of the boxes that do
 // scroll as well. Pages load lazily: every visit waits for something the page itself draws.
 
-import { test, expect, asWorker, chooseLanguage, dismissWalkthrough, field, noHorizontalOverflow } from './helpers'
+import {
+  test,
+  expect,
+  addProduct,
+  asWorker,
+  chooseLanguage,
+  dismissWalkthrough,
+  field,
+  fill,
+  makeBatch,
+  noHorizontalOverflow,
+  saveForm,
+  sellProduct,
+  tile,
+} from './helpers'
 import type { Locator, Page } from '@playwright/test'
 import { SELECTORS, wrapProbe, type Finding } from './wrap-probe'
 
@@ -149,6 +163,45 @@ for (const lang of ['en', 'ta'] as const) {
       const found = (await page.evaluate(DETAIL_PROBE)) as Finding[]
       expect(found, `one-line rule broken on ${route}`).toEqual([])
     }
+  })
+}
+
+const PANEER = '/products/demo-product-paneer'
+
+for (const lang of ['en', 'ta'] as const) {
+  // Item 22. The demo farm makes paneer.
+  test(`Products is in the side navigation with Feed; the product form, Make a batch and a sale work; batches are a table, ${lang}`, async ({
+    page,
+  }) => {
+    test.slow()
+    await demoFarm(page, lang)
+    await expect(page.locator('.sidenav a[href="/feed"]')).toHaveCount(1)
+    await page.locator('.sidenav a[href="/products"]').click()
+    await page.waitForURL(/\/products$/)
+    await currentIsMarked(page, '/products')
+
+    await addProduct(page, { name: 'Ghee', unit: 'litre', from: 'milk', salePrice: '700', rawPrice: '60' })
+    await noSideScroll(page, 1440, 'Products')
+
+    await visit(page, PANEER)
+    const batches = page.getByRole('table')
+    await expect(batches.locator('tbody tr')).toHaveCount(7)
+    await noSideScroll(page, 1440, 'the product page')
+
+    // Same as last time: the milk and the firewood are there, without what was paid.
+    await page.getByRole('button', { name: /^(Make a batch|ஒரு தொகுதி தயாரி)$/ }).click()
+    await expect(page.locator('.form-page .batch-row')).toHaveCount(2)
+    expect((await page.locator('.form-page').boundingBox())!.width).toBe(640)
+    await fill(page.locator('.batch-row').nth(1), /Amount paid|கொடுத்த தொகை/, '5')
+    await makeBatch(page, [], '1')
+    await noSideScroll(page, 1440, 'Make a batch')
+    await saveForm(page)
+    await expect(batches.locator('tbody tr')).toHaveCount(8)
+
+    // The demo leaves half a kilo; the new batch makes it one and a half.
+    await sellProduct(page, '1')
+    await expect(tile(page, /In stock|இருப்பில் உள்ளது/).locator('.value')).toHaveText(/^0\.5 /)
+    await noSideScroll(page, 1440, 'the product page')
   })
 }
 

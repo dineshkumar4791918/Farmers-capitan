@@ -15,6 +15,8 @@ import {
   type CropType,
   type Expense,
   type OutputLog,
+  type Product,
+  type ProductLog,
 } from '../db/types'
 
 const farmId = 'f1'
@@ -132,6 +134,8 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
     breedings: [],
     penMoves: [],
     cropTypes: [GROUNDNUT],
+    products: [],
+    productLogs: [],
     today: TODAY,
     ...over,
   }
@@ -208,6 +212,59 @@ describe('a season of groundnut', () => {
     expect(f.activeBirds).toBe(0)
     expect(f.activeCrops).toBe(1)
     expect(flocks(s)).toEqual([])
+  })
+})
+
+describe('harvest that went into a product', () => {
+  const oil: Product = {
+    id: 'oil',
+    farmId,
+    name: 'Groundnut oil',
+    unit: 'litre',
+    rawType: 'harvest',
+    rawCropTypeId: GROUNDNUT.id,
+  }
+  const pressed = (qty: number, id = 'made'): ProductLog => ({
+    id,
+    farmId,
+    date: TODAY,
+    productId: 'oil',
+    type: 'made',
+    qty: qty / 2.5,
+    inputs: [{ id: 'own', kind: 'own', qty, unit: 'kg' }],
+  })
+  const season = (stored: number, ...productLogs: ProductLog[]) =>
+    seasonOf(snap({ batches: [lot()], outputLogs: [harvest({ qty: stored })], products: [oil], productLogs }))
+
+  it('harvest drawn into a product leaves the store, and break-even is asked of what is left', () => {
+    const before = season(300)
+    expect(before).toMatchObject({ storedQty: 300, toProductsQty: 0 })
+    const c = season(300, pressed(100))
+    expect(c.storedQty).toBe(200)
+    expect(c.toProductsQty).toBe(100)
+    expect(c.breakEvenPrice).toBeCloseTo(rs(12500) / 200, 6)
+    // The season is not credited for it, and a kilo cost what it cost.
+    expect(c).toMatchObject({ harvestedQty: 300, revenue: 0, profit: before.profit, costPerUnit: before.costPerUnit })
+  })
+
+  it('with all of it pressed nothing is in store and there is no price left to ask', () => {
+    const c = season(0.3, pressed(0.1, 'a'), pressed(0.1, 'b'), pressed(0.1, 'c'))
+    expect(c.storedQty).toBe(0)
+    expect(c.breakEvenPrice).toBeUndefined()
+    // A batch that says it used more than was logged takes what there was.
+    expect(season(300, pressed(500))).toMatchObject({ storedQty: 0, toProductsQty: 300 })
+  })
+
+  it('takes the oldest lot first', () => {
+    const s = snap({
+      batches: [lot(), lot({ id: 'lot-2' })],
+      outputLogs: [harvest(), harvest({ id: 'h-old', targetId: 'lot-2', qty: 60, date: '2026-09-10' })],
+      products: [oil],
+      productLogs: [pressed(100)],
+    })
+    const [one, two] = ['lot-1', 'lot-2'].map((id) => seasonOf(s, id))
+    expect(two).toMatchObject({ storedQty: 0, toProductsQty: 60 })
+    expect(one).toMatchObject({ storedQty: 760, toProductsQty: 40 })
   })
 })
 
