@@ -116,7 +116,7 @@ export function RateSheet({
         <button className="btn" onClick={onClose}>
           {t('common.cancel')}
         </button>
-        <button className="btn primary" onClick={save} disabled={!valid}>
+        <button className="btn primary" data-enter onClick={save} disabled={!valid}>
           {t('common.save')}
         </button>
       </div>

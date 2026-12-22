@@ -7,6 +7,7 @@ import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
 import { Chips, Money, PageHead, RowBody } from '../components/ui'
 import { PairedBars } from '../components/charts'
+import { ReportTable } from '../components/ReportTable'
 import { feedUsage, lastMonths, monthlyCashFlow, outputTotals, periodFrom } from '../calc/reports'
 import { gainPerRupeeByPen, rankByGroup } from '../calc/decisions'
 import { useSellSignals } from '../components/SellSignal'
@@ -15,6 +16,7 @@ import { unitLabel } from '../lib/units'
 import { rupees, toCsv, type CsvRow } from '../lib/csv'
 import { shareOrDownload } from '../lib/share'
 import { useToast } from '../hooks/useToast'
+import { useIsWide } from '../lib/wide'
 
 type Period = '3' | '6' | '12' | 'all'
 
@@ -30,6 +32,8 @@ function ReportsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const { t } = useTranslation()
   const nav = useNavigate()
   const toast = useToast()
+  // On a wide screen the chart and the ranking have their figures in a table beside them.
+  const wide = useIsWide()
   // The cash-flow axis in the language on screen: Jan…Dec, or ஜன…டிச. The chart drops whole
   // labels when the widest will not fit its slot (components/charts.tsx), never clipping one.
   const monthLabel = t('reports.monthsShort').split(' ')
@@ -217,7 +221,7 @@ function ReportsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
     )
 
   return (
-    <div className="page stack">
+    <div className="page stack reports-page">
       <PageHead title={t('reports.title')} back />
       <Chips
         value={period}
@@ -259,64 +263,109 @@ function ReportsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card report-card">
         <h2>{t('reports.cashflow')}</h2>
         {hasFlow ? (
-          <PairedBars
-            aLabel={t('reports.revenue')}
-            bLabel={t('reports.cost')}
-            rows={flow.map((r) => ({
-              label:
-                monthLabel[parseInt(r.month.slice(5), 10) - 1] + (months.length > 12 ? `'${r.month.slice(2, 4)}` : ''),
-              a: r.revenue,
-              b: r.cost,
-              title: r.month,
-            }))}
-          />
+          <div className="report-pair">
+            <PairedBars
+              aLabel={t('reports.revenue')}
+              bLabel={t('reports.cost')}
+              rows={flow.map((r) => ({
+                label:
+                  monthLabel[parseInt(r.month.slice(5), 10) - 1] +
+                  (months.length > 12 ? `'${r.month.slice(2, 4)}` : ''),
+                a: r.revenue,
+                b: r.cost,
+                title: r.month,
+              }))}
+            />
+            {wide && (
+              <ReportTable
+                caption={t('reports.cashflow')}
+                columns={[
+                  { key: 'month', label: t('reports.month') },
+                  { key: 'in', label: t('reports.moneyIn'), numeric: true },
+                  { key: 'out', label: t('reports.moneyOut'), numeric: true },
+                  { key: 'net', label: t('reports.net'), numeric: true },
+                ]}
+                rows={flow.map((r) => ({
+                  month: `${monthLabel[parseInt(r.month.slice(5), 10) - 1]} ${r.month.slice(0, 4)}`,
+                  in: money(r.revenue),
+                  out: money(r.cost),
+                  net: <Money v={r.profit} sign />,
+                }))}
+                foot={{
+                  month: t('common.total'),
+                  in: money(totals.revenue),
+                  out: money(totals.cost),
+                  net: <Money v={totals.revenue - totals.cost} sign />,
+                }}
+              />
+            )}
+          </div>
         ) : (
           <div className="empty">{t('reports.noData')}</div>
         )}
         <p className="hint">{t('reports.cashHint')}</p>
       </div>
 
-      <div className="card pad0">
+      <div className="card pad0 report-card">
         <div style={{ padding: '12px 14px 0' }}>
           <h2>{t('reports.ranking')}</h2>
         </div>
         {ranking.length === 0 ? (
           <div className="empty">{t('common.empty')}</div>
         ) : (
-          <ul className="list">
-            {ranking.map((r) => (
-              <li key={`${r.type}:${r.id}`} className="clickable">
-                <RowBody onClick={() => nav(r.type === 'animal' ? `/animals/${r.id}` : `/batches/${r.id}`)}>
-                  <div className="grow">
-                    <div className="row between">
-                      <span className="title">
-                        {r.name}
-                        {!r.active && (
-                          <span className="pill dim" style={{ marginLeft: 6 }}>
-                            {r.type === 'animal' ? t('animals.sold') : t('animals.closed')}
-                          </span>
-                        )}
-                      </span>
-                      <span className="amt">
-                        <Money v={r.profitAfter} sign />
-                      </span>
+          <div className="report-pair">
+            <ul className="list">
+              {ranking.map((r) => (
+                <li key={`${r.type}:${r.id}`} className="clickable">
+                  <RowBody onClick={() => nav(r.type === 'animal' ? `/animals/${r.id}` : `/batches/${r.id}`)}>
+                    <div className="grow">
+                      <div className="row between">
+                        <span className="title">
+                          {r.name}
+                          {!r.active && (
+                            <span className="pill dim" style={{ marginLeft: 6 }}>
+                              {r.type === 'animal' ? t('animals.sold') : t('animals.closed')}
+                            </span>
+                          )}
+                        </span>
+                        <span className="amt">
+                          <Money v={r.profitAfter} sign />
+                        </span>
+                      </div>
+                      <div className="bar" style={{ height: 6, marginTop: 6 }}>
+                        <span
+                          style={{
+                            width: `${(Math.abs(r.profitAfter) / maxAbs) * 100}%`,
+                            background: r.profitAfter >= 0 ? 'var(--green)' : 'var(--red)',
+                          }}
+                        />
+                      </div>
                     </div>
-                    <div className="bar" style={{ height: 6, marginTop: 6 }}>
-                      <span
-                        style={{
-                          width: `${(Math.abs(r.profitAfter) / maxAbs) * 100}%`,
-                          background: r.profitAfter >= 0 ? 'var(--green)' : 'var(--red)',
-                        }}
-                      />
-                    </div>
-                  </div>
-                </RowBody>
-              </li>
-            ))}
-          </ul>
+                  </RowBody>
+                </li>
+              ))}
+            </ul>
+            {wide && (
+              <ReportTable
+                caption={t('reports.ranking')}
+                columns={[
+                  { key: 'name', label: t('common.name') },
+                  { key: 'revenue', label: t('reports.revenue'), numeric: true },
+                  { key: 'cost', label: t('reports.cost'), numeric: true },
+                  { key: 'profit', label: t('reports.profit'), numeric: true },
+                ]}
+                rows={ranking.map((r) => ({
+                  name: r.name,
+                  revenue: money(r.revenue),
+                  cost: money(r.costBeforeShared + r.sharedExpense),
+                  profit: <Money v={r.profitAfter} sign />,
+                }))}
+              />
+            )}
+          </div>
         )}
       </div>
 

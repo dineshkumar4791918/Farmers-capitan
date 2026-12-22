@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useSellSignals, VerdictPill } from '../components/SellSignal'
 import { verdictRank } from '../calc/sellSignal'
 import type { PageProps } from '../App'
@@ -8,7 +8,7 @@ import type { FullSnapshot } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
 import type { AnimalStatus, Species } from '../db/types'
-import { Chips, Money, PageHead, RowBody, Seg } from '../components/ui'
+import { Chips, FarmSwitch, Money, PageHead, RowBody, Seg } from '../components/ui'
 import { targetKey } from '../calc/snapshot'
 import { flocks } from '../calc/crop'
 import { isTree } from '../db/types'
@@ -19,8 +19,18 @@ import { OwnerNote } from '../components/NoteCard'
 import { Glyph } from '../components/glyphs'
 import { SyncMark } from '../components/SyncMark'
 import { useLogAuthor } from '../components/LogEditor'
+import { useOpenFirst } from '../hooks/useOpenFirst'
 
 type SortKey = 'name' | 'verdict' | 'value'
+type Mode = 'animal' | 'batch'
+
+const rowPath = (mode: Mode, id: string) => (mode === 'animal' ? `/animals/${id}` : `/batches/${id}`)
+
+/** Which of the two lists the item at an address is in; undefined at the list's own address. */
+function modeAt(pathname: string): Mode | undefined {
+  if (pathname.startsWith('/batches/')) return 'batch'
+  return pathname.startsWith('/animals/') ? 'animal' : undefined
+}
 
 /**
  * Lifetime figures (every row carries that animal's cost, gain and verdict), so this screen reads the whole history rather than the
@@ -33,13 +43,29 @@ export default function Animals(_: PageProps) {
 function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const { t } = useTranslation()
   const nav = useNavigate()
-  const [mode, setMode] = useState<'animal' | 'batch'>('animal')
+  const { pathname } = useLocation()
+  const [mode, setMode] = useState<Mode>(() => modeAt(pathname) ?? 'animal')
+  // On a wide screen the list stays while the address changes beside it (SplitRoute). An address
+  // of the other kind brings the list along; choosing Batches or Animals here moves no address.
+  const [listedFor, setListedFor] = useState(pathname)
+  if (pathname !== listedFor) {
+    setListedFor(pathname)
+    setMode(modeAt(pathname) ?? mode)
+  }
   const [pen, setPen] = useState('all')
   const [showExited, setShowExited] = useState(false)
   const [q, setQ] = useState('')
   const [params, setParams] = useSearchParams()
-  const sort: SortKey = params.get('sort') === 'verdict' ? 'verdict' : params.get('sort') === 'value' ? 'value' : 'name'
-  const setSort = (k: SortKey) => setParams(k === 'name' ? {} : { sort: k }, { replace: true })
+  // The sort is in the list's own address, so Back from an animal's page finds it there on a phone.
+  // Beside an open item (wide only) the address is the item's, so the list keeps the sort itself.
+  const besideItem = modeAt(pathname) !== undefined
+  const asked: SortKey =
+    params.get('sort') === 'verdict' ? 'verdict' : params.get('sort') === 'value' ? 'value' : 'name'
+  const [kept, setKept] = useState(asked)
+  if (!besideItem && kept !== asked) setKept(asked)
+  const sort = besideItem ? kept : asked
+  const setSort = (k: SortKey) =>
+    besideItem ? setKept(k) : setParams(k === 'name' ? {} : { sort: k }, { replace: true })
   const signals = useSellSignals(s, f)
   const isOwner = useIsOwner()
   // A worker's rows say who added the animal where the owner's say what it earned (docs/REDESIGN.md).
@@ -84,6 +110,8 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
     [s.breedings],
   )
 
+  useOpenFirst('/animals', rows.length > 0 ? rowPath(mode, rows[0].row.id) : undefined)
+
   const penName = (id?: string) => s.pens.find((p) => p.id === id)?.name
   // At 360 px the four meta values do not all fit on one line, so the row shortens rather than
   // widens: when the filters have left one species on screen, naming it on every row says
@@ -93,6 +121,7 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   return (
     <div className="page stack">
       <PageHead title={t('animals.title')} />
+      {s.farm.keeps === 'both' && <FarmSwitch on="animals" />}
       <OwnerNote farm={s.farm} />
       <Seg
         value={mode}
@@ -211,7 +240,7 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           <ul className="list">
             {rows.map(({ row, sum, sig }) => (
               <li key={row.id} className="clickable">
-                <RowBody onClick={() => nav(mode === 'animal' ? `/animals/${row.id}` : `/batches/${row.id}`)}>
+                <RowBody current={pathname === rowPath(mode, row.id)} onClick={() => nav(rowPath(mode, row.id))}>
                   <Avatar photo={'photo' in row ? row.photo : undefined} species={row.species} done={!sum.active} />
                   <div className="grow">
                     <div className="title">

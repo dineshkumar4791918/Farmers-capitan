@@ -63,7 +63,7 @@ export default function Feed({ s }: PageProps) {
     })
 
   return (
-    <div className="page stack">
+    <div className="page stack feed-page">
       <PageHead
         title={crops && !animals ? t('feed.inputsTitle') : t('feed.title')}
         // Icon actions, not two text buttons: at 360 px the two labels pushed the title onto a
@@ -275,7 +275,7 @@ export default function Feed({ s }: PageProps) {
           <button className="btn" onClick={() => setBuyFor(null)}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" disabled={busy || !(parseFloat(qty) > 0)} onClick={savePurchase}>
+          <button className="btn primary" data-enter disabled={busy || !(parseFloat(qty) > 0)} onClick={savePurchase}>
             {t('common.save')}
           </button>
         </div>

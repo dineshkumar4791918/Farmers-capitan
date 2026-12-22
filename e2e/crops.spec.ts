@@ -90,6 +90,8 @@ test('the twelve built-in crops arrive with the farm, in Tamil, and a new one jo
   // A crop of the farmer's own, with a Tamil name and a unit no list would have.
   await card.getByRole('button', { name: 'Add crop type' }).click()
   await page.waitForURL(/\/more\/settings\/crop\/new$/)
+  // The URL changes before the lazy form has arrived; typing earlier loses the name.
+  await expect(page.getByRole('heading', { level: 1, name: 'Add crop type' })).toBeVisible()
   await fill(page, 'Name', 'Betel')
   await fill(page, 'Name in Tamil', 'வெற்றிலை')
   await select(page, 'Harvest unit', { label: 'Other…' })
@@ -198,14 +200,28 @@ test('the same season reads in Tamil', async ({ page }) => {
   await noHorizontalOverflow(page)
 })
 
-test('a farm that keeps both gets a tab for each and shares the rest', async ({ page }) => {
+test('a farm that keeps both gets one Farm tab and shares the rest', async ({ page }) => {
   await setupFarm(page, 'Mixed farm', { keeps: 'both' })
   // Log stays in the middle, the raised button of the redesign (docs/REDESIGN.md).
-  await expect(page.locator('.tabbar a')).toHaveText(['Home', 'Animals', 'Log', 'Crops', 'More'])
-  // Feed gives up its tab and is one tap away under More.
+  await expect(page.locator('.tabbar a')).toHaveText(['Home', 'Farm', 'Log', 'Feed', 'More'])
+  // One tab for the farm: it opens Animals, and a switch at the top goes across to Crops.
+  await page.locator('.tabbar a', { hasText: 'Farm' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Animals' })).toBeVisible()
+  const farmSwitch = page.locator('.farm-switch')
+  await expect(farmSwitch.getByRole('tab')).toHaveText(['Animals', 'Crops'])
+  await farmSwitch.getByRole('tab', { name: 'Crops' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Crops' })).toBeVisible()
+  await expect(page.locator('.tabbar a.on')).toHaveText('Farm')
+  // Arriving by any other link is remembered too, not only the switch.
+  const farmTab = page.locator('.tabbar a', { hasText: 'Farm' })
+  await page.goto('/animals')
+  await expect(farmTab).toHaveAttribute('href', '/animals')
+  await page.goto('/crops')
+  await expect(farmTab).toHaveAttribute('href', '/crops')
+  // More lists what the tab bar does not, and Feed is on the bar.
   await page.goto('/more')
-  await expect(page.getByRole('link', { name: /Feed stock/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /Pens and plots/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Feed stock/ })).toHaveCount(0)
   // The one screen holds both kinds, and says which each row is.
   await addPlot(page, 'North field', '2')
   await page.goto('/more/pens')

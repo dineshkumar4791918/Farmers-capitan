@@ -85,7 +85,7 @@ export default function ScheduleForm({ s }: PageProps) {
     })
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={isNew ? t('schedule.add') : t('schedule.edit')} back />
       <ChoiceField
         label={t('schedule.species')}
@@ -153,7 +153,7 @@ export default function ScheduleForm({ s }: PageProps) {
           <button className="btn" onClick={close}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" disabled={busy} onClick={save}>
+          <button className="btn primary" data-enter disabled={busy} onClick={save}>
             {t('common.save')}
           </button>
         </div>

@@ -1,6 +1,9 @@
 # Screens (phone, 360 px wide, bottom tab bar)
 
-Tabs: **Home · Animals · Log · Feed · More**
+Tabs: **Home · Animals · Log · Feed · More**. A farm of crops has **Home · Crops · Log ·
+Inputs · More**; a farm that keeps both has **Home · Farm · Log · Feed · More**, where Farm
+opens the half (animals or crops) last visited and each list has a switch at the top.
+From 900 px wide the layout changes: see [Wide screen](#wide-screen-900-px-and-above).
 
 ## Home
 
@@ -54,3 +57,24 @@ Tabs: **Home · Animals · Log · Feed · More**
 ## More
 
 - Pens, Expenses (tag to a pen / animal / batch, or leave farm-wide), Reports (phase 3), Backup and restore, Settings (farm name, currency, species weights, language).
+
+## Wide screen (900 px and above)
+
+The same screens at the same addresses.
+
+- A 240 px side navigation instead of the tab bar: farm name and role, **Log**, Home, Animals /
+  Crops / Farm, Feed or Inputs, then what More lists, and **More** at the foot.
+- Pages up to 1200 px wide. Full-screen forms keep a 640 px column beside the navigation.
+- **Animals** and **Crops**: the list on the left, the open page on the right. The first row
+  opens by itself. A deleted item says "This is no longer here." An empty list takes the
+  whole width.
+- **Home**: header and figures across the top, then two columns: the round on the left (about
+  3:2) and the rest on the right, or two equal columns when there is no round.
+- **Feed**: stock cards in a grid.
+- **Reports**: cash-flow and profit tables beside the chart and ranking, or underneath when
+  the card is narrower than 760 px.
+- With a mouse a sheet is a centred dialog, up to 560 px; on a touch screen it stays a bottom
+  sheet. Escape closes it.
+- Enter in an input saves a sheet, a full-screen form or the feed form on Log. It does not from
+  a select or a textarea, nor on a danger action: a delete, or an animal's exit sheet, sale included.
+- A worker has no money entries and no Reports.

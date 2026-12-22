@@ -1,6 +1,16 @@
 export const en = {
   app: { name: 'Farmers Captain' },
-  tabs: { crops: 'Crops', inputs: 'Inputs', home: 'Home', animals: 'Animals', log: 'Log', feed: 'Feed', more: 'More' },
+  nav: { main: 'Main' },
+  tabs: {
+    crops: 'Crops',
+    inputs: 'Inputs',
+    home: 'Home',
+    animals: 'Animals',
+    farm: 'Farm',
+    log: 'Log',
+    feed: 'Feed',
+    more: 'More',
+  },
   common: {
     loading: 'Loading…',
     on: 'On',
@@ -30,6 +40,7 @@ export const en = {
     required: 'Required',
     confirm: 'Are you sure?',
     empty: 'Nothing here yet.',
+    gone: 'This is no longer here.',
     close: 'Close',
     remove: 'Remove',
     addPhoto: 'Add photo',
@@ -523,6 +534,10 @@ export const en = {
     kgPer100: '{{kg}} kg / ₹100',
     // Twelve short month names, space separated, for the cash-flow chart's axis (src/pages/Reports.tsx).
     monthsShort: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec',
+    month: 'Month',
+    moneyIn: 'Money in',
+    moneyOut: 'Money out',
+    net: 'Net',
   },
   cloud: {
     title: 'Cloud backup',

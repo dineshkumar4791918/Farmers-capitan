@@ -67,7 +67,7 @@ export function MatingSheet({ s, mother, onClose }: { s: Snapshot; mother: Anima
         <button className="btn" onClick={onClose}>
           {t('common.cancel')}
         </button>
-        <button className="btn primary" disabled={busy} onClick={save}>
+        <button className="btn primary" data-enter disabled={busy} onClick={save}>
           {t('common.save')}
         </button>
       </div>
@@ -176,7 +176,7 @@ export function BirthSheet({
         <button className="btn" onClick={onClose}>
           {t('common.cancel')}
         </button>
-        <button className="btn primary" disabled={dup || busy} onClick={save}>
+        <button className="btn primary" data-enter disabled={dup || busy} onClick={save}>
           {t('common.save')}
         </button>
       </div>

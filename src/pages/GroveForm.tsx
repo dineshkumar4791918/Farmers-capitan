@@ -76,7 +76,7 @@ export default function GroveForm({ s }: PageProps) {
   }
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={existing ? t('crops.editGrove') : t('crops.addGrove')} back />
       <Field label={t('common.name')} error={err}>
         <Input
@@ -142,7 +142,7 @@ export default function GroveForm({ s }: PageProps) {
           <button className="btn" onClick={() => nav(-1)}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" onClick={save}>
+          <button className="btn primary" data-enter onClick={save}>
             {t('common.save')}
           </button>
         </div>

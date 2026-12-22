@@ -88,7 +88,7 @@ export default function RationForm({ s }: PageProps) {
 
   if (grains.length === 0) {
     return (
-      <div className="page form-page">
+      <div className="page form-page narrow">
         <PageHead title={t('ration.add')} back />
         <p className="muted">{t('ration.noKgItems')}</p>
         <div className="form-bar">
@@ -103,7 +103,7 @@ export default function RationForm({ s }: PageProps) {
   }
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={existing ? t('ration.edit') : t('ration.add')} back />
       <Field label={t('ration.name')} error={err}>
         <Input
@@ -186,7 +186,7 @@ export default function RationForm({ s }: PageProps) {
           <button className="btn" onClick={close}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" disabled={busy || !valid} onClick={save}>
+          <button className="btn primary" data-enter disabled={busy || !valid} onClick={save}>
             {t('common.save')}
           </button>
         </div>

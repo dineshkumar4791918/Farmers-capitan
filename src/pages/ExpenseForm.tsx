@@ -92,7 +92,7 @@ export default function ExpenseForm({ s }: PageProps) {
     })
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={existing ? t('expenses.edit') : t('expenses.add')} back />
       <div className="field-row">
         <Field label={t('expenses.category')}>
@@ -137,7 +137,7 @@ export default function ExpenseForm({ s }: PageProps) {
           <button className="btn" onClick={close}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" disabled={busy || !valid} onClick={save}>
+          <button className="btn primary" data-enter disabled={busy || !valid} onClick={save}>
             {t('common.save')}
           </button>
         </div>

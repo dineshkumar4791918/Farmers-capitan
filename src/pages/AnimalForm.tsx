@@ -107,7 +107,7 @@ export default function AnimalForm({ s }: PageProps) {
   const mothers = s.animals.filter((a) => a.sex === 'female' && a.id !== id)
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={existing ? t('common.edit') : t('animals.addAnimal')} back />
       <Field label={t('animals.tag')} error={err}>
         <Input value={v.tagNo ?? ''} onChange={(e) => set('tagNo', e.target.value)} autoFocus />
@@ -207,7 +207,7 @@ export default function AnimalForm({ s }: PageProps) {
           <button className="btn" onClick={() => nav(-1)}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" onClick={save}>
+          <button className="btn primary" data-enter onClick={save}>
             {t('common.save')}
           </button>
         </div>

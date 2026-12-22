@@ -6,6 +6,7 @@ import { isLayer } from '../db/types'
 import type { FullSnapshot } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
+import { MissingItem } from '../components/MissingItem'
 import { CostBar, Money, Pill, Tile } from '../components/ui'
 import { MovePenSheet, OutputSheet, WeightSheet } from '../components/sheets'
 import { healthLogPath } from '../components/HealthFields'
@@ -41,14 +42,7 @@ function BatchDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const b = s.batches.find((x) => x.id === id)
   const sum = f.targets.get(`batch:${id}`)
   const [sheet, setSheet] = useState<'weight' | 'output' | 'pen' | 'died' | 'sold' | 'added' | 'health' | null>(null)
-  if (!b || !sum)
-    return (
-      <div className="page">
-        <button className="btn ghost" aria-label="back" onClick={() => nav(-1)}>
-          ‹ {t('common.back')}
-        </button>
-      </div>
-    )
+  if (!b || !sum) return <MissingItem />
   const pen = s.pens.find((p) => p.id === b.penId)
   const close = () => setSheet(null)
   const toggleClose = async () => {

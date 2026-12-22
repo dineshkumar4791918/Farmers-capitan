@@ -940,6 +940,75 @@ access-removed card has nothing to open: the farm row carries no owner contact, 
 worker cannot ask the server. The Tamil strings the design added (`docs/design/ta.redesign.ts`
 and the ones marked "native review pending" in `src/i18n/ta.ts`) still want a native reader.
 
+### 21. The adaptive layout — built, on the feature branch
+
+**Why.** The app was a phone app only: on a laptop it drew one 640 px column over a bottom
+tab bar. The owner asked for the same app, laid out for a laptop screen (design:
+`docs/superpowers/specs/2026-12-22-products-and-desktop-design.md`, Part A). One set of
+routes and components; the shell changes by width.
+
+**Done line.** At 1440 x 900 every route shows the side navigation and no tab bar, no page
+is a 640 px column except a form, Animals shows list and detail together, a sheet opens as
+a dialog and closes on Escape, and Reports shows a table; at 360 x 740 every existing
+browser test passes unchanged, except the one assertion in `e2e/crops.spec.ts` that names a
+mixed farm's five tabs, which is updated for the Farm tab; a new Playwright project at
+1440 x 900 covers Home, Animals, Log, Feed, Reports and a form, in both languages and both
+themes; a farm that keeps both shows a Farm tab on the phone with Feed back in the bar.
+
+**Built.**
+
+- **One breakpoint.** Wide is 900 px and above (`src/lib/wide.ts`), and every wide rule is
+  in `src/styles.wide.css`. Below 900 the layout is the phone's as before; the Farm tab
+  below is the one change there.
+- **Shell.** A 240 px side navigation replaces the tab bar (`src/components/SideNav.tsx`):
+  the farm and this phone's role, a Log button, Home, the farm, Feed or Inputs, what More
+  lists, and More itself at the foot (feedback, the guide and the version live only there).
+  Pages are at most 1200 px wide, full-screen forms keep a 640 px column, dialogs are at
+  most 560 px.
+- **The Farm tab, on every width.** A farm that keeps both has Home, Farm, Log, Feed, More.
+  Farm opens the half last visited, with an Animals / Crops switch at the top of each list,
+  and Feed is back on the bar instead of inside More. A farm that keeps one of the two has
+  the same tabs as before.
+- **List beside item** (`src/components/SplitRoute.tsx`). Animals and Crops show the list
+  with the open page beside it, and the first row opens by itself. The list keeps its sort,
+  search and filters while the item changes. An item that no longer exists says "This is no
+  longer here." and an empty list takes the whole width.
+- **Resizing across 900** keeps the open page, an open sheet and what was typed. Scroll
+  position is not carried, and going from wide to phone on an item resets the list's search
+  and filters.
+- **Sheets, keyboard and pointer.** With a mouse a sheet is a centred dialog. A wide touch
+  screen (a tablet on its side) keeps the phone's bottom sheet, which stays clear of the
+  on-screen keyboard. Enter in an input saves a sheet, a full-screen form or the feed form on
+  the Log page; not from a select or a textarea, and never a danger action (a delete, or an
+  animal's exit sheet, which is also where it is sold). Hover and keyboard focus show.
+- **Home** is two columns under the header and figures: equal without a round. With one, the
+  round has the left column and the split is about 3:2 from roughly 1090 px up, nearly equal
+  at 900 so that the banners are not clipped.
+- **Reports** show the cash flow and the profit ranking as tables too, beside the chart and
+  the list where the card is at least 760 px wide and underneath otherwise.
+- **Feed** is a grid of stock cards.
+- **Workers** see no money entries and no Reports at any width.
+- **Tests.** A `desktop-chromium` Playwright project at 1440 x 900 (`e2e/desktop.spec.ts`).
+
+**Narrower than the design.** Feed is not split into a list and an item: the design had it
+beside Animals and Crops, and on wide it is a card grid instead. Enter does not save the farm
+settings page. A sheet is a dialog only where there is a mouse. The design had cards
+arranged in a grid, but only Home, Reports and Feed do so: Log, More, Pens, Expenses,
+Settings, Backup, Cloud and Privacy are one column up to 1200 px wide, and the page of an
+animal, batch, season, grove or palm is one column beside its list.
+
+**Known limits.**
+
+- On a farm that keeps both, the Animals page has two switches stacked (Animals / Crops,
+  then Animals / Batches).
+- A tagged palm's page marks no row in the list, because palms are not listed there.
+- Edit leaves the split, so on return the list's sort, search and filters are reset.
+- At 900 the Tamil backup banner wraps.
+- Long Tamil feed names wrap on the Feed cards (on the phone too).
+- The new Tamil strings still want a native reader.
+
+Item 22 (products), Part B of the same design, is not built.
+
 ### Deferred (not scheduled)
 
 - **The last lifetime scan.** Feed stock is streamed off the feed indexes

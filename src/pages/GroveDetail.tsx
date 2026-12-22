@@ -5,6 +5,7 @@ import type { PageProps } from '../App'
 import type { FullSnapshot, Target } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
+import { MissingItem } from '../components/MissingItem'
 import { CostBar, Money, Pill, RowBody, Tile } from '../components/ui'
 import { Timeline } from '../components/Timeline'
 import { BatchEventSheet } from '../components/BatchEventSheet'
@@ -59,14 +60,7 @@ function GroveBody({ s, f, mode }: { s: FullSnapshot; f: FarmSummary; mode: 'gro
     () => (mode === 'grove' && row ? rankPalms(s, f.targets, row.cropTypeId) : []),
     [s, f, mode, row],
   )
-  if (!row || !sum || !target)
-    return (
-      <div className="page">
-        <button className="btn ghost" aria-label="back" onClick={() => nav(-1)}>
-          ‹ {t('common.back')}
-        </button>
-      </div>
-    )
+  if (!row || !sum || !target) return <MissingItem />
   const c = standingYear(s, target, sum)
   const variety = target.type === 'animal' ? target.row.breed : undefined
   const unit = unitLabel(t, c.unit)

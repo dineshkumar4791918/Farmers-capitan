@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { PageProps } from '../App'
 import type { FullSnapshot } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
@@ -8,12 +8,13 @@ import { FullPage } from '../components/FullPage'
 import { cropSeasons, cropTypeName, type CropSeason } from '../calc/crop'
 import { standingYears } from '../calc/standing'
 import { unitLabel } from '../lib/units'
-import { Money, PageHead, Pill, RowBody } from '../components/ui'
+import { FarmSwitch, Money, PageHead, Pill, RowBody } from '../components/ui'
 import { num } from '../lib/format'
 import { useIsOwner } from '../sync/role'
 import { CropIcon } from '../components/SpeciesIcon'
 import { OwnerNote } from '../components/NoteCard'
 import { SyncMark } from '../components/SyncMark'
+import { useOpenFirst } from '../hooks/useOpenFirst'
 
 /**
  * Every season the farm has planted (item 15). Lifetime figures — what a season cost and what it
@@ -27,6 +28,7 @@ export default function Crops(_: PageProps) {
 function CropsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const { t } = useTranslation()
   const nav = useNavigate()
+  const { pathname } = useLocation()
   const isOwner = useIsOwner()
   const [showEnded, setShowEnded] = useState(false)
   // Groves, seasons and fodder on one screen in three groups (docs/REDESIGN.md), because to a
@@ -40,11 +42,15 @@ function CropsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const plotName = (id?: string) => s.pens.find((p) => p.id === id)?.name
   const nothing = groveRows.length + seasonRows.length + fodderRows.length === 0
 
+  // The first row on screen, in the order the three groups are drawn.
+  const firstId = groveRows[0]?.target.row.id ?? (seasonRows[0] ?? fodderRows[0])?.lot.id
+  useOpenFirst('/crops', firstId && `/crops/${firstId}`)
+
   const seasonRow = (c: CropSeason) => {
     const unit = unitLabel(t, c.unit)
     return (
       <li key={c.lot.id} className="clickable">
-        <RowBody onClick={() => nav(`/crops/${c.lot.id}`)}>
+        <RowBody current={pathname === `/crops/${c.lot.id}`} onClick={() => nav(`/crops/${c.lot.id}`)}>
           <CropIcon type={c.type} done={!c.active} />
           <div className="grow">
             <div className="title">
@@ -79,6 +85,7 @@ function CropsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   return (
     <div className="page stack">
       <PageHead title={t('crops.title')} />
+      {s.farm.keeps === 'both' && <FarmSwitch on="crops" />}
       <OwnerNote farm={s.farm} />
       {seasons.length + standing.length > 0 && (
         <div className="chips">
@@ -100,7 +107,10 @@ function CropsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
               const unit = unitLabel(t, c.unit)
               return (
                 <li key={c.target.row.id} className="clickable">
-                  <RowBody onClick={() => nav(`/crops/${c.target.row.id}`)}>
+                  <RowBody
+                    current={pathname === `/crops/${c.target.row.id}`}
+                    onClick={() => nav(`/crops/${c.target.row.id}`)}
+                  >
                     <CropIcon type={c.type} done={!c.active} />
                     <div className="grow">
                       <div className="title">

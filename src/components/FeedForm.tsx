@@ -310,5 +310,11 @@ export function FeedForm({
       )}
     </>
   )
-  return existing ? body : <div className="card">{body}</div>
+  return existing ? (
+    body
+  ) : (
+    <div className="card" data-enter-scope>
+      {body}
+    </div>
+  )
 }

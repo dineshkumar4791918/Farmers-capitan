@@ -1,0 +1,398 @@
+/* The wide layout: viewport >= 900px (WIDE_MIN in lib/wide.ts). Every wide rule lives in this file. */
+
+@media (min-width: 900px) {
+  /* The shell is a row: the side navigation, then everything else. A grid, because the update and
+     offline bars are siblings of the content and belong above it, not in a column of their own.
+     With no farm there is no side navigation, and the phone's centred column stays. */
+  .shell:has(> .sidenav) {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .shell:has(> .sidenav) > * {
+    grid-column: 2;
+  }
+  .shell:has(> .sidenav) > .shell-main {
+    grid-row: 3;
+  }
+  .shell:has(> .sidenav) > .sidenav {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+
+  .sidenav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--sp-4) var(--sp-3);
+    background: var(--hero);
+    color: var(--on-hero);
+  }
+  .sidenav-farm {
+    font-size: var(--fs-lg);
+    font-weight: 800;
+  }
+  .sidenav-role {
+    font-size: var(--fs-sm);
+    color: var(--on-hero-muted);
+  }
+  /* The column scrolls; nothing in it may be squeezed to make the rest fit. */
+  .sidenav > * {
+    flex: none;
+  }
+  .sidenav nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+  }
+  .sidenav nav hr {
+    width: 100%;
+    margin: var(--sp-2) 0;
+    border: 0;
+    border-top: 1px solid var(--hero-line);
+  }
+  .sidenav nav a {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    min-height: 44px;
+    padding: 0 var(--sp-3);
+    border-radius: var(--r-lg);
+    font-weight: 600;
+    color: var(--on-hero-muted);
+  }
+  /* The fill alone is all but the column's own colour in the dark theme; the bar is what shows. */
+  .sidenav nav a[aria-current='page'] {
+    box-shadow: inset 4px 0 0 var(--accent);
+    background: var(--hero-2);
+    color: var(--on-hero);
+    font-weight: 700;
+  }
+  .sidenav nav i {
+    display: flex;
+    flex: none;
+  }
+  .sidenav nav svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* The content takes the width, except a full-screen form, which keeps its 640px column. */
+  .shell:has(> .sidenav) .page:not(.narrow) {
+    max-width: 1200px;
+  }
+
+  /* A list beside the page of its chosen row (SplitRoute). Each scrolls on its own, so the main
+     area does not. The list gives way first when the window is narrow. `.shell-main >` because a
+     row's second line is a `.split` too. */
+  .shell-main > .split {
+    display: grid;
+    grid-template-columns: minmax(0, 380px) minmax(340px, 1fr);
+    height: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  /* Nothing to open: one column. The card is asked for too, so the moment before the first row
+     opens, or while the farm loads, does not draw the list wide and then narrow. */
+  .shell-main > .split[data-nothing-open]:has(.split-list .empty-card) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .split[data-nothing-open]:has(.split-list .empty-card) > .split-list {
+    border-right: 0;
+  }
+  .split[data-nothing-open]:has(.split-list .empty-card) > .split-detail {
+    display: none;
+  }
+  .split-list,
+  .split-detail {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .split-list {
+    border-right: 1px solid var(--line);
+  }
+  /* Tiles in the pane share its width whatever their text needs, and a long text ends in an
+     ellipsis. A bare 1fr never shrinks below its text, which pushed Tamil tiles out of the pane. */
+  .split-detail {
+    container-type: inline-size;
+  }
+  .split-detail .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .split-detail .tiles.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* A tile left alone on its row takes the row. */
+  .split-detail .tiles:not(.three) > .tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  /* The label sits in a column flex button, where it takes its text's width and the button cuts it
+     at both ends; held to the button, it ends in its ellipsis. */
+  .split-detail .action-grid .btn > .u-1line {
+    max-width: 100%;
+  }
+  /* The pane, not the window, decides: under 500px three across cannot hold a Tamil verdict, and
+     two inside a card cannot hold a cost per kilo with its unit. */
+  @container (max-width: 500px) {
+    .split-detail .tiles.three {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .split-detail .tiles.three > .tile:last-child {
+      grid-column: 1 / -1;
+    }
+    .split-detail .card .tiles {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .split-detail .action-grid.three {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .split-list .linkish[aria-current='true'] {
+    background: var(--green-soft);
+  }
+  /* The icon tile and the good-news pill are the same green, so on the chosen row they take the
+     card's colour. */
+  .split-list .linkish[aria-current='true'] .tile-icon,
+  .split-list .linkish[aria-current='true'] :is(.pill.ok, .pill.info) {
+    background: var(--card);
+  }
+  /* The add button stays with its list instead of floating over the page beside it. */
+  .split-list .fab {
+    position: sticky;
+    bottom: var(--sp-4);
+    display: block;
+    margin-left: auto;
+  }
+  .split-list .page:has(> .fab) {
+    padding-bottom: var(--sp-4);
+  }
+  /* The list is the way back. */
+  .split-detail .go-back {
+    display: none;
+  }
+  .split-detail .detail-hero > .row.between {
+    justify-content: flex-end;
+  }
+
+  /* Home: the header and the figures across the top, then the round on the left and everything
+     else on the right. The same elements in the same order as the phone's, placed by the grid. */
+  .home-page,
+  .reports-page,
+  .feed-page {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--sp-4);
+    align-content: start;
+    align-items: start;
+  }
+  /* The top four rows are the full-width parts. Any of them may be absent, so they are all held
+     here, or the cards below would move up into the gap. */
+  .home-page::before {
+    content: '';
+    grid-area: 1 / 1 / 5 / -1;
+  }
+  .home-page > .home-hero {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .home-page > .empty-card {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .home-page > .note-card {
+    grid-area: 3 / 1 / 4 / -1;
+  }
+  .home-page > .home-tiles {
+    grid-area: 4 / 1 / 5 / -1;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .home-page > .start-cards {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+  /* The grid's gap spaces them; the stacked cards' margin would drop all but the first. */
+  .home-page .start-cards > .card {
+    margin-top: 0;
+  }
+  /* The demo button and its line are not a fourth card: a row of their own, at a button's width. */
+  .home-page .start-cards > div {
+    grid-column: 1 / -1;
+    width: min(100%, 400px);
+    justify-self: center;
+  }
+  /* With a round, it has the left three fifths, and the other column is never narrower than a
+     phone's cards, which the banners and the Tamil rows are drawn for. It spans down into the one flexible row, so its
+     height is taken there and does not spread apart the cards beside it. The 24 must exceed the
+     four rows of the full-width parts plus every card that can be in the right column (Home's
+     direct children, about a dozen today). Past it a card lands in the flexible row, or in a row
+     the round does not span, and the round's height pushes the cards beside it apart again. */
+  .home-page:has(> .round-card) {
+    grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+    grid-template-rows: repeat(24, auto) 1fr;
+  }
+  .home-page:has(> .round-card) > :not(.home-hero, .empty-card, .note-card, .home-tiles, .round-card) {
+    grid-column: 2;
+  }
+  .home-page > .round-card {
+    grid-area: 5 / 1 / -1 / 2;
+  }
+
+  /* Reports: the two charted cards take the width, the rest sit side by side where there is room. */
+  .reports-page {
+    grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  }
+  .reports-page > :is(.page-head, .chips, .hero, .report-card) {
+    grid-column: 1 / -1;
+  }
+  .report-card {
+    container-type: inline-size;
+  }
+  .report-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-4);
+    align-items: start;
+  }
+  /* Beside each other where the card is wide enough to read both; else the table is underneath. */
+  @container (min-width: 760px) {
+    .report-pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .report-table {
+    overflow-x: auto;
+  }
+  .report-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  /* The card's heading already says it on screen; the caption names the table. */
+  .report-table caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .report-table :is(th, td) {
+    padding: var(--sp-2);
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .report-table thead th {
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+  .report-table tbody th {
+    max-width: 16ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+  }
+  .report-table tfoot :is(th, td) {
+    border-bottom: 0;
+    font-weight: 800;
+  }
+  .report-table :is(th, td).num {
+    text-align: right;
+  }
+  .report-card.pad0 .report-table {
+    padding: 0 var(--sp-2) var(--sp-2);
+  }
+
+  /* Feed: the stock cards in as many columns as fit. */
+  .feed-page {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  }
+  .feed-page > :is(.page-head, .note-card, .empty-card) {
+    grid-column: 1 / -1;
+  }
+
+  /* With a mouse a sheet is a dialog: centred, rounded all round, and no handle to drag it by. A
+     wide touch screen has its keyboard on the screen, so there the phone's bottom sheet stays, and
+     `Sheet` keeps it clear of the keyboard. With the width above, this is DIALOG_QUERY in
+     lib/wide.ts. */
+  @media (hover: hover) and (pointer: fine) {
+    .sheet-back {
+      align-items: center;
+      justify-content: center;
+      padding: var(--sp-5);
+    }
+    .sheet {
+      --sheet-safe: 0px;
+      max-width: 560px;
+      max-height: 100%;
+      padding-top: var(--sp-4);
+      border-radius: var(--r-sheet);
+    }
+    .sheet .handle {
+      display: none;
+    }
+  }
+
+  /* No tab bar to stand above, and the toast is centred on the content, not under the column. */
+  .fab {
+    bottom: var(--sp-4);
+  }
+  .toast {
+    bottom: var(--sp-5);
+  }
+  body:has(.sidenav) .toast {
+    left: calc(50% + 120px);
+  }
+
+  /* Keyboard focus. Green rather than the accent, which is lost on the light paper; the accent on
+     the dark column. Fields and segment labels draw their own in styles.css. */
+  :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: 2px;
+  }
+  /* Rows and chips sit in boxes that clip: the outline goes inside them. */
+  :is(.linkish, .chip, .head-actions button, .seg button, .report-table):focus-visible {
+    outline-offset: -2px;
+  }
+  .sidenav a:focus-visible {
+    outline-color: var(--accent);
+  }
+
+  @media (hover: hover) {
+    .list li.clickable:not(:has(> .linkish)):hover,
+    .list li.clickable > .linkish:not([aria-current='true']):hover,
+    .timeline li.clickable:hover,
+    .card.clickable:hover {
+      background: var(--hair);
+    }
+    /* The plain ones only: a chosen or coloured control keeps the border that says so, and a ghost
+       button has none to show. Those buttons take the add button's ring instead. */
+    :is(
+        .btn:not(.primary, .dark, .danger, .ghost),
+        .icon-btn,
+        .chip:not(.on),
+        .stepper button,
+        .choice-tiles label:not(:has(input:checked))
+      ):not(:disabled):hover {
+      border-color: var(--muted-2);
+    }
+    .btn:is(.primary, .dark, .danger, .ghost):not(:disabled):hover,
+    .fab:hover {
+      box-shadow: 0 0 0 3px var(--line);
+    }
+    .seg button:not(.on):hover,
+    .page-head .back:hover {
+      color: var(--ink);
+      background: var(--card);
+    }
+    .sidenav nav a:hover {
+      background: var(--hero-2);
+      color: var(--on-hero);
+    }
+  }
+}

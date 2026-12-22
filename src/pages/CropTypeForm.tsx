@@ -113,7 +113,7 @@ export default function CropTypeForm({ s }: PageProps) {
     })
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={existing ? t('crops.editType') : t('crops.addType')} back />
       <div className="field-row">
         <Field label={t('crops.typeName')} error={err}>
@@ -295,7 +295,7 @@ export default function CropTypeForm({ s }: PageProps) {
           <button className="btn" onClick={close}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" disabled={busy || !name.trim() || !unit.trim()} onClick={save}>
+          <button className="btn primary" data-enter disabled={busy || !name.trim() || !unit.trim()} onClick={save}>
             {t('common.save')}
           </button>
         </div>

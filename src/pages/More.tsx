@@ -1,7 +1,11 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import i18n from '../i18n'
+import type { WindowedSnapshot } from '../calc/snapshot'
 import { Link } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { PageHead } from '../components/ui'
+import { Glyph } from '../components/glyphs'
 import { MoreExtras } from '../components/MoreExtras'
 import { useIsOwner } from '../sync/role'
 import { keepsAnimals, keepsCrops } from '../db/types'
@@ -23,22 +27,6 @@ const glyph = {
       <path d="M18 17V9" />
       <path d="M13 17V5" />
       <path d="M8 17v-3" />
-    </svg>
-  ),
-  wheat: (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M2 22 16 8" />
-      <path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" />
-      <path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" />
-      <path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" />
-      <path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z" />
     </svg>
   ),
   fence: (
@@ -114,35 +102,47 @@ const glyph = {
   ),
 }
 
-export default function More({ s }: PageProps) {
-  const { t } = useTranslation()
-  const isOwner = useIsOwner()
+/**
+ * Every screen behind More, as this phone's part in the farm may see it. The side navigation of a
+ * wide screen lists the same ones (components/SideNav.tsx).
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- the list lives with the page that draws it
+export function moreItems(
+  s: WindowedSnapshot,
+  isOwner: boolean,
+): { to: string; key: string; label: string; sub: string; icon: ReactNode }[] {
+  const t = i18n.t
   const animals = keepsAnimals(s.farm)
   const crops = keepsCrops(s.farm)
-  const items = [
-    { to: '/more/reports', label: t('reports.title'), sub: '', ownerOnly: true, icon: glyph.chart },
-    // Feed gives up its tab on a farm that keeps both (src/components/ui.tsx tabsFor), so it is
-    // here instead: stock-keeping, beside the rest of it.
-    ...(animals && crops
-      ? [{ to: '/feed', label: t('feed.title'), sub: `${s.feedItems.length}`, icon: glyph.wheat }]
-      : []),
+  return [
+    { to: '/more/reports', key: 'reports', label: t('reports.title'), sub: '', ownerOnly: true, icon: glyph.chart },
     {
       to: '/more/pens',
+      key: 'pens',
       label: crops ? (animals ? t('more.pensAndPlots') : t('more.plots')) : t('more.pens'),
       sub: crops && !animals ? `${plotsOf(s).length}` : `${s.pens.length}`,
       icon: glyph.fence,
     },
     {
       to: '/more/expenses',
+      key: 'expenses',
       label: t('more.expenses'),
       sub: `${s.expenses.length}`,
       ownerOnly: true,
       icon: glyph.receipt,
     },
-    { to: '/more/settings', label: t('more.settings'), sub: '', icon: glyph.settings },
-    { to: '/more/backup', label: t('more.backup'), sub: '', icon: glyph.download },
-    { to: '/more/cloud', label: t('sync.title'), sub: '', icon: glyph.cloud },
+    { to: '/more/settings', key: 'settings', label: t('more.settings'), sub: '', icon: glyph.settings },
+    { to: '/more/backup', key: 'backup', label: t('more.backup'), sub: '', icon: glyph.download },
+    { to: '/more/cloud', key: 'cloud', label: t('sync.title'), sub: '', icon: glyph.cloud },
+    { to: '/more/privacy', key: 'privacy', label: t('onboard.privacy'), sub: '', icon: <Glyph name="shieldCheck" /> },
   ].filter((i) => isOwner || !i.ownerOnly)
+}
+
+export default function More({ s }: PageProps) {
+  const { t } = useTranslation()
+  const isOwner = useIsOwner()
+  // Privacy's row is drawn by MoreExtras, below its feedback and guide buttons.
+  const items = moreItems(s, isOwner).filter((i) => i.key !== 'privacy')
   return (
     <div className="page stack">
       <PageHead title={t('more.title')} />

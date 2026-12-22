@@ -1,7 +1,8 @@
 # Browser tests
 
 Playwright tests for the done lines of backlog items 3, 6, 7, 8, 9 and 10 (docs/PRODUCT_PLAN.md),
-run at 360 × 740 with a touch, mobile Chromium profile. Every test opens a fresh browser context,
+run at 360 × 740 with a touch, mobile Chromium profile; `desktop.spec.ts` (item 21) runs at
+1440 × 900 with a mouse, in the `desktop-chromium` project. Every test opens a fresh browser context,
 so it starts from the setup screen with an empty IndexedDB; nothing is shared between tests.
 
 ## Running
@@ -11,6 +12,7 @@ npm run build          # the suite runs against the production build in dist/
 npm run test:e2e       # every spec: dist/ through `vite preview` on :4173, crash.spec.ts through `vite dev` on :4174
 npm run test:e2e:crash # only the crash spec (dev server)
 npm run test:e2e:ui    # Playwright's UI mode
+npx playwright test --project desktop-chromium   # only the wide layout
 ```
 
 `playwright.config.ts` starts both servers itself (`webServer`), and reuses a server already
@@ -36,6 +38,7 @@ Chromium of a different build than `@playwright/test` expects, point `PW_CHROMIU
 | `on-track.spec.ts`         | 1    | batch verdict tiles against the Cobb 500 curve, Home line                                     |
 | `report-problem.spec.ts`   | 10   | More row, empty report sheet, mailto subject, Copy, crash switch inert in production          |
 | `install-privacy.spec.ts`  | 10   | iOS Add to Home Screen hint, Android Install button, Privacy facts in en and ta               |
+| `desktop.spec.ts`          | 21   | wide layout in en and ta, light and dark; 900 px detail pages, hover, Enter, resize, worker   |
 | `crash.spec.ts` (dev)      | 10   | boundary, tab bar, redacted report, Go Home with data intact, Tamil                           |
 
 Every test also fails on any console error or uncaught page error (the crash spec allows the

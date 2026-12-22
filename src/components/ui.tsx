@@ -4,17 +4,21 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
   type SelectHTMLAttributes,
   type InputHTMLAttributes,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { dateDisplay, money } from '../lib/format'
+import { FARM_PATHS, farmTabPath, rememberFarmTab, subscribeFarmTab, type FarmHalf } from '../lib/farmTab'
 import type { Keeps } from '../db/types'
 import { sheetGeometry, type SheetGeometry } from '../lib/viewport'
+import { useEnterSaves } from '../lib/enterSaves'
+import { useIsWide, useSheetIsDialog } from '../lib/wide'
 import { Glyph } from './glyphs'
 
 /**
@@ -84,7 +88,7 @@ export function PageHead({
     <div className="page-head">
       <div className="head-title">
         {back && (
-          <button className="back" aria-label="back" onClick={() => nav(-1)}>
+          <button className="back go-back" aria-label="back" onClick={() => nav(-1)}>
             ‹
           </button>
         )}
@@ -330,6 +334,30 @@ export function Seg<T extends string>({
   )
 }
 
+/**
+ * The two halves of the Farm tab (item 21): Animals and Crops, at the top of both screens on a
+ * farm that keeps both. Showing it remembers the half, however the farmer got there.
+ */
+export function FarmSwitch({ on }: { on: FarmHalf }) {
+  const { t } = useTranslation()
+  const nav = useNavigate()
+  useEffect(() => rememberFarmTab(on), [on])
+  return (
+    <Seg
+      className="farm-switch"
+      value={on}
+      onChange={(half) => {
+        rememberFarmTab(half)
+        nav(`/${half}`)
+      }}
+      options={[
+        { value: 'animals', label: t('tabs.animals') },
+        { value: 'crops', label: t('tabs.crops') },
+      ]}
+    />
+  )
+}
+
 export function Chips<T extends string>({
   value,
   onChange,
@@ -382,6 +410,9 @@ export function Money({ v, sign }: { v: number; sign?: boolean }) {
 
 /**
  * A bottom sheet for a quick log of four fields or fewer (item 12: anything bigger is a page).
+ * On a wide screen with a mouse it is a centred dialog (styles.wide.css): no on-screen keyboard, so
+ * none of the geometry below runs. A wide touch screen keeps the bottom sheet and its geometry. On
+ * either, Enter in a field saves.
  *
  * Keyboard safety, rewritten in item 14 after the owner opened "Update rate" on an iPhone and got
  * the sheet's handle and title at the top of the screen with the undimmed Home page below them,
@@ -428,6 +459,9 @@ export function Sheet({
 }) {
   const [geo, setGeo] = useState<SheetGeometry | null>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
+  const wide = useIsWide()
+  const isDialog = useSheetIsDialog()
+  useEnterSaves('.sheet', open && wide)
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -445,7 +479,7 @@ export function Sheet({
   // the visual viewport and its own shifting of that viewport as a `scroll`, and both change
   // where the bottom of the visible box is, so both are listened for.
   useEffect(() => {
-    if (!open) return
+    if (!open || isDialog) return
     const vv = window.visualViewport
     const sync = () => setGeo(sheetGeometry(vv, window.innerHeight))
     sync()
@@ -460,12 +494,12 @@ export function Sheet({
       window.removeEventListener('scroll', sync)
       setGeo(null)
     }
-  }, [open])
+  }, [open, isDialog])
 
   // The keyboard opens a frame or two after the focus, so the scroll waits for the box to settle,
   // and re-reads the geometry at the same time in case the browser reported no event of its own.
   useEffect(() => {
-    if (!open) return
+    if (!open || isDialog) return
     const el = sheetRef.current
     if (!el) return
     let timer = 0
@@ -483,7 +517,7 @@ export function Sheet({
       el.removeEventListener('focusin', onFocus)
       window.clearTimeout(timer)
     }
-  }, [open])
+  }, [open, isDialog])
 
   if (!open) return null
   return createPortal(
@@ -525,12 +559,21 @@ export function Sheet({
 /**
  * The body of a `.list` or `.timeline` row. With `onClick` it is a real button that fills the row
  * (put `clickable` on the `li`), so the row can be tabbed to and activated from the keyboard and
- * reads as a button; without one the children render in the row as they are.
+ * reads as a button; without one the children render in the row as they are. `current` marks the
+ * row whose page is open beside the list on a wide screen (SplitRoute).
  */
-export function RowBody({ onClick, children }: { onClick?: () => void; children: ReactNode }) {
+export function RowBody({
+  onClick,
+  current,
+  children,
+}: {
+  onClick?: () => void
+  current?: boolean
+  children: ReactNode
+}) {
   if (!onClick) return <>{children}</>
   return (
-    <button type="button" className="linkish" onClick={onClick}>
+    <button type="button" className="linkish" aria-current={current || undefined} onClick={onClick}>
       {children}
     </button>
   )
@@ -544,7 +587,7 @@ export function Pill({ tone, children }: { tone: 'ok' | 'warn' | 'bad' | 'dim'; 
   return <span className={'pill ' + tone}>{children}</span>
 }
 
-/* Lucide-style tab glyphs (docs/REDESIGN.md): house, paw-print, wheat, a plus, an ellipsis. */
+/* Lucide-style tab glyphs (docs/REDESIGN.md): house, barn, paw-print, wheat, a plus, an ellipsis. */
 const icons = {
   home: (
     <svg
@@ -557,6 +600,20 @@ const icons = {
     >
       <path d="M3 10.5 12 3l9 7.5" />
       <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+    </svg>
+  ),
+  farm: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 21V10l3-5 6-2 6 2 3 5v11z" />
+      <path d="M8 21v-8h8v8" />
+      <path d="m8 13 8 8M16 13l-8 8" />
     </svg>
   ),
   animals: (
@@ -638,34 +695,46 @@ const icons = {
  *
  * A farm of goats is the app as it was. A farm of only crops has no herd and no feed session,
  * so Animals becomes Crops and Feed becomes Inputs — the same two screens, named for what is on
- * them. A farm that keeps both needs a place for each, and five slots is five slots: the daily
- * work is on Log either way, so Feed gives up its tab and stays one tap away under More, where
- * the rest of the stock-keeping already lives.
+ * them. A farm that keeps both has one Farm tab for the two, with FarmSwitch at the top of each
+ * screen, which leaves Feed its slot (item 21).
  */
-export function tabsFor(keeps: Keeps | undefined): { to: string; key: keyof typeof icons }[] {
-  const home = { to: '/', key: 'home' as const }
-  const log = { to: '/log', key: 'log' as const }
-  const more = { to: '/more', key: 'more' as const }
-  if (keeps === 'crops') return [home, { to: '/crops', key: 'crops' }, log, { to: '/feed', key: 'inputs' }, more]
-  if (keeps === 'both') return [home, { to: '/animals', key: 'animals' }, log, { to: '/crops', key: 'crops' }, more]
-  return [home, { to: '/animals', key: 'animals' }, log, { to: '/feed', key: 'feed' }, more]
+export function tabsFor(keeps: Keeps | undefined): { to: string; key: keyof typeof icons; icon: ReactNode }[] {
+  const tab = (to: string, key: keyof typeof icons) => ({ to, key, icon: icons[key] })
+  const home = tab('/', 'home')
+  const log = tab('/log', 'log')
+  const more = tab('/more', 'more')
+  if (keeps === 'crops') return [home, tab('/crops', 'crops'), log, tab('/feed', 'inputs'), more]
+  if (keeps === 'both') return [home, tab(farmTabPath(), 'farm'), log, tab('/feed', 'feed'), more]
+  return [home, tab('/animals', 'animals'), log, tab('/feed', 'feed'), more]
 }
 
 export function TabBar({ keeps }: { keeps?: Keeps }) {
   const { t } = useTranslation()
+  const { pathname } = useLocation()
+  // Redraws the bar when the remembered half changes, so the Farm tab's link is never stale.
+  useSyncExternalStore(subscribeFarmTab, farmTabPath)
+  const onFarm = FARM_PATHS.farm.test(pathname)
   return (
     <nav className="tabbar">
-      {tabsFor(keeps).map((tab) => (
-        <NavLink
-          key={tab.key}
-          to={tab.to}
-          end={tab.to === '/'}
-          className={({ isActive }) => (tab.key === 'log' ? 'centre' : '') + (isActive ? ' on' : '')}
-        >
-          {tab.key === 'log' ? <i aria-hidden="true">{icons.log}</i> : icons[tab.key]}
-          <span>{t(`tabs.${tab.key}`)}</span>
-        </NavLink>
-      ))}
+      {tabsFor(keeps).map((tab) =>
+        // Not a NavLink: the Farm tab is current on screens its own address does not cover.
+        tab.key === 'farm' ? (
+          <Link key={tab.key} to={tab.to} className={onFarm ? 'on' : ''} aria-current={onFarm ? 'page' : undefined}>
+            {icons[tab.key]}
+            <span>{t(`tabs.${tab.key}`)}</span>
+          </Link>
+        ) : (
+          <NavLink
+            key={tab.key}
+            to={tab.to}
+            end={tab.to === '/'}
+            className={({ isActive }) => (tab.key === 'log' ? 'centre' : '') + (isActive ? ' on' : '')}
+          >
+            {tab.key === 'log' ? <i aria-hidden="true">{icons.log}</i> : icons[tab.key]}
+            <span>{t(`tabs.${tab.key}`)}</span>
+          </NavLink>
+        ),
+      )}
     </nav>
   )
 }

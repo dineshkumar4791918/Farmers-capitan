@@ -1,8 +1,9 @@
 import { defineConfig } from '@playwright/test'
 
-// Browser tests for backlog item 11 (docs/PRODUCT_PLAN.md). Two servers, two projects:
-//   mobile-chromium  every spec except crash.spec.ts, against the production build served by `vite preview`
-//                    (run `npm run build` first; CI does)
+// Browser tests for backlog item 11 (docs/PRODUCT_PLAN.md). Two servers, three projects:
+//   mobile-chromium  every spec except crash.spec.ts and desktop.spec.ts, against the production build
+//                    served by `vite preview` (run `npm run build` first; CI does)
+//   desktop-chromium desktop.spec.ts only, the wide layout at 1440 x 900 with a mouse (item 21)
 //   dev-crash        crash.spec.ts only, against `vite dev`: the error boundary can be forced only in dev
 //                    through the `?crash=1` switch on the animal page (src/pages/AnimalDetail.tsx)
 // One context per test, so every test starts with an empty IndexedDB and localStorage.
@@ -38,7 +39,12 @@ export default defineConfig({
     locale: 'en-IN',
   },
   projects: [
-    { name: 'mobile-chromium', testIgnore: /crash\.spec\.ts/, use: phone },
+    { name: 'mobile-chromium', testIgnore: [/crash\.spec\.ts/, /desktop\.spec\.ts/], use: phone },
+    {
+      name: 'desktop-chromium',
+      testMatch: /desktop\.spec\.ts/,
+      use: { ...phone, viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false },
+    },
     { name: 'dev-crash', testMatch: /crash\.spec\.ts/, use: { ...phone, baseURL: `http://localhost:${DEV_PORT}` } },
   ],
   webServer: [

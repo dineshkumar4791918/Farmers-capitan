@@ -2,9 +2,10 @@
 
 [![CI](https://github.com/dineshkumar4791918/Farmers-capitan/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dineshkumar4791918/Farmers-capitan/actions/workflows/ci.yml)
 
-Mobile-first, offline-first web app for small livestock farms. Tracks every
-animal or batch from arrival to sale: days on farm, feed given and its cost,
-weight gained, milk and eggs, and profit before and after shared costs.
+Offline-first web app for small livestock farms, built for the phone and laid
+out for a laptop screen too (900 px and wider). Tracks every animal or batch
+from arrival to sale: days on farm, feed given and its cost, weight gained,
+milk and eggs, and profit before and after shared costs.
 
 Docs: [Product plan](docs/PRODUCT_PLAN.md) · [Requirements](docs/REQUIREMENTS.md) · [Data model](docs/DATA_MODEL.md) · [Screens](docs/SCREENS.md)
 
@@ -65,6 +66,8 @@ npm run release -- patch|minor|major   # bump, move CHANGELOG "Unreleased", comm
 
 The CI workflow (`.github/workflows/ci.yml`) runs typecheck, lint, format
 check, unit tests, build and the browser tests on every push and pull request.
+The browser tests run the phone layout at 360 × 740, and the wide layout at
+1440 × 900 in the `desktop-chromium` project (`e2e/desktop.spec.ts`).
 Dependabot opens grouped weekly updates. Response headers, including the
 content security policy, live in `vercel.json`; the same policy is written into
 the built `index.html` by `vite.config.ts`, because nothing sends headers inside

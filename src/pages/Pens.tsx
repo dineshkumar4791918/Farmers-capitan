@@ -160,7 +160,7 @@ export default function Pens({ s }: PageProps) {
           <button className="btn" onClick={() => setEdit(null)}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" disabled={busy || !edit?.name?.trim()} onClick={save}>
+          <button className="btn primary" data-enter disabled={busy || !edit?.name?.trim()} onClick={save}>
             {t('common.save')}
           </button>
         </div>

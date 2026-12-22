@@ -71,7 +71,7 @@ export default function FeedItemForm({ s }: PageProps) {
     })
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={existing ? t('feed.editItem') : crops ? t('feed.addInput') : t('feed.addItem')} back />
       <Field label={crops ? t('feed.inputName') : t('feed.itemName')} error={err}>
         <Input
@@ -131,7 +131,7 @@ export default function FeedItemForm({ s }: PageProps) {
           <button className="btn" onClick={close}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" disabled={busy || !name.trim()} onClick={save}>
+          <button className="btn primary" data-enter disabled={busy || !name.trim()} onClick={save}>
             {t('common.save')}
           </button>
         </div>

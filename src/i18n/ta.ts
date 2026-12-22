@@ -2,11 +2,15 @@ import type { Translation } from './en'
 
 export const ta: Translation = {
   app: { name: 'Farmers Captain' },
+  // The side navigation of a wide screen (item 21). Native review pending.
+  nav: { main: 'முதன்மை' },
   tabs: {
     crops: 'பயிர்கள்',
     inputs: 'இடுபொருட்கள்',
     home: 'முகப்பு',
     animals: 'கால்நடை',
+    // The one tab of a farm that keeps both (item 21). Native review pending.
+    farm: 'பண்ணை',
     log: 'பதிவு',
     feed: 'தீவனம்',
     more: 'மேலும்',
@@ -40,6 +44,8 @@ export const ta: Translation = {
     required: 'தேவை',
     confirm: 'உறுதியா?',
     empty: 'இன்னும் எதுவும் இல்லை.',
+    // An item's page on a wide screen when the item was deleted (item 21). Native review pending.
+    gone: 'இது இப்போது இங்கே இல்லை.',
     close: 'மூடு',
     remove: 'நீக்கு',
     addPhoto: 'புகைப்படம் சேர்',
@@ -540,6 +546,11 @@ export const ta: Translation = {
       'கடந்த 30 நாட்கள்: ஒவ்வொரு கொட்டகையின் ஆடுகள் கொடுத்த தீவனத்திற்கு எத்தனை கிலோ வளர்ந்தன, அதிகம் கொடுத்த தீவனத்துடன்.',
     kgPer100: '{{kg}} kg / ₹100',
     monthsShort: 'ஜன பிப் மார் ஏப் மே ஜூன் ஜூலை ஆக செப் அக் நவ டிச',
+    // The columns of the cash-flow table on a wide screen (item 21). Native review pending.
+    month: 'மாதம்',
+    moneyIn: 'வரவு',
+    moneyOut: 'செலவு',
+    net: 'நிகரம்',
   },
   cloud: {
     title: 'கிளவுட் காப்பு',
