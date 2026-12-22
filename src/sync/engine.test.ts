@@ -911,6 +911,21 @@ describe('sync engine against the in-memory server', () => {
     expect(feedCoster(snap)(snap.feedLogs[0])).toBe(9000) // 3 kg at ₹30
   })
 
+  it("the owner's note written before the upload is still on the phone after it, and reaches the worker", async () => {
+    const s = server()
+    const ownerDb = freshDb('note-owner'),
+      workerDb = freshDb('note-worker')
+    const owner = new SyncEngine(ownerDb, s.as(OWNER), quiet)
+    const worker = new SyncEngine(workerDb, s.as(WORKER), quiet)
+    await ownerDb.farms.add({ ...farmRow, note: 'Vet comes Thursday' })
+    await owner.uploadFarm(OWNER.id)
+    expect((await ownerDb.farms.get('f'))!.note).toBe('Vet comes Thursday')
+    await owner.api.rpc(RPC.inviteMember, { p_farm_id: 'f', p_email: WORKER.email, p_role: 'worker' })
+    await worker.api.rpc(RPC.acceptInvites)
+    await worker.openFarm('f', 'worker', WORKER.id)
+    expect((await workerDb.farms.get('f'))!.note).toBe('Vet comes Thursday')
+  })
+
   it('products: the worker gets the batch without its cost, their own batch reaches the owner, and a log of a deleted product is refused (item 22)', async () => {
     const s = server()
     const ownerDb = freshDb('products-owner'),

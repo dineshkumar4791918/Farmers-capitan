@@ -2284,6 +2284,43 @@ describe('products (migration 0019)', () => {
     expect(ids).not.toContain('w-money')
   })
 
+  it('a worker editing a product log leaves the costs and the price the owner put on it', async () => {
+    const batch = workerLog('w-priced-made')
+    const sale = workerLog('w-priced-sold', { type: 'sold', qty: 2, inputs: null })
+    await signIn(WORKER)
+    expect(await push(FARM_P, { product_logs: [batch, sale] })).toEqual({ applied: 2, rejected: [] })
+    await signIn(OWNER)
+    const priced = { client_updated_at: iso(2 * HOUR) }
+    expect(
+      await push(FARM_P, {
+        product_logs: [
+          { ...batch, ...priced, input_costs: { w1: 84000 } },
+          { ...sale, ...priced, price_per_unit: 38000 },
+        ],
+      }),
+    ).toEqual({ applied: 2, rejected: [] })
+    // Without the money keys, as the app sends it, and with them null, which is let through too.
+    for (const [hours, qty, money] of [
+      [3, 4, {}],
+      [4, 1, { input_costs: null, price_per_unit: null }],
+    ] as const) {
+      const edit = { ...money, client_updated_at: iso(hours * HOUR), qty }
+      await signIn(WORKER)
+      expect(
+        await push(FARM_P, {
+          product_logs: [
+            { ...batch, ...edit },
+            { ...sale, ...edit },
+          ],
+        }),
+      ).toEqual({ applied: 2, rejected: [] })
+      await signIn(OWNER)
+      const logs = (await pull(FARM_P)).tables.product_logs!
+      expect(logs.find((l) => l.id === 'w-priced-made')).toMatchObject({ qty, input_costs: { w1: 84000 } })
+      expect(logs.find((l) => l.id === 'w-priced-sold')).toMatchObject({ qty, price_per_unit: 38000 })
+    }
+  })
+
   it('a worker may not push products', async () => {
     await signIn(WORKER)
     await expect(
@@ -2371,6 +2408,21 @@ describe('products (migration 0019)', () => {
     ] as const) {
       await db.query('select public.create_farm($1::jsonb)', [asJson({ id, name: id, makes_products: given })])
       expect((await pull(id)).tables.farms![0].makes_products, id).toBe(stored)
+    }
+    await signIn(OWNER)
+  })
+
+  it("create_farm keeps the owner's note, so one written before the upload is not lost", async () => {
+    const WRITER: User = { id: '55555555-5555-4555-8555-555555555555', email: 'writer@x.test' }
+    await db.query('insert into auth.users (id, email) values ($1, $2)', [WRITER.id, WRITER.email])
+    await signIn(WRITER)
+    for (const [id, given, stored] of [
+      ['note-on', 'Vet comes Thursday', 'Vet comes Thursday'],
+      ['note-null', null, null],
+      ['note-absent', undefined, null],
+    ] as const) {
+      await db.query('select public.create_farm($1::jsonb)', [asJson({ id, name: id, note: given })])
+      expect((await pull(id)).tables.farms![0].note, id).toBe(stored)
     }
     await signIn(OWNER)
   })
