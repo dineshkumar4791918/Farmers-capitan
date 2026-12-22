@@ -2,6 +2,8 @@ import type { Translation } from './en'
 
 export const ta: Translation = {
   app: { name: 'Farmers Captain' },
+  // The side navigation of a wide screen (item 21). Native review pending.
+  nav: { main: 'முதன்மை' },
   tabs: {
     crops: 'பயிர்கள்',
     inputs: 'இடுபொருட்கள்',

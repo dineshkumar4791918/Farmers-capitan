@@ -113,7 +113,7 @@ export default function CropTypeForm({ s }: PageProps) {
     })
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={existing ? t('crops.editType') : t('crops.addType')} back />
       <div className="field-row">
         <Field label={t('crops.typeName')} error={err}>

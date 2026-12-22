@@ -5,6 +5,8 @@ import { useSnapshot } from './hooks/useSnapshot'
 import { setMoneyFormat } from './lib/format'
 import { setLanguage, savedLanguage } from './i18n'
 import { TabBar } from './components/ui'
+import { SideNav } from './components/SideNav'
+import { useIsWide } from './lib/wide'
 import Welcome from './pages/Welcome'
 import Home from './pages/Home'
 import Animals from './pages/Animals'
@@ -86,6 +88,7 @@ export default function App() {
   const { offlineReady } = useAppUpdate()
   const toast = useToast()
   const { t } = useTranslation()
+  const wide = useIsWide()
   // First run only: whether this phone has ever chosen a language. Read from localStorage during
   // the first render, not in an effect, so a returning phone never flashes the chooser.
   const [askLanguage, setAskLanguage] = useState(languageChoicePending)
@@ -149,7 +152,8 @@ export default function App() {
     )
   }
   const p: PageProps = { s }
-  // A full-screen form owns the whole screen: no tab bar under its sticky Save bar.
+  // A full-screen form owns the whole screen: no tab bar under its sticky Save bar. A wide screen
+  // has no tab bar at all, and its side navigation stays beside a form.
   const hideTabs =
     /^\/(animals|batches|crops|palms)\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
     /^\/crops\/grove\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
@@ -157,6 +161,7 @@ export default function App() {
     /^\/health\/[^/]+\/[^/]+$/.test(loc.pathname)
   return (
     <div className="shell">
+      {wide && <SideNav s={s} />}
       <UpdateBanner />
       <OfflineBar />
       <main className="shell-main" ref={mainRef}>
@@ -396,7 +401,7 @@ export default function App() {
           </Routes>
         </ErrorBoundary>
       </main>
-      {!hideTabs && <TabBar keeps={s.farm.keeps} />}
+      {!wide && !hideTabs && <TabBar keeps={s.farm.keeps} />}
       {/* A farm of crops is not taught to put goats in pens (item 15). */}
       <WalkthroughHost track={s.farm.keeps === 'crops' ? 'c' : 's'} />
     </div>

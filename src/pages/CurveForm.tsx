@@ -90,7 +90,7 @@ export default function CurveForm({ s }: PageProps) {
   )
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={isNew ? t('onTrack.newCurve') : shownName} back />
       <Field label={t('onTrack.curveName')}>
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={COBB500_CURVE.name} autoFocus />

@@ -60,7 +60,7 @@ export default function BatchForm({ s }: PageProps) {
   }
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={existing ? t('common.edit') : t('animals.addBatch')} back />
       <Field label={t('common.name')} error={err}>
         <Input

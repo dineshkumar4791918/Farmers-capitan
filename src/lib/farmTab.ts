@@ -4,6 +4,16 @@
  */
 export type FarmHalf = 'animals' | 'crops'
 
+/**
+ * The screens each farm entry of the navigation stands for: one entry over a list and everything
+ * under it, or over both lists on a farm that keeps both.
+ */
+export const FARM_PATHS = {
+  animals: /^\/(animals|batches)(\/|$)/,
+  crops: /^\/(crops|palms)(\/|$)/,
+  farm: /^\/(animals|batches|crops|palms)(\/|$)/,
+}
+
 const KEY = 'fc.farmTab'
 
 const listeners = new Set<() => void>()

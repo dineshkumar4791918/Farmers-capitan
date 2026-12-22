@@ -1,5 +1,6 @@
 export const en = {
   app: { name: 'Farmers Captain' },
+  nav: { main: 'Main' },
   tabs: {
     crops: 'Crops',
     inputs: 'Inputs',

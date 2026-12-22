@@ -39,6 +39,21 @@ describe('the Farm tab in the bar', () => {
       expect(farmLink(path), path).toBe(true)
     for (const path of ['/', '/log', '/feed', '/more']) expect(farmLink(path), path).toBe(false)
   })
+
+  it('says it is the current page to a screen reader too', () => {
+    const current = (path: string) => {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={[path]}>
+          <TabBar keeps="both" />
+        </MemoryRouter>,
+      )
+      const value = screen.getByRole('link', { name: 'Farm' }).getAttribute('aria-current')
+      unmount()
+      return value
+    }
+    for (const path of ['/animals', '/batches/b1', '/crops/c1', '/palms/p1']) expect(current(path), path).toBe('page')
+    expect(current('/feed')).toBeNull()
+  })
 })
 
 describe('FarmSwitch', () => {

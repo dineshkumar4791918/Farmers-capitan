@@ -11,10 +11,10 @@ import {
   type InputHTMLAttributes,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { dateDisplay, money } from '../lib/format'
-import { farmTabPath, rememberFarmTab, subscribeFarmTab, type FarmHalf } from '../lib/farmTab'
+import { FARM_PATHS, farmTabPath, rememberFarmTab, subscribeFarmTab, type FarmHalf } from '../lib/farmTab'
 import type { Keeps } from '../db/types'
 import { sheetGeometry, type SheetGeometry } from '../lib/viewport'
 import { Glyph } from './glyphs'
@@ -681,39 +681,43 @@ const icons = {
  * them. A farm that keeps both has one Farm tab for the two, with FarmSwitch at the top of each
  * screen, which leaves Feed its slot (item 21).
  */
-export function tabsFor(keeps: Keeps | undefined): { to: string; key: keyof typeof icons }[] {
-  const home = { to: '/', key: 'home' as const }
-  const log = { to: '/log', key: 'log' as const }
-  const more = { to: '/more', key: 'more' as const }
-  if (keeps === 'crops') return [home, { to: '/crops', key: 'crops' }, log, { to: '/feed', key: 'inputs' }, more]
-  if (keeps === 'both') return [home, { to: farmTabPath(), key: 'farm' }, log, { to: '/feed', key: 'feed' }, more]
-  return [home, { to: '/animals', key: 'animals' }, log, { to: '/feed', key: 'feed' }, more]
+export function tabsFor(keeps: Keeps | undefined): { to: string; key: keyof typeof icons; icon: ReactNode }[] {
+  const tab = (to: string, key: keyof typeof icons) => ({ to, key, icon: icons[key] })
+  const home = tab('/', 'home')
+  const log = tab('/log', 'log')
+  const more = tab('/more', 'more')
+  if (keeps === 'crops') return [home, tab('/crops', 'crops'), log, tab('/feed', 'inputs'), more]
+  if (keeps === 'both') return [home, tab(farmTabPath(), 'farm'), log, tab('/feed', 'feed'), more]
+  return [home, tab('/animals', 'animals'), log, tab('/feed', 'feed'), more]
 }
-
-/** The screens the Farm tab stands for: it is one tab over two lists and everything under them. */
-const FARM_PATHS = ['/animals', '/batches', '/crops', '/palms']
 
 export function TabBar({ keeps }: { keeps?: Keeps }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   // Redraws the bar when the remembered half changes, so the Farm tab's link is never stale.
   useSyncExternalStore(subscribeFarmTab, farmTabPath)
-  const onFarm = FARM_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'))
+  const onFarm = FARM_PATHS.farm.test(pathname)
   return (
     <nav className="tabbar">
-      {tabsFor(keeps).map((tab) => (
-        <NavLink
-          key={tab.key}
-          to={tab.to}
-          end={tab.to === '/'}
-          className={({ isActive }) =>
-            (tab.key === 'log' ? 'centre' : '') + (isActive || (tab.key === 'farm' && onFarm) ? ' on' : '')
-          }
-        >
-          {tab.key === 'log' ? <i aria-hidden="true">{icons.log}</i> : icons[tab.key]}
-          <span>{t(`tabs.${tab.key}`)}</span>
-        </NavLink>
-      ))}
+      {tabsFor(keeps).map((tab) =>
+        // Not a NavLink: the Farm tab is current on screens its own address does not cover.
+        tab.key === 'farm' ? (
+          <Link key={tab.key} to={tab.to} className={onFarm ? 'on' : ''} aria-current={onFarm ? 'page' : undefined}>
+            {icons[tab.key]}
+            <span>{t(`tabs.${tab.key}`)}</span>
+          </Link>
+        ) : (
+          <NavLink
+            key={tab.key}
+            to={tab.to}
+            end={tab.to === '/'}
+            className={({ isActive }) => (tab.key === 'log' ? 'centre' : '') + (isActive ? ' on' : '')}
+          >
+            {tab.key === 'log' ? <i aria-hidden="true">{icons.log}</i> : icons[tab.key]}
+            <span>{t(`tabs.${tab.key}`)}</span>
+          </NavLink>
+        ),
+      )}
     </nav>
   )
 }

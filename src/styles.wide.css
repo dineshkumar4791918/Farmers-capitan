@@ -1,1 +1,78 @@
 /* The wide layout: viewport >= 900px (WIDE_MIN in lib/wide.ts). Every wide rule lives in this file. */
+
+@media (min-width: 900px) {
+  /* The shell is a row: the side navigation, then everything else. A grid, because the update and
+     offline bars are siblings of the content and belong above it, not in a column of their own.
+     With no farm there is no side navigation, and the phone's centred column stays. */
+  .shell:has(> .sidenav) {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .shell:has(> .sidenav) > * {
+    grid-column: 2;
+  }
+  .shell:has(> .sidenav) > .shell-main {
+    grid-row: 3;
+  }
+  .shell:has(> .sidenav) > .sidenav {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+
+  .sidenav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--sp-4) var(--sp-3);
+    background: var(--hero);
+    color: var(--on-hero);
+  }
+  .sidenav-farm {
+    font-size: var(--fs-lg);
+    font-weight: 800;
+  }
+  .sidenav-role {
+    font-size: var(--fs-sm);
+    color: var(--on-hero-muted);
+  }
+  /* The column scrolls; nothing in it may be squeezed to make the rest fit. */
+  .sidenav > * {
+    flex: none;
+  }
+  .sidenav nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+  }
+  .sidenav nav a {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    min-height: 44px;
+    padding: 0 var(--sp-3);
+    border-radius: var(--r-lg);
+    font-weight: 600;
+    color: var(--on-hero-muted);
+  }
+  .sidenav nav a[aria-current='page'] {
+    background: var(--hero-2);
+    color: var(--on-hero);
+    font-weight: 700;
+  }
+  .sidenav nav i {
+    display: flex;
+    flex: none;
+  }
+  .sidenav nav svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* The content takes the width, except a full-screen form, which keeps its 640px column. */
+  .shell:has(> .sidenav) .page:not(.narrow) {
+    max-width: 1200px;
+  }
+}

@@ -49,7 +49,7 @@ export default function HealthForm({ s }: PageProps) {
   if (!known) return <Navigate to="/" replace />
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={t('health.log')} back />
       {form.fields}
       <div className="form-bar">

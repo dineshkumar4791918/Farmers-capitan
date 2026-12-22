@@ -74,7 +74,7 @@ export default function CropLotForm({ s }: PageProps) {
   }
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={existing ? t('crops.editLot') : t('crops.addLot')} back />
       <Field label={t('common.name')} error={err}>
         <Input

@@ -60,7 +60,7 @@ export default function PalmForm({ s }: PageProps) {
   }
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={existing ? t('common.edit') : t('crops.tagPalm')} back />
       <div className="field-row">
         <Field label={t('crops.palmTag')} error={err}>

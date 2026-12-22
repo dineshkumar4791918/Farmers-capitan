@@ -76,7 +76,7 @@ export default function GroveForm({ s }: PageProps) {
   }
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={existing ? t('crops.editGrove') : t('crops.addGrove')} back />
       <Field label={t('common.name')} error={err}>
         <Input

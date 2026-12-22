@@ -71,7 +71,7 @@ export default function FeedItemForm({ s }: PageProps) {
     })
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={existing ? t('feed.editItem') : crops ? t('feed.addInput') : t('feed.addItem')} back />
       <Field label={crops ? t('feed.inputName') : t('feed.itemName')} error={err}>
         <Input

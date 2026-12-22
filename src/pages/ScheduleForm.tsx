@@ -85,7 +85,7 @@ export default function ScheduleForm({ s }: PageProps) {
     })
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={isNew ? t('schedule.add') : t('schedule.edit')} back />
       <ChoiceField
         label={t('schedule.species')}

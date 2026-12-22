@@ -14,4 +14,13 @@ describe('More', () => {
     expect(screen.getByRole('link', { name: /Pens and plots/ })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Feed stock/ })).not.toBeInTheDocument()
   })
+
+  it('lists Privacy once', () => {
+    render(
+      <MemoryRouter>
+        <More s={{ ...snapshot(), windowFrom: '2026-01-01' }} />
+      </MemoryRouter>,
+    )
+    expect(screen.getAllByRole('link', { name: /Privacy/ })).toHaveLength(1)
+  })
 })

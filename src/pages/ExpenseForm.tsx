@@ -92,7 +92,7 @@ export default function ExpenseForm({ s }: PageProps) {
     })
 
   return (
-    <div className="page form-page">
+    <div className="page form-page narrow">
       <PageHead title={existing ? t('expenses.edit') : t('expenses.add')} back />
       <div className="field-row">
         <Field label={t('expenses.category')}>
