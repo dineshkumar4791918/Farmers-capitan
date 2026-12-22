@@ -1038,7 +1038,7 @@ holds.
   corrects their own; only the owner defines a product.
 - **A batch** takes the farm's own milk, eggs, manure or harvest, raw material bought in,
   feed stock, a plain cost with a label, and another product. The form starts with what went
-  into the last batch, without the amounts.
+  into the last batch, quantities included; only the money paid is left out.
 - **Cost.** Own milk and eggs at what keeping the herd or the layer flocks cost over the 28
   days ending on the batch date; own harvest at the lots' cost per unit over the 365 days
   before; manure at nothing. A product's cost per unit is the running average of what is in
@@ -1062,9 +1062,13 @@ holds.
 - **The demo farm** makes paneer: seven batches and two sales.
 - **CSV.** A text cell that begins with `=`, `+`, `-`, `@`, a tab or a carriage return is
   written with a single quote in front, in every export, so a spreadsheet does not run a
-  name or a note as a formula.
-- **Cloud.** Migration `0019_products.sql`. **The owner applies it to Supabase before the
-  build that uses it is deployed** (docs/CLOUD.md).
+  name or a note as a formula. The same quote goes in front of `=`, `+`, `-` or `@` after a
+  comma, semicolon, tab, double quote or line break inside the text, and a text holding any
+  of those is quoted whole, whichever separator the spreadsheet splits on. A product sale
+  with no price has an empty amount, not a 0.
+- **Cloud.** Migration `0019_products.sql`, which also makes `create_farm` keep the owner's
+  note: one written before the farm was uploaded used to be lost. **The owner applies it to
+  Supabase before the build that uses it is deployed** (docs/CLOUD.md).
 - **Tests.** Unit and PGlite tests, a three-year load farm with three products, and
   `e2e/products.spec.ts` with additions to the worker, desktop and one-line specs.
 
@@ -1086,7 +1090,8 @@ holds.
 - Eggs from a flock that is not a layer flock are not costed.
 - A chain of three products all made on one day (one from another from another) is ordered
   by id, so the middle or last one can read "cost incomplete".
-- A row on the Make form with no quantity is left out of the save without saying so.
+- A row on the Make form with neither a quantity nor an amount is left out of the save without
+  saying so. With an amount typed, Save waits for the quantity.
 - "Same as last time" and the "logged / left" hint see only the loaded 120 days.
 - The product page's "Cost incomplete" card covers every batch ever made, old ones included.
 - Turning the setting off leaves past product money in the farm totals.

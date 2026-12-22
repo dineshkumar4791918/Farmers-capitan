@@ -118,7 +118,7 @@ test('a worker sees products and batches and no price, cost or result card', asy
   await expect(sheet(page)).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Make a batch' }).click()
-  // Same as last time: the bought milk is there already, and only its quantity is asked.
+  // Same as last time: the bought milk is there already with its quantity, which is changed here.
   const form = page.locator('.form-page')
   await fill(form, 'Quantity (litre)', '5')
   await makeBatch(page, [], '1')

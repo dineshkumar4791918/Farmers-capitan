@@ -69,9 +69,9 @@ Only on a farm that makes products (Setup or Settings, "This farm makes products
   something else, another product), shelf life, sale price, raw material price. A product with
   records, or one another product is made from, cannot be deleted.
 - **Make a batch** (full screen): date; what went in (own raw material, bought, feed stock,
-  other cost, another product), filled in like the last batch without the amounts; quantity
-  made and by-products as a note. The owner sees cost per unit, sale price and against raw, or
-  "Cost incomplete" and what is missing.
+  other cost, another product), filled in like the last batch, quantities included, without
+  the money paid; quantity made and by-products as a note. The owner sees cost per unit, sale
+  price and against raw, or "Cost incomplete" and what is missing.
 - **Product page**: in stock, and for the owner cost per unit, sale price and against raw over
   28 days; **Make a batch** and **Take out** (sold, used at home, spoiled; price for the owner);
   the batches (a table on wide) and what was taken out. Tap a row to correct it.
