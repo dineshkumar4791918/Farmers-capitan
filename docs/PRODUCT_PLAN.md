@@ -990,7 +990,10 @@ themes; a farm that keeps both shows a Farm tab on the phone with Feed back in t
 **Narrower than the design.** Feed is not split into a list and an item: the design had it
 beside Animals and Crops, and on wide it is a card grid instead. Enter does not save the
 feed form on the Log page, which is neither a sheet nor a full-screen form, nor the farm
-settings page.
+settings page. The design had cards arranged in a grid, but only Home, Reports and Feed do
+so: Log, More, Pens, Expenses, Settings, Backup, Cloud and Privacy are one column up to
+1200 px wide, and the page of an animal, batch, season, grove or palm is one column beside
+its list.
 
 **Known limits.**
 
