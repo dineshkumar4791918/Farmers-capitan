@@ -22,10 +22,14 @@ import {
   readHistoryForTarget,
   windowStart,
 } from './loaders'
+import { loadProducts } from './loadSeed'
+import { computeFarm } from '../calc/summary'
+import { productBook } from '../calc/products'
+import type { FullSnapshot } from '../calc/snapshot'
 import { addDays } from '../calc/dates'
 import { chargeFeedLog } from '../calc/ration'
-import { feedStocksFrom } from '../calc/feed'
-import type { FeedItem, FeedLog, WeightLog } from './types'
+import { feedStocks, feedStocksFrom } from '../calc/feed'
+import type { FeedItem, FeedLog, OutputLog, WeightLog } from './types'
 
 /**
  * The documented ceiling: 300 animals and three years of daily logging. Around 16 000 log rows,
@@ -125,6 +129,90 @@ beforeAll(async () => {
   seeded = { feedLogs: feedLogs.length, weightLogs: weightLogs.length }
 }, 120_000)
 
+/**
+ * What item 22 adds to the same farm: the load farm's three products over three years, the milk
+ * and the harvest they are made from, a stock ingredient and the monthly wages a litre carries.
+ */
+async function seedProducts(db: FarmDB, farmId: string) {
+  await db.farms.update(farmId, { makesProducts: true })
+  await db.feedItems.add({ id: 'jaggery', farmId, name: 'Jaggery', unit: 'kg' })
+  await db.feedPurchases.add({
+    id: 'p-jaggery',
+    farmId,
+    feedItemId: 'jaggery',
+    date: addDays(TODAY, -DAYS),
+    qty: 1000,
+    totalCost: 6_000_000,
+  })
+  const milk: OutputLog[] = []
+  for (let n = DAYS; n >= 0; n--) {
+    for (let i = 0; i < 6; i++) {
+      milk.push({
+        id: `milk-${n}-${i}`,
+        farmId,
+        date: addDays(TODAY, -n),
+        session: 'morning',
+        targetType: 'animal',
+        targetId: `a-${i}`,
+        type: 'milk',
+        qty: 1,
+        unit: 'litre',
+        disposition: 'stored',
+      })
+    }
+  }
+  await db.outputLogs.bulkAdd(milk)
+  await db.cropTypes.add({ id: 'groundnut', farmId, name: 'Groundnut', shape: 'season', unit: 'kg' })
+  for (let y = 0; y < YEARS; y++) {
+    const sown = addDays(TODAY, -(y * 365 + 300))
+    await db.batches.add({
+      id: `gn-${y}`,
+      farmId,
+      name: `Groundnut ${y}`,
+      species: 'crop',
+      kind: 'crop',
+      cropTypeId: 'groundnut',
+      entryDate: sown,
+      initialCount: 1,
+      purchasePrice: 350_000,
+      areaPlanted: 2,
+      areaUnit: 'acre',
+      status: 'closed',
+      closedDate: addDays(sown, 105),
+    })
+    await db.outputLogs.add({
+      id: `gn-h-${y}`,
+      farmId,
+      date: addDays(sown, 105),
+      targetType: 'batch',
+      targetId: `gn-${y}`,
+      type: 'harvest',
+      qty: 800,
+      unit: 'kg',
+      disposition: 'stored',
+    })
+  }
+  await db.expenses.bulkAdd(
+    Array.from({ length: YEARS * 12 }, (_, m) => ({
+      id: `wages-${m}`,
+      farmId,
+      targetType: 'farm' as const,
+      category: 'labour' as const,
+      amount: 900_000,
+      periodStart: addDays(TODAY, -(30 * m + 30)),
+      periodEnd: addDays(TODAY, -(30 * m + 1)),
+    })),
+  )
+  const made = loadProducts(farmId, TODAY, 'scale', { cropTypeId: 'groundnut', feedItemId: 'jaggery' })
+  await db.products.bulkAdd(made.products)
+  await db.productLogs.bulkAdd(made.productLogs)
+}
+
+async function wholeFarm(db: FarmDB): Promise<FullSnapshot> {
+  const tables = Object.fromEntries(await Promise.all(TABLE_NAMES.map(async (n) => [n, await db.table(n).toArray()])))
+  return { ...tables, farm: tables.farms[0], today: TODAY } as unknown as FullSnapshot
+}
+
 const ms = async (fn: () => Promise<unknown>): Promise<number> => {
   const t0 = performance.now()
   await fn()
@@ -219,5 +307,65 @@ describe(`a farm with ${YEARS} years of daily logging`, () => {
     // Generous by design: the row counts above are the real guard, and this only catches a lost
     // index turning the window into a scan of the table. A scan would be at or near the full read.
     expect(windowMs).toBeLessThan(Math.max(fullMs * 0.75, 50))
+  }, 60_000)
+})
+
+// Last, because it grows the farm: what the tests above count and time is the farm without products.
+describe(`the same farm making three products for ${YEARS} years`, () => {
+  let s: FullSnapshot
+
+  beforeAll(async () => {
+    await seedProducts(db, 'scale-farm')
+    s = await wholeFarm(db)
+  }, 120_000)
+
+  it('really does make that much', () => {
+    expect(s.productLogs.length).toBeGreaterThan(3_300)
+    expect(s.productLogs.some((l) => l.inputs?.some((i) => i.kind === 'stock'))).toBe(true)
+  })
+
+  it('leaves the window of feed logs exactly as it was', async () => {
+    const windowed = await readHistory(db.feedLogs, windowStart(TODAY))
+    expect(windowed).toHaveLength((WINDOW_DAYS + 1) * PENS * SESSIONS.length)
+  })
+
+  it('streams the same feed stock as a snapshot holding everything, stock inputs included', async () => {
+    const streamed = feedStocksFrom(s.feedItems, await readFeedTotals(db, TODAY, s.feedItems, chargeFeedLog))
+    expect(streamed).toEqual(feedStocks(s))
+    expect(streamed.find((x) => x.item.id === 'jaggery')!.usedQty).toBeGreaterThan(0)
+  })
+
+  it('works out what a litre cost once a day, however many batches ask, and in bounded time', async () => {
+    // A second product from milk, made on the same days as the first: twice the batches, no more
+    // dates. And the summary is priced without the products, so every cost here is worked out cold.
+    const paneer = s.products.find((p) => p.rawType === 'milk')!
+    const curd = { ...paneer, id: 'scale-curd', name: 'Curd' }
+    const twice = s.productLogs
+      .filter((l) => l.productId === paneer.id)
+      .map((l) => ({ ...l, id: `${l.id}-curd`, productId: curd.id }))
+    const doubled = { ...s, products: [...s.products, curd], productLogs: [...s.productLogs, ...twice] }
+    const f = computeFarm({ ...doubled, productLogs: [] })
+    const dates = new Set(twice.filter((l) => l.type === 'made').map((l) => l.date))
+    // Working a litre's cost out reads the expenses once (calc/keeping.ts), so reads are misses.
+    let reads = 0
+    const { expenses } = doubled
+    Object.defineProperty(doubled, 'expenses', { get: () => (reads++, expenses) })
+
+    let book!: ReturnType<typeof productBook>
+    const bookMs = await ms(async () => {
+      book = productBook(doubled, { full: { s: doubled, f } })
+    })
+
+    expect(dates.size).toBe(DAYS)
+    expect(reads).toBe(dates.size)
+    expect(book.byId.get(curd.id)!.batches).toHaveLength(DAYS)
+    expect(book.byId.get(curd.id)!.batches.at(-1)!.known).toBe(true)
+    // Asked again with the same summary, nothing is worked out again.
+    productBook(doubled, { full: { s: doubled, f } })
+    expect(reads).toBe(dates.size)
+    if ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.PERF)
+      console.log(`[scale] ${doubled.productLogs.length} product logs · cold product book ${bookMs.toFixed(0)} ms`)
+    // Generous, as above: this catches a cost worked out per batch or a scan per log.
+    expect(bookMs).toBeLessThan(10_000)
   }, 60_000)
 })

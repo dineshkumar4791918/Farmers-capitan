@@ -17,7 +17,7 @@ import type { Expense, FeedLog, FeedPurchase, HealthLog, OutputLog, ProductRawTy
 import { isLayer } from '../db/types'
 import { allTargets, targetKey, type FullSnapshot, type Target } from './snapshot'
 import { allocateCosts, type FarmSummary } from './summary'
-import { addDays, inclusiveDays, maxDate, minDate } from './dates'
+import { addDays, eachDay, inclusiveDays, maxDate, minDate } from './dates'
 import { cropLots, cropSeason, cropTypeOf, harvestsOf } from './crop'
 import { isDairy } from './dairy'
 import { isFodderType } from './fodder'
@@ -53,7 +53,22 @@ interface Prepared {
 interface Priced {
   lots: Map<string, CostedLot[]>
   costs: Map<string, RawCost>
+  keeping: Record<'milk' | 'eggs', Memo>
 }
+
+interface Keeping {
+  feed: number
+  total: number
+}
+
+/** What one set of targets has already been charged: by day for feed and health, by the part of a bill. */
+interface Memo {
+  days: Map<string, Keeping>
+  bills: Map<string, Keeping>
+}
+
+const newMemo = (): Memo => ({ days: new Map(), bills: new Map() })
+
 const preparedCache = new WeakMap<FullSnapshot, Prepared>()
 
 function prepared(s: FullSnapshot): Prepared {
@@ -75,7 +90,7 @@ function pricedWith(s: FullSnapshot, f: FarmSummary): Priced {
   const { priced } = prepared(s)
   let p = priced.get(f)
   if (!p) {
-    p = { lots: new Map(), costs: new Map() }
+    p = { lots: new Map(), costs: new Map(), keeping: { milk: newMemo(), eggs: newMemo() } }
     priced.set(f, p)
   }
   return p
@@ -116,24 +131,65 @@ function expensesWithin(expenses: Expense[], from: string, to: string): Expense[
   return out
 }
 
-function keepingWithin(s: FullSnapshot, targets: Target[], from: string, to: string, purchases: FeedPurchase[]) {
+function remembered(map: Map<string, Keeping>, key: string, work: () => Keeping): Keeping {
+  let out = map.get(key)
+  if (!out) {
+    out = work()
+    map.set(key, out)
+  }
+  return out
+}
+
+/**
+ * Each feed log, health log and bill is shared out on its own, so a window costs its days plus its
+ * bills. Both are kept in `memo`: batches a day apart have all but one day of their windows in common.
+ */
+function keepingWithin(
+  s: FullSnapshot,
+  targets: Target[],
+  from: string,
+  to: string,
+  purchases: FeedPurchase[],
+  memo: Memo = newMemo(),
+): Keeping {
   const p = prepared(s)
-  const rows = {
-    feedLogs: between(p.feedLogs, from, to),
-    healthLogs: between(p.healthLogs, from, to),
-    expenses: expensesWithin(s.expenses, from, to),
+  const charged = (rows: { feedLogs: FeedLog[]; healthLogs: HealthLog[]; expenses: Expense[] }): Keeping => {
+    const out = { feed: 0, total: 0 }
+    if (!rows.feedLogs.length && !rows.healthLogs.length && !rows.expenses.length) return out
+    // Shared out over the whole farm, so a goat in the cows' pen takes its share before they do.
+    const { byTarget } = allocateCosts(s, rows, allTargets(s), purchases)
+    for (const t of targets) {
+      const a = byTarget.get(targetKey(t.type, t.row.id))
+      if (!a) continue
+      out.feed += a.feedCost
+      out.total += a.feedCost + a.healthCost + a.directExpense + a.sharedExpense
+    }
+    return out
   }
-  // Shared out over the whole farm, so a goat in the cows' pen takes its share before they do.
-  const { byTarget } = allocateCosts(s, rows, allTargets(s), purchases)
-  let feed = 0
-  let total = 0
-  for (const t of targets) {
-    const a = byTarget.get(targetKey(t.type, t.row.id))
-    if (!a) continue
-    feed += a.feedCost
-    total += a.feedCost + a.healthCost + a.directExpense + a.sharedExpense
+  const sum = { feed: 0, total: 0 }
+  const add = (k: Keeping) => {
+    sum.feed += k.feed
+    sum.total += k.total
   }
-  return { feed, total }
+  for (const day of eachDay(from, to)) {
+    add(
+      remembered(memo.days, day, () =>
+        charged({
+          feedLogs: between(p.feedLogs, day, day),
+          healthLogs: between(p.healthLogs, day, day),
+          expenses: [],
+        }),
+      ),
+    )
+  }
+  for (const e of expensesWithin(s.expenses, from, to)) {
+    add(
+      remembered(memo.bills, `${e.id}|${e.periodStart}|${e.periodEnd}`, () =>
+        charged({ feedLogs: [], healthLogs: [], expenses: [e] }),
+      ),
+    )
+  }
+  return sum
 }
 
 /** Feed, health and expenses charged to `targets` within [from, to]; an expense is prorated by the days of its period inside the window. */
@@ -200,7 +256,8 @@ function producersOf(s: FullSnapshot, type: 'milk' | 'eggs'): Target[] {
 function producedCost(s: FullSnapshot, f: FarmSummary, type: 'milk' | 'eggs', date: string): RawCost {
   const from = addDays(date, -(RAW_WINDOW_DAYS - 1))
   const targets = producersOf(s, type)
-  const cost = keepingWithin(s, targets, from, date, [...s.feedPurchases, ...f.grownPurchases])
+  const purchases = [...s.feedPurchases, ...f.grownPurchases]
+  const cost = keepingWithin(s, targets, from, date, purchases, pricedWith(s, f).keeping[type])
   if (cost.feed <= 0) return { ok: false, missing: 'feed' }
   // Only what these targets gave: eggs off a flock whose keeping is not in the cost would make
   // every egg look cheaper than it was.

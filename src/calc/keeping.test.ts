@@ -161,6 +161,25 @@ describe('milk', () => {
     expect(rawCostOn(s, f, { rawType: 'milk' }, TODAY)).toBe(today)
     expect(rawCostOn(s, f, { rawType: 'milk' }, ago(1))).not.toBe(today)
   })
+
+  test('a batch priced after others gets the figure it would get on its own', () => {
+    const s = snapshot({
+      animals: herd,
+      feedLogs: [penFeed(14000, ago(40)), penFeed(21000, ago(20)), penFeed(7000, TODAY)],
+      healthLogs: [health('c1', 2000)],
+      // Cut by the window at a different place on each date.
+      expenses: [expense(3000, ago(45), ago(16)), expense(6000, ago(15), ago(1))],
+      outputLogs: [...milk, output('c1', 30, { date: ago(30) })],
+    })
+    const f = computeFarm(s)
+    // Each date shares days, and whole or cut bills, with the ones before it.
+    for (let n = 25; n >= 0; n--) {
+      const alone = rawCostOn({ ...s }, f, { rawType: 'milk' }, ago(n))
+      const after = rawCostOn(s, f, { rawType: 'milk' }, ago(n))
+      expect(alone.ok && after.ok, `${n} days ago`).toBe(true)
+      if (alone.ok && after.ok) expect(after.perUnit).toBeCloseTo(alone.perUnit, 8)
+    }
+  })
 })
 
 test('keepingCost is what fell on the targets asked about, not on the farm', () => {

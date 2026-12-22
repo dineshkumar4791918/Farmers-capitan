@@ -11,6 +11,8 @@
 //   2 plots · 3 crop types · 3 seasons (two harvested and sold, one growing) with inputs (item 15)
 //   1 coconut grove of 60 palms with a year of rounds, 4 of them tagged and ranked (item 16)
 //   2 acres of CO-4 grass cut every 45 days and fed back to shed A at what it cost to grow (item 17)
+//   6 does' milk kept for six months · 3 products, a batch of each a day for three years, a sale
+//   of each every third day (item 22)
 
 import { db, TABLE_NAMES } from './db'
 import { addDays, todayISO } from '../calc/dates'
@@ -32,6 +34,9 @@ import {
   type OutputLog,
   type Pen,
   type PenMove,
+  type Product,
+  type ProductInput,
+  type ProductLog,
   type Session,
   type WeightLog,
 } from './types'
@@ -54,6 +59,124 @@ function rng(seed: number): () => number {
 const round1 = (x: number) => Math.round(x * 10) / 10
 const round2 = (x: number) => Math.round(x * 100) / 100
 
+/** How far back the products go: three years, a batch of each a day. */
+const PRODUCT_DAYS = 3 * 365
+
+/**
+ * The load farm's three products and their logs: one from milk, one from a harvest, and one made
+ * from that second product and a feed stock item. Exported for src/db/scale.test.ts, which puts
+ * the same shape on its own farm.
+ */
+export function loadProducts(
+  farmId: string,
+  today: string,
+  prefix: string,
+  refs: { cropTypeId: string; feedItemId: string },
+): { products: Product[]; productLogs: ProductLog[] } {
+  const rs = (rupees: number) => Math.round(rupees * 100)
+  const oilId = `${prefix}-product-oil`
+  const specs: {
+    key: string
+    product: Omit<Product, 'id' | 'farmId' | 'salePriceOn' | 'rawPriceOn'>
+    made: number
+    inputs: Omit<ProductInput, 'id'>[]
+    /** What was paid, for the last input. */
+    paid: number
+    /** Sold every third day: what three days made, less what the laddu drew of it. */
+    sells: number
+  }[] = [
+    {
+      key: 'paneer',
+      product: { name: 'Paneer', nameTa: 'பனீர்', unit: 'kg', rawType: 'milk', salePrice: rs(380), rawPrice: rs(45) },
+      made: 1,
+      inputs: [
+        { kind: 'own', qty: 6, unit: 'litre' },
+        { kind: 'cost', label: 'Firewood' },
+      ],
+      paid: rs(30),
+      sells: 3,
+    },
+    {
+      key: 'oil',
+      product: {
+        name: 'Groundnut oil',
+        nameTa: 'கடலை எண்ணெய்',
+        unit: 'litre',
+        rawType: 'harvest',
+        rawCropTypeId: refs.cropTypeId,
+        salePrice: rs(320),
+        rawPrice: rs(60),
+      },
+      made: 1,
+      inputs: [
+        { kind: 'own', qty: 2.5, unit: 'kg' },
+        { kind: 'cost', label: 'Pressing' },
+      ],
+      paid: rs(40),
+      sells: 2.4,
+    },
+    {
+      key: 'laddu',
+      product: {
+        name: 'Laddu',
+        nameTa: 'லட்டு',
+        unit: 'kg',
+        rawType: 'product',
+        rawProductId: oilId,
+        salePrice: rs(400),
+      },
+      made: 1,
+      inputs: [
+        { kind: 'product', productId: oilId, qty: 0.2, unit: 'litre' },
+        { kind: 'stock', feedItemId: refs.feedItemId, qty: 0.2, unit: 'kg' },
+        { kind: 'bought', qty: 0.3, unit: 'kg', from: 'Salem market' },
+      ],
+      paid: rs(25),
+      sells: 3,
+    },
+  ]
+  const products: Product[] = []
+  const productLogs: ProductLog[] = []
+  for (const spec of specs) {
+    const product: Product = {
+      id: `${prefix}-product-${spec.key}`,
+      farmId,
+      ...spec.product,
+      salePriceOn: addDays(today, -30),
+      rawPriceOn: spec.product.rawPrice ? addDays(today, -30) : undefined,
+    }
+    products.push(product)
+    for (let n = PRODUCT_DAYS - 1; n >= 0; n--) {
+      const date = addDays(today, -n)
+      const id = `${prefix}-pl-${spec.key}-${n}`
+      const inputs = spec.inputs.map((i, k) => ({ id: `${id}-i${k}`, ...i }))
+      productLogs.push({
+        id,
+        farmId,
+        date,
+        productId: product.id,
+        type: 'made',
+        qty: spec.made,
+        inputs,
+        inputCosts: { [inputs[inputs.length - 1].id]: spec.paid },
+      })
+      // Selling out is what lets the running average forget the batches that could not be priced
+      // (src/calc/products.ts); today only half is sold, so there is stock in hand.
+      if (n % 3 === 0)
+        productLogs.push({
+          id: `${id}-sold`,
+          farmId,
+          date,
+          productId: product.id,
+          type: 'sold',
+          qty: n === 0 ? spec.sells / 2 : spec.sells,
+          pricePerUnit: product.salePrice,
+        })
+    }
+  }
+  return { products, productLogs }
+}
+
 /** Builds the load-test farm relative to `today`. */
 export function buildLoadFarm(today: string = todayISO()): DemoData {
   const F = LOAD_FARM_ID
@@ -71,6 +194,7 @@ export function buildLoadFarm(today: string = todayISO()): DemoData {
     createdAt: new Date(d(560) + 'T08:00:00Z').toISOString(),
     demo: true,
     keeps: 'both',
+    makesProducts: true,
     marketRates: { goat: { perKgLive: rs(480), enteredOn: d(5) } },
   }
 
@@ -773,6 +897,24 @@ export function buildLoadFarm(today: string = todayISO()): DemoData {
     })
   }
 
+  // Products (item 22). Six does' milk is kept for them every morning of the last six months, so a
+  // recent litre has a cost; the harvest is the groundnut's and the laddu draws millet from stock.
+  for (const a of animals.filter((x) => x.status === 'active' && x.sex === 'female' && x.kind !== 'tree').slice(0, 6))
+    for (let n = 180; n >= 1; n--)
+      outputLogs.push({
+        id: `load-milk-${a.id}-${n}`,
+        farmId: F,
+        date: d(n),
+        session: 'morning',
+        targetType: 'animal',
+        targetId: a.id,
+        type: 'milk',
+        qty: 1,
+        unit: 'litre',
+        disposition: 'stored',
+      })
+  const made = loadProducts(F, today, 'load', { cropTypeId: 'load-crop-groundnut', feedItemId: millet.id })
+
   return {
     farms: [farm],
     pens,
@@ -789,8 +931,8 @@ export function buildLoadFarm(today: string = todayISO()): DemoData {
     breedings: [],
     penMoves,
     cropTypes,
-    products: [],
-    productLogs: [],
+    products: made.products,
+    productLogs: made.productLogs,
   }
 }
 

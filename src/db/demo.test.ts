@@ -7,7 +7,12 @@ import { computeFarm } from '../calc/summary'
 import { computeSellSignals } from '../calc/sellSignal'
 import { checkBatch } from '../calc/growthCurve'
 import { dueHealthItems } from '../calc/health'
+import { productBook, productName } from '../calc/products'
+import { TABLE_SCHEMAS } from './schema'
+import * as v from 'valibot'
 import type { Snapshot } from '../calc/snapshot'
+import { addDays } from '../calc/dates'
+import { ownRawQty } from '../calc/productDraw'
 
 const TODAY = '2026-09-16'
 
@@ -55,6 +60,8 @@ describe('demo farm seed', () => {
         ...d.healthLogs.map((h) => h.name),
         ...d.expenses.map((e) => e.notes),
         ...d.breedings.map((b) => b.sireNote),
+        ...d.products.map((p) => productName(p, d.farms[0].language)),
+        ...d.productLogs.flatMap((l) => (l.inputs ?? []).map((i) => i.label)),
       ].filter((v): v is string => !!v)
 
     const tamil = /[\u0b80-\u0bff]/
@@ -132,6 +139,48 @@ describe('demo farm seed', () => {
 
     // Health reminder appears on Home.
     expect(dueHealthItems(s).length).toBeGreaterThan(0)
+  })
+
+  it('the demo farm makes paneer: a week of batches, stock in hand and a known cost per kg', () => {
+    const s = snapshotOf(TODAY)
+    expect(s.farm.makesProducts).toBe(true)
+    expect(s.products).toHaveLength(1)
+    const [paneer] = s.products
+    expect(paneer).toMatchObject({ name: 'Paneer', nameTa: 'பனீர்', unit: 'kg', rawType: 'milk' })
+    expect(paneer.salePrice).toBeGreaterThan(0)
+    expect(paneer.rawPrice).toBeGreaterThan(0)
+    expect([...s.products, ...s.productLogs].every((r) => r.id.startsWith('demo-'))).toBe(true)
+
+    // A batch on each of the last seven days, each from milk that was kept that day.
+    const made = s.productLogs.filter((l) => l.type === 'made')
+    expect(made.map((l) => l.date).sort()).toEqual([7, 6, 5, 4, 3, 2, 1].map((n) => addDays(TODAY, -n)))
+    for (const l of made) {
+      const kept = s.outputLogs
+        .filter((o) => o.type === 'milk' && o.date === l.date && o.disposition === 'stored')
+        .reduce((a, o) => a + o.qty, 0)
+      expect(kept).toBeGreaterThanOrEqual(ownRawQty(l))
+      expect(ownRawQty(l)).toBeGreaterThan(0)
+    }
+    expect(s.productLogs.filter((l) => l.type === 'sold')).toHaveLength(2)
+
+    const state = productBook(s, { full: { s, f: computeFarm(s) } }).byId.get(paneer.id)!
+    expect(state.qty).toBeCloseTo(0.5, 6)
+    expect(state.costKnown).toBe(true)
+    expect(state.batches.every((b) => b.known)).toBe(true)
+    // Making it pays, both against what it cost and against selling the milk.
+    expect(state.costPerUnit).toBeGreaterThan(0)
+    expect(state.margin).toBeGreaterThan(0)
+    expect(state.batches.every((b) => b.againstRaw! > 0)).toBe(true)
+  })
+
+  it('every demo product row passes its schema', () => {
+    for (const language of ['en', 'ta'] as const) {
+      const d = buildDemoFarm(TODAY, language)
+      expect(d.products.length).toBeGreaterThan(0)
+      expect(d.productLogs.length).toBeGreaterThan(0)
+      for (const p of d.products) expect(v.safeParse(TABLE_SCHEMAS.products, p).issues).toBeUndefined()
+      for (const l of d.productLogs) expect(v.safeParse(TABLE_SCHEMAS.productLogs, l).issues).toBeUndefined()
+    }
   })
 
   it('wipe leaves every table empty', async () => {
