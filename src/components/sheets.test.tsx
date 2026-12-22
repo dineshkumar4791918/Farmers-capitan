@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, test, vi } from 'vitest'
-import { WIDE_QUERY } from '../lib/wide'
+import { DIALOG_QUERY, WIDE_QUERY } from '../lib/wide'
 import { HealthSheet, SheetActions } from './sheets'
 import { Sheet } from './ui'
 import type { HealthLog } from '../db/types'
@@ -78,15 +78,22 @@ describe('SheetActions', () => {
   })
 })
 
-/** A window the test can widen, with a keyboard up: the phone's sheet then carries inline geometry. */
-function stubWindow(wide: boolean) {
-  const list = Object.assign(new EventTarget(), { matches: wide })
-  vi.stubGlobal('matchMedia', (query: string) => (query === WIDE_QUERY ? list : { matches: false }))
+/**
+ * A window the test can widen, with a keyboard up: a bottom sheet then carries inline geometry.
+ * `touch` is a tablet: as wide as a laptop, without a mouse.
+ */
+function stubWindow(wide: boolean, { touch = false } = {}) {
+  const lists: Record<string, EventTarget & { matches: boolean }> = {
+    [WIDE_QUERY]: Object.assign(new EventTarget(), { matches: wide }),
+    [DIALOG_QUERY]: Object.assign(new EventTarget(), { matches: wide && !touch }),
+  }
+  vi.stubGlobal('matchMedia', (query: string) => lists[query])
   vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 400, offsetTop: 0, scale: 1 }))
   return (matches: boolean) =>
     act(() => {
-      list.matches = matches
-      list.dispatchEvent(new Event('change'))
+      lists[WIDE_QUERY].matches = matches
+      lists[DIALOG_QUERY].matches = matches && !touch
+      for (const list of Object.values(lists)) list.dispatchEvent(new Event('change'))
     })
 }
 
@@ -127,6 +134,13 @@ describe('a sheet by width, pointer and keyboard', () => {
     expect(dialog).not.toHaveAttribute('style')
   })
 
+  test('on a wide touch screen the keyboard is on the screen, so a sheet carries its geometry', () => {
+    stubWindow(true, { touch: true })
+    const { dialog, back } = open()
+    expect(back).toHaveAttribute('style')
+    expect(dialog).toHaveAttribute('style')
+  })
+
   test('on wide Enter in a field saves', async () => {
     stubWindow(true)
     const { onSave } = open()
@@ -151,6 +165,16 @@ describe('a sheet by width, pointer and keyboard', () => {
     const { onSave } = open()
     fireEvent.keyDown(screen.getByLabelText('kg'), { key: 'Enter', isComposing: true })
     expect(onSave).not.toHaveBeenCalled()
+  })
+
+  test('a held Enter saves once', () => {
+    stubWindow(true)
+    const { onSave } = open()
+    const kg = screen.getByLabelText('kg')
+    fireEvent.keyDown(kg, { key: 'Enter' })
+    fireEvent.keyDown(kg, { key: 'Enter', repeat: true })
+    fireEvent.keyDown(kg, { key: 'Enter', repeat: true })
+    expect(onSave).toHaveBeenCalledTimes(1)
   })
 
   test('on wide Enter does nothing while Save is disabled', async () => {

@@ -449,3 +449,38 @@ test('a tall sheet is capped and scrolls, with its action row on the cap', async
   expect(after.save!.top, 'the action row jumps at the end of the scroll').toBe(stuck)
   expect(after.sheet.bottom - after.hug.contentBottom).toBe(SHEET_PAD)
 })
+
+// A tablet on its side is as wide as a laptop but its keyboard is on the screen, so its sheet is the
+// phone's: at the foot, moved up by the keyboard (backlog item 21). The dialog needs a mouse
+// (DIALOG_QUERY in src/lib/wide.ts; e2e/desktop.spec.ts has that half).
+test.describe('a tablet, 1024 by 768', () => {
+  test.use({ viewport: { width: 1024, height: 768 } })
+
+  test('a sheet rests at the foot of the screen and rises with the keyboard', async ({ page }) => {
+    await demoFarm(page)
+    await page.goto('/more/pens')
+    await expect(page.locator('.sidenav')).toBeVisible() // the wide layout, all the same
+    await page.getByRole('button', { name: 'Add pen' }).click()
+    const sheet = page.locator('.sheet')
+    await expect(sheet).toBeVisible()
+    await expect(sheet.locator('.handle')).toBeVisible()
+    assertSheetIsRight(await geometry(page), 'no keyboard')
+    const sideways = await page.evaluate(() =>
+      [document.documentElement, ...document.querySelectorAll('.shell-main, .sidenav, .sheet-back, .sheet')]
+        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+        .map((el) => el.className),
+    )
+    expect(sideways, 'sideways scroll').toEqual([])
+    // Centred on the window and no wider than the phone's form column.
+    const box = (await sheet.boundingBox())!
+    expect(box.width).toBe(640)
+    expect(box.x).toBe((1024 - 640) / 2)
+
+    await keyboard(page, 768 - 400)
+    assertSheetIsRight(await geometry(page), 'the keyboard up')
+    await sheet.getByLabel('Pen name').fill('Tablet pen')
+    await sheet.getByRole('button', { name: 'Save', exact: true }).tap()
+    await expect(sheet).toHaveCount(0)
+    await expect(page.locator('.list li', { hasText: 'Tablet pen' })).toBeVisible()
+  })
+})

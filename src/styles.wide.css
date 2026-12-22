@@ -313,21 +313,26 @@
     grid-column: 1 / -1;
   }
 
-  /* A sheet is a dialog: centred, rounded all round, and no handle to drag it by. */
-  .sheet-back {
-    align-items: center;
-    justify-content: center;
-    padding: var(--sp-5);
-  }
-  .sheet {
-    --sheet-safe: 0px;
-    max-width: 560px;
-    max-height: 100%;
-    padding-top: var(--sp-4);
-    border-radius: var(--r-sheet);
-  }
-  .sheet .handle {
-    display: none;
+  /* With a mouse a sheet is a dialog: centred, rounded all round, and no handle to drag it by. A
+     wide touch screen has its keyboard on the screen, so there the phone's bottom sheet stays, and
+     `Sheet` keeps it clear of the keyboard. With the width above, this is DIALOG_QUERY in
+     lib/wide.ts. */
+  @media (hover: hover) and (pointer: fine) {
+    .sheet-back {
+      align-items: center;
+      justify-content: center;
+      padding: var(--sp-5);
+    }
+    .sheet {
+      --sheet-safe: 0px;
+      max-width: 560px;
+      max-height: 100%;
+      padding-top: var(--sp-4);
+      border-radius: var(--r-sheet);
+    }
+    .sheet .handle {
+      display: none;
+    }
   }
 
   /* No tab bar to stand above, and the toast is centred on the content, not under the column. */
