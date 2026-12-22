@@ -2,13 +2,28 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
-import type { Product, ProductLog } from '../db/types'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FullSnapshot } from '../calc/snapshot'
+import type { Animal, FeedLog, OutputLog, Product, ProductLog } from '../db/types'
 import { setRole } from '../sync/role'
-import { FARM, snapshot } from '../test/fixtures'
+import { FARM, MAIZE, snapshot } from '../test/fixtures'
 import ProductForm from './ProductForm'
 import Products from './Products'
 
+/** What the database would answer when the whole history is asked for. */
+const history = vi.hoisted(() => ({ full: undefined as unknown, asked: [] as boolean[] }))
+vi.mock('../hooks/useSnapshot', () => ({
+  useFullSnapshot: (enabled: boolean) => {
+    history.asked.push(enabled)
+    return enabled ? (history.full as FullSnapshot | undefined) : undefined
+  },
+}))
+
+// Before, not after: a page still mounted draws again when the role is put back.
+beforeEach(() => {
+  history.full = undefined
+  history.asked = []
+})
 afterEach(() => {
   setRole('owner')
 })
@@ -98,6 +113,93 @@ describe('the products list', () => {
   it('offers the owner of an empty farm a first product', () => {
     list([], [])
     expect(screen.getByRole('button', { name: 'Add product' })).toBeInTheDocument()
+  })
+})
+
+/**
+ * A cow that gave 60 L yesterday on ₹1,200 of feed, so ₹20 a litre, and 40 L of it made into 8 kg
+ * of paneer: ₹100 a kg, which only the feed and milk logs can say.
+ */
+const cow: Animal = {
+  id: 'c1',
+  farmId: FARM.id,
+  tagNo: 'c1',
+  species: 'cow',
+  sex: 'female',
+  entryType: 'purchased',
+  entryDate: '2026-01-01',
+  purchasePrice: 5_000_000,
+  penId: 'pen-1',
+  status: 'active',
+}
+const fed: FeedLog = {
+  id: 'fed',
+  farmId: FARM.id,
+  date: '2026-09-13',
+  session: 'morning',
+  feedItemId: MAIZE.id,
+  qty: 1,
+  costAtLog: 120000,
+  targetType: 'pen',
+  targetId: 'pen-1',
+}
+const milk: OutputLog = {
+  id: 'milk',
+  farmId: FARM.id,
+  date: '2026-09-15',
+  targetType: 'animal',
+  targetId: 'c1',
+  type: 'milk',
+  qty: 60,
+  unit: 'litre',
+  disposition: 'stored',
+}
+const ownMilk: ProductLog = {
+  ...made,
+  date: '2026-09-15',
+  inputs: [{ id: 'own', kind: 'own', qty: 40, unit: 'litre' }],
+  inputCosts: undefined,
+}
+const dairy = () =>
+  snapshot({
+    farm: { ...FARM, makesProducts: true },
+    animals: [cow],
+    feedLogs: [fed],
+    outputLogs: [milk],
+    products: [paneer],
+    productLogs: [ownMilk],
+  })
+
+describe('the cost of what was made from the farm’s own milk', () => {
+  const show = () =>
+    render(
+      <MemoryRouter>
+        <Products s={{ ...dairy(), windowFrom: '2026-05-19' }} />
+      </MemoryRouter>,
+    )
+
+  it('is read from the whole history, and is a dash until that has loaded', () => {
+    const loading = show()
+    expect(screen.getByText('Cost —')).toBeInTheDocument()
+    expect(history.asked).toContain(true)
+    loading.unmount()
+    history.full = dairy()
+    show()
+    expect(screen.getByText('Cost ₹100 per kg')).toBeInTheDocument()
+  })
+
+  it('is never asked for by a worker', () => {
+    setRole('worker')
+    history.full = dairy()
+    const { container } = show()
+    expect(history.asked).not.toContain(true)
+    expect(container.textContent).not.toMatch(/₹|Cost/)
+  })
+
+  it('asks for no history when the window already says what every unit cost', () => {
+    list()
+    expect(screen.getByText('Cost ₹100 per kg')).toBeInTheDocument()
+    expect(history.asked).not.toContain(true)
   })
 })
 

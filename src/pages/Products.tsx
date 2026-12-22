@@ -4,9 +4,11 @@ import { useNavigate } from 'react-router-dom'
 import type { PageProps } from '../App'
 import { productBook, productName, type ProductState } from '../calc/products'
 import { liveProductLogs } from '../calc/productDraw'
+import { computeFarm } from '../calc/summary'
 import { Empty, PageHead, Pill, RowBody, Seg } from '../components/ui'
 import { OwnerOnly } from '../components/OwnerOnly'
 import type { ProductLog } from '../db/types'
+import { useFullSnapshot } from '../hooks/useSnapshot'
 import { dateDisplay, money, num } from '../lib/format'
 import { unitLabel } from '../lib/units'
 import { useIsOwner } from '../sync/role'
@@ -22,7 +24,16 @@ export default function Products({ s }: PageProps) {
   const nav = useNavigate()
   const isOwner = useIsOwner()
   const [view, setView] = useState<View>('stock')
-  const book = useMemo(() => productBook(s, { money: isOwner }), [s, isOwner])
+  const recent = useMemo(() => productBook(s, { money: isOwner }), [s, isOwner])
+  // What own milk, eggs or a harvest cost to produce is only in the whole history. It is read when
+  // the owner has stock whose cost the recent weeks cannot say, and the dash stays until it loads.
+  const full = useFullSnapshot(isOwner && [...recent.byId.values()].some((x) => x.qty > 0 && !x.costKnown))
+  // One summary for each history: the raw costs are cached by the summary's identity.
+  const history = useMemo(() => (full ? { s: full, f: computeFarm(full) } : undefined), [full])
+  const book = useMemo(
+    () => (history ? productBook(s, { money: isOwner, full: history }) : recent),
+    [s, isOwner, history, recent],
+  )
 
   const name = (state: ProductState) => productName(state.product, s.farm.language)
   const qty = (n: number, state: ProductState) => `${num(n, 2)} ${unitLabel(t, state.product.unit)}`
