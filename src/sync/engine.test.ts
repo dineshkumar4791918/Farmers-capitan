@@ -13,6 +13,7 @@ import { SyncEngine, SyncError, type PhotoStore, type SyncApi } from './engine'
 import { FakeServer } from './fakeServer'
 import { roleFromState } from './role'
 import {
+  assertNoMoney,
   assertWorkerTrafficClean,
   freshDb,
   OWNER,
@@ -769,6 +770,61 @@ describe('sync engine against the in-memory server', () => {
         .sort(),
     ).toEqual([])
     expect(feedCoster(snap)(snap.feedLogs[0])).toBe(9000) // 3 kg at ₹30
+  })
+
+  it('products: the worker gets the batch without its cost, their own batch reaches the owner, and a log of a deleted product is refused (item 22)', async () => {
+    const s = server()
+    const ownerDb = freshDb('products-owner'),
+      workerDb = freshDb('products-worker')
+    const owner = new SyncEngine(ownerDb, s.as(OWNER), quiet)
+    const worker = new SyncEngine(workerDb, s.as(WORKER), quiet)
+    await ownerDb.farms.add({ ...farmRow, makesProducts: true })
+    for (const [id, name] of [
+      ['paneer', 'Paneer'],
+      ['ghee', 'Ghee'],
+    ])
+      await ownerDb.products.add({
+        id,
+        farmId: 'f',
+        name,
+        unit: 'kg',
+        rawType: 'milk',
+        salePrice: 38000,
+        rawPrice: 4500,
+      })
+    const batch = {
+      farmId: 'f',
+      date: '2026-12-10',
+      productId: 'paneer',
+      type: 'made' as const,
+      qty: 7.5,
+      inputs: [{ id: 'i1', kind: 'bought' as const, qty: 10, unit: 'litre' }],
+    }
+    await ownerDb.productLogs.add({ ...batch, id: 'made', inputCosts: { i1: 42000 } })
+    await owner.uploadFarm(OWNER.id)
+    expect((await ownerDb.farms.get('f'))!.makesProducts).toBe(true) // the first sync does not switch it off again
+    await owner.api.rpc(RPC.inviteMember, { p_farm_id: 'f', p_email: WORKER.email, p_role: 'worker' })
+    await worker.api.rpc(RPC.acceptInvites)
+    await worker.openFarm('f', 'worker', WORKER.id)
+
+    expect((await workerDb.farms.get('f'))!.makesProducts).toBe(true)
+    expect((await workerDb.products.toArray()).map((p) => p.id).sort()).toEqual(['ghee', 'paneer'])
+    expect((await workerDb.productLogs.get('made'))!.inputs).toEqual(batch.inputs)
+    await assertNoMoney(workerDb)
+
+    await sleep(5)
+    await ownerDb.products.update('ghee', { deletedAt: new Date().toISOString() })
+    await owner.sync('f')
+    await workerDb.productLogs.add({ ...batch, id: 'w-made' })
+    await workerDb.productLogs.add({ ...batch, id: 'w-ghee', productId: 'ghee' })
+    const w = await worker.sync('f')
+    expect(w.rejected.map((r) => [r.id, r.reason])).toEqual([['w-ghee', 'missing reference: products/ghee']])
+    expect((await workerDb.productLogs.get('w-ghee'))!.deletedAt).toBeTruthy()
+
+    await owner.sync('f')
+    expect(await ownerDb.productLogs.get('w-made')).toMatchObject({ qty: 7.5, createdBy: WORKER.id })
+    expect((await ownerDb.productLogs.get('made'))!.inputCosts).toEqual({ i1: 42000 })
+    expect(await ownerDb.productLogs.get('w-ghee')).toBeUndefined()
   })
 
   it('a pulled row that fails the row schema is skipped and counted; the good rows land and the run completes (item 11)', async () => {

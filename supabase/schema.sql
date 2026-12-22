@@ -42,7 +42,8 @@ create table if not exists public.farms (
   updated_at      timestamptz not null default now(),
   deleted_at      timestamptz,
   keeps           text,                        -- 'animals' | 'crops' | 'both' (migration 0011); null = animals
-  note            text                         -- the owner's note to the workers (migration 0018)
+  note            text,                        -- the owner's note to the workers (migration 0018)
+  makes_products  boolean                      -- the farm makes products (migration 0019); null = it does not
 );
 
 create table if not exists public.farm_members (
@@ -340,6 +341,51 @@ create table if not exists public.crop_types (
   primary key (farm_id, id)
 );
 
+-- Products (migration 0019): what the farm makes from its produce, user-defined like a crop type.
+-- raw_type is what it is mainly made from; raw_crop_type_id names the crop of a 'harvest',
+-- raw_product_id the product of a 'product'. Owner-only to write.
+create table if not exists public.products (
+  id               text not null,
+  farm_id          text not null references public.farms (id) on delete cascade,
+  name             text not null,
+  name_ta          text,
+  unit             text not null default 'kg',
+  raw_type         text not null check (raw_type in ('milk', 'eggs', 'harvest', 'manure', 'other', 'product')),
+  raw_crop_type_id text,
+  raw_product_id   text,
+  keeps_days       integer,
+  sale_price       bigint,                      -- money
+  sale_price_on    text,
+  raw_price        bigint,                      -- money
+  raw_price_on     text,
+  created_by       uuid references auth.users (id) on delete set null,
+  updated_at       timestamptz not null default now(),
+  deleted_at       timestamptz,
+  primary key (farm_id, id)
+);
+
+-- What happened to a product (migration 0019): a batch made, or some sold, used at home or spoiled.
+-- inputs = [{id, kind, qty?, unit?, from?, feedItemId?, productId?, label?}], by_products =
+-- [{label, qty, unit}]; neither ever holds an amount. input_costs = {<input id>: paise} is a column
+-- of its own so that the whole-column money rule takes it from a worker.
+create table if not exists public.product_logs (
+  id             text not null,
+  farm_id        text not null references public.farms (id) on delete cascade,
+  date           text not null,
+  product_id     text not null,
+  type           text not null check (type in ('made', 'sold', 'home', 'spoiled')),
+  qty            double precision not null default 0,
+  inputs         jsonb,
+  input_costs    jsonb,                         -- money
+  by_products    jsonb,
+  price_per_unit bigint,                        -- money
+  notes          text,
+  created_by     uuid references auth.users (id) on delete set null,
+  updated_at     timestamptz not null default now(),
+  deleted_at     timestamptz,
+  primary key (farm_id, id)
+);
+
 -- ---------------------------------------------------------------------------
 -- Server clock on every write
 -- ---------------------------------------------------------------------------
@@ -361,7 +407,7 @@ begin
   foreach t in array array[
     'farms', 'pens', 'animals', 'batches', 'batch_events', 'feed_items', 'feed_purchases',
     'feed_logs', 'weight_logs', 'output_logs', 'health_logs', 'expenses', 'breedings', 'pen_moves',
-    'crop_types'
+    'crop_types', 'products', 'product_logs'
   ] loop
     farm_col := case when t = 'farms' then 'id' else 'farm_id' end;
 

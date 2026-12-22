@@ -23,6 +23,7 @@ import leaveMigrationSql from '../../supabase/migrations/0015_leave_and_paged_pu
 import referentialMigrationSql from '../../supabase/migrations/0016_referential_checks.sql?raw'
 import photosMigrationSql from '../../supabase/migrations/0017_photos.sql?raw'
 import ownerNoteMigrationSql from '../../supabase/migrations/0018_owner_note.sql?raw'
+import productsMigrationSql from '../../supabase/migrations/0019_products.sql?raw'
 import { INSUFFICIENT_PRIVILEGE, MONEY_COLUMNS, SYNC_TABLES, WORKER_HIDDEN_TABLES } from './contract'
 import type { FarmMembership, PullResult, PushChanges, PushResult } from './contract'
 
@@ -442,6 +443,8 @@ describe('owner push and pull', () => {
       'output_logs',
       'pen_moves',
       'pens',
+      'product_logs',
+      'products',
       'weight_logs',
     ])
     const animal = res.tables.animals![0]
@@ -1220,6 +1223,8 @@ describe('membership changes and deletion', () => {
       'expenses',
       'breedings',
       'pen_moves',
+      'products',
+      'product_logs',
       'farm_members',
       'farm_invites',
     ]) {
@@ -2155,5 +2160,206 @@ describe("the owner's note (migration 0018)", () => {
       push('farm-refs', { farms: [{ id: 'farm-refs', client_updated_at: iso(6 * HOUR), note: 'no' }] }),
     ).rejects.toThrow(/insufficient_privilege/)
     await signIn(OWNER)
+  })
+})
+
+describe('products (migration 0019)', () => {
+  const FARM_P = 'farm-products'
+  const paneer = {
+    id: 'paneer',
+    name: 'Paneer',
+    name_ta: 'பன்னீர்',
+    unit: 'kg',
+    raw_type: 'milk',
+    raw_crop_type_id: null,
+    raw_product_id: null,
+    keeps_days: 5,
+    sale_price: 38000,
+    sale_price_on: '2026-12-01',
+    raw_price: 4500,
+    raw_price_on: '2026-12-01',
+  }
+  const made = {
+    id: 'made-1',
+    date: '2026-12-10',
+    product_id: 'paneer',
+    type: 'made',
+    qty: 7.5,
+    inputs: [
+      { id: 'i1', kind: 'own', qty: 40, unit: 'litre' },
+      { id: 'i2', kind: 'bought', qty: 10, unit: 'litre', from: 'Neighbour' },
+    ],
+    input_costs: { i2: 42000 },
+    by_products: [{ label: 'Whey', qty: 30, unit: 'litre' }],
+    price_per_unit: null,
+    notes: 'morning milk',
+  }
+  const sold = { id: 'sold-1', date: '2026-12-11', product_id: 'paneer', type: 'sold', qty: 2, price_per_unit: 38000 }
+  /** A product log as a worker's phone sends it: no money key at all. */
+  const workerLog = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    client_updated_at: iso(HOUR),
+    date: '2026-12-12',
+    product_id: 'paneer',
+    type: 'made',
+    qty: 3,
+    inputs: [{ id: 'w1', kind: 'bought', qty: 20, unit: 'litre' }],
+    ...over,
+  })
+
+  // The blocks above ran older migrations again, and with them the older sync_tables() and reference_missing().
+  beforeAll(async () => {
+    await db.exec(productsMigrationSql)
+    await signIn(OWNER)
+    await db.query(`insert into public.farms (id, name) values ($1, 'Products farm')`, [FARM_P])
+    await db.query(
+      `insert into public.farm_members (farm_id, user_id, role) values ($1, $2, 'owner'), ($1, $3, 'worker')`,
+      [FARM_P, OWNER.id, WORKER.id],
+    )
+  })
+
+  it('an owner pushes a product and a made log with prices, and pulls them back whole', async () => {
+    await signIn(OWNER)
+    // The logs are named first: the product still lands before them.
+    const r = await push(FARM_P, {
+      product_logs: [
+        { ...made, client_updated_at: iso(HOUR) },
+        { ...sold, client_updated_at: iso(HOUR) },
+      ],
+      products: [{ ...paneer, client_updated_at: iso(HOUR) }],
+    })
+    expect(r).toEqual({ applied: 3, rejected: [] })
+    const { tables } = await pull(FARM_P)
+    expect(tables.products).toHaveLength(1)
+    expect(tables.products![0]).toMatchObject({ ...paneer, farm_id: FARM_P, created_by: OWNER.id, deleted_at: null })
+    expect(tables.product_logs!.find((l) => l.id === 'made-1')).toMatchObject(made)
+    expect(tables.product_logs!.find((l) => l.id === 'sold-1')).toMatchObject(sold)
+  })
+
+  it('a product or a log of a kind the app does not know is rejected, and the rest applies', async () => {
+    await signIn(OWNER)
+    const r = await push(FARM_P, {
+      products: [
+        { ...paneer, id: 'odd', raw_type: 'stone', client_updated_at: iso(HOUR) },
+        { ...paneer, id: 'ghee', name: 'Ghee', client_updated_at: iso(HOUR) },
+      ],
+      product_logs: [{ ...sold, id: 'odd-log', type: 'lost', client_updated_at: iso(HOUR) }],
+    })
+    expect(r.applied).toBe(1)
+    expect(r.rejected.map((x) => x.id).sort()).toEqual(['odd', 'odd-log'])
+    for (const x of r.rejected) expect(x.reason).toMatch(/check constraint/)
+  })
+
+  it('a worker pulls the product and the batch and no money key anywhere', async () => {
+    await signIn(WORKER)
+    const res = await pull(FARM_P)
+    const keys = allKeys(res)
+    for (const k of ['sale_price', 'raw_price', 'input_costs', 'price_per_unit']) expect([...keys], k).not.toContain(k)
+    expect(res.tables.products!.find((p) => p.id === 'paneer')).toMatchObject({ name: 'Paneer', keeps_days: 5 })
+    const batch = res.tables.product_logs!.find((l) => l.id === 'made-1')!
+    expect(batch.inputs).toEqual(made.inputs)
+    expect(batch.by_products).toEqual(made.by_products)
+    expect(JSON.stringify(res)).not.toContain('42000')
+  })
+
+  it('a worker pushes a made log with inputs and no input_costs: applied, created_by = worker', async () => {
+    await signIn(WORKER)
+    expect(await push(FARM_P, { product_logs: [workerLog('w-made')] })).toEqual({ applied: 1, rejected: [] })
+    await signIn(OWNER)
+    const row = (await pull(FARM_P)).tables.product_logs!.find((l) => l.id === 'w-made')!
+    expect(row).toMatchObject({ created_by: WORKER.id, qty: 3, input_costs: null, price_per_unit: null })
+    expect(row.inputs).toEqual([{ id: 'w1', kind: 'bought', qty: 20, unit: 'litre' }])
+  })
+
+  it('a worker pushing input_costs or price_per_unit raises insufficient_privilege and nothing applies', async () => {
+    await signIn(WORKER)
+    for (const money of [{ input_costs: { w1: 100 } }, { price_per_unit: 38000 }]) {
+      await expect(
+        push(FARM_P, { product_logs: [workerLog('w-ok'), workerLog('w-money', money)] }),
+        Object.keys(money)[0],
+      ).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    }
+    const ids = (await pull(FARM_P)).tables.product_logs!.map((l) => l.id)
+    expect(ids).not.toContain('w-ok')
+    expect(ids).not.toContain('w-money')
+  })
+
+  it('a worker may not push products', async () => {
+    await signIn(WORKER)
+    await expect(
+      push(FARM_P, { products: [{ id: 'curd', client_updated_at: iso(HOUR), name: 'Curd', raw_type: 'milk' }] }),
+    ).rejects.toThrow(INSUFFICIENT_PRIVILEGE)
+    expect((await pull(FARM_P)).tables.products!.map((p) => p.id)).not.toContain('curd')
+  })
+
+  it('a new product log whose product is missing or deleted is rejected: missing reference: products/<id>', async () => {
+    await signIn(OWNER)
+    const gone = await push(FARM_P, {
+      products: [{ id: 'ghee', client_updated_at: iso(2 * HOUR), deleted_at: iso(0) }],
+    })
+    expect(gone.rejected).toEqual([])
+    await signIn(WORKER)
+    const r = await push(FARM_P, {
+      product_logs: [
+        workerLog('w-gone', { product_id: 'ghee' }),
+        workerLog('w-never', { product_id: 'nothing' }),
+        workerLog('w-fine'),
+      ],
+    })
+    expect(r.applied).toBe(1)
+    expect(r.rejected).toEqual([
+      { table: 'product_logs', id: 'w-gone', reason: 'missing reference: products/ghee' },
+      { table: 'product_logs', id: 'w-never', reason: 'missing reference: products/nothing' },
+    ])
+  })
+
+  it('an edit of a stored product log still lands after its product is deleted', async () => {
+    await signIn(OWNER)
+    await push(FARM_P, { products: [{ id: 'paneer', client_updated_at: iso(3 * HOUR), deleted_at: iso(0) }] })
+    await signIn(WORKER)
+    expect(
+      await push(FARM_P, { product_logs: [workerLog('w-made', { client_updated_at: iso(4 * HOUR), qty: 4 })] }),
+    ).toEqual({
+      applied: 1,
+      rejected: [],
+    })
+    expect((await pull(FARM_P)).tables.product_logs!.find((l) => l.id === 'w-made')!.qty).toBe(4)
+  })
+
+  it('farms.makes_products round-trips and a worker receives it', async () => {
+    await signIn(OWNER)
+    const set = (v: boolean, hours: number) =>
+      push(FARM_P, { farms: [{ id: FARM_P, client_updated_at: iso(hours * HOUR), makes_products: v }] })
+    expect((await pull(FARM_P)).tables.farms![0].makes_products).toBeNull()
+    expect((await set(true, 1)).rejected).toEqual([])
+    await signIn(WORKER)
+    expect((await pull(FARM_P)).tables.farms![0].makes_products).toBe(true)
+    await signIn(OWNER)
+    expect((await set(false, 2)).rejected).toEqual([])
+    expect((await pull(FARM_P)).tables.farms![0].makes_products).toBe(false)
+  })
+
+  it('create_farm keeps makes_products, so a farm that already makes things opens the same on another phone', async () => {
+    const MAKER: User = { id: '44444444-4444-4444-8444-444444444444', email: 'maker@x.test' }
+    await db.query('insert into auth.users (id, email) values ($1, $2)', [MAKER.id, MAKER.email])
+    await signIn(MAKER)
+    for (const [id, given, stored] of [
+      ['maker-on', true, true],
+      ['maker-null', null, null],
+      ['maker-absent', undefined, null],
+    ] as const) {
+      await db.query('select public.create_farm($1::jsonb)', [asJson({ id, name: id, makes_products: given })])
+      expect((await pull(id)).tables.farms![0].makes_products, id).toBe(stored)
+    }
+    await signIn(OWNER)
+  })
+
+  it('migration 0019 is idempotent', async () => {
+    await signIn(OWNER)
+    const before = { catalog: await catalog(db), tables: (await pull(FARM_P)).tables }
+    await db.exec(productsMigrationSql)
+    await db.exec(productsMigrationSql)
+    expect(await catalog(db)).toEqual(before.catalog)
+    expect((await pull(FARM_P)).tables).toEqual(before.tables)
   })
 })

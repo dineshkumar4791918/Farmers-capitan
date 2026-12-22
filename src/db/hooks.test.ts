@@ -183,6 +183,18 @@ describe('Dexie write hooks', () => {
     const log = await db.productLogs.get('l')
     expect(log).not.toHaveProperty('inputCosts')
     expect(log!.inputs).toHaveLength(1)
+    await db.productLogs.add({
+      id: 's',
+      farmId: 'f',
+      date: '2026-12-02',
+      productId: 'p',
+      type: 'sold',
+      qty: 2,
+      pricePerUnit: 38000,
+    })
+    const sale = await db.productLogs.get('s')
+    expect(sale).toMatchObject({ type: 'sold', qty: 2 })
+    expect(sale).not.toHaveProperty('pricePerUnit')
   })
 
   it('rows applied by the sync engine (markRemote) keep the stamp the engine chose and do not mark the phone dirty', async () => {
