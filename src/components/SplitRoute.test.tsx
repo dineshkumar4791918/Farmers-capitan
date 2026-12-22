@@ -1,0 +1,257 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useEffect } from 'react'
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  Route,
+  RouterProvider,
+  Routes,
+  useLocation,
+  useParams,
+} from 'react-router-dom'
+import { afterEach, expect, test, vi } from 'vitest'
+import App from '../App'
+import type { FullSnapshot, Snapshot } from '../calc/snapshot'
+import { computeFarm } from '../calc/summary'
+import type { Animal, Batch } from '../db/types'
+import { useFullSnapshot, useFullSummary, useSnapshot } from '../hooks/useSnapshot'
+import { WIDE_QUERY } from '../lib/wide'
+import { FARM, snapshot, TODAY } from '../test/fixtures'
+import { SplitRoute } from './SplitRoute'
+
+vi.mock('../hooks/useSnapshot', () => ({ useSnapshot: vi.fn(), useFullSnapshot: vi.fn(), useFullSummary: vi.fn() }))
+vi.mock('../hooks/useCloud', async (original) => ({
+  ...(await original<typeof import('../hooks/useCloud')>()),
+  useCloudSession: () => null,
+}))
+vi.mock('../sync/useSync', async (original) => ({
+  ...(await original<typeof import('../sync/useSync')>()),
+  useSyncScheduler: () => {},
+}))
+
+// jsdom lays nothing out, so it has no scrolling; the shell resets the scroll on every route.
+Element.prototype.scrollTo = () => {}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+function setWide(wide: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) =>
+    Object.assign(new EventTarget(), { matches: wide && query === WIDE_QUERY }),
+  )
+}
+
+const goat = (id: string, tagNo: string): Animal => ({
+  id,
+  farmId: FARM.id,
+  tagNo,
+  species: 'goat',
+  sex: 'female',
+  entryDate: '2026-06-01',
+  entryType: 'born',
+  purchasePrice: 0,
+  status: 'active',
+})
+const lot = (id: string, name: string, over: Partial<Batch> = {}): Batch => ({
+  id,
+  farmId: FARM.id,
+  name,
+  species: 'chicken',
+  entryDate: TODAY,
+  initialCount: 10,
+  purchasePrice: 0,
+  status: 'active',
+  ...over,
+})
+const HERD = { animals: [goat('a2', 'G-2'), goat('a1', 'G-1')], batches: [lot('b2', 'Pen two'), lot('b1', 'Pen one')] }
+
+/** The whole app at one address, over a farm held in memory. `path` reads the address it is on. */
+function open(at: string, over: Partial<Snapshot>, wide = true) {
+  setWide(wide)
+  const s = snapshot(over)
+  vi.mocked(useSnapshot).mockReturnValue({ ...s, windowFrom: '2026-01-01' })
+  vi.mocked(useFullSnapshot).mockReturnValue(s as FullSnapshot)
+  vi.mocked(useFullSummary).mockReturnValue(computeFarm(s))
+  const router = createMemoryRouter([{ path: '*', element: <App /> }], { initialEntries: ['/more', at] })
+  const { container } = render(<RouterProvider router={router} />)
+  const pane = (name: string) => container.querySelector<HTMLElement>(`.split-${name}`)!
+  return {
+    router,
+    path: () => router.state.location.pathname,
+    list: () => pane('list'),
+    detail: () => pane('detail'),
+    row: (name: string) => within(pane('list')).getByRole('button', { name: new RegExp(name) }),
+    current: () =>
+      [...container.querySelectorAll('[aria-current="true"]')].map((el) => el.querySelector('.title')?.textContent),
+  }
+}
+
+// ---- the layout route by itself, over a list that counts its mounts ----
+
+function openProbe(wide: boolean, at: string) {
+  setWide(wide)
+  let mounts = 0
+  function List() {
+    useEffect(() => {
+      mounts++
+    }, [])
+    return <p>the list</p>
+  }
+  function Detail() {
+    return <p>detail {useParams().id}</p>
+  }
+  function Probe() {
+    const isIndex = useLocation().pathname === '/animals'
+    return (
+      <Routes>
+        <Route element={<SplitRoute list={<List />} isIndex={isIndex} />}>
+          <Route path="/animals" element={null} />
+          <Route path="/animals/:id" element={<Detail />} />
+        </Route>
+      </Routes>
+    )
+  }
+  render(
+    <MemoryRouter initialEntries={[at]}>
+      <Probe />
+    </MemoryRouter>,
+  )
+  return () => mounts
+}
+
+test('on a phone the index is the list alone', () => {
+  openProbe(false, '/animals')
+  expect(screen.getByText('the list')).toBeInTheDocument()
+  expect(screen.queryByText(/^detail/)).toBeNull()
+})
+
+test('on a phone an item is the detail alone', () => {
+  const mounts = openProbe(false, '/animals/a1')
+  expect(screen.getByText('detail a1')).toBeInTheDocument()
+  expect(screen.queryByText('the list')).toBeNull()
+  expect(mounts()).toBe(0)
+})
+
+test('on wide the list and the detail both show', () => {
+  openProbe(true, '/animals/a1')
+  expect(screen.getByText('the list')).toBeInTheDocument()
+  expect(screen.getByText('detail a1')).toBeInTheDocument()
+})
+
+// ---- the screens, through the app's own routes ----
+
+test('a phone stays on the list, and marks no row', () => {
+  const app = open('/animals', HERD, false)
+  expect(app.path()).toBe('/animals')
+  expect(screen.getByRole('heading', { name: 'Animals' })).toBeInTheDocument()
+  expect(app.detail()).toBeNull()
+  expect(app.current()).toEqual([])
+})
+
+test('on wide the list is not remounted when the detail changes', async () => {
+  const app = open('/animals/a1', HERD)
+  const list = app.list()
+  const search = within(list).getByPlaceholderText('Search')
+  await userEvent.type(search, 'G')
+  await userEvent.click(app.row('G-2'))
+  expect(app.path()).toBe('/animals/a2')
+  expect(within(app.detail()).getByRole('heading', { level: 1 })).toHaveTextContent('G-2')
+  expect(app.list()).toBe(list)
+  expect(within(app.list()).getByPlaceholderText('Search')).toBe(search)
+  expect(search).toHaveValue('G')
+  expect(app.current()).toEqual([expect.stringContaining('G-2')])
+})
+
+test('on wide the index opens the first row, in place of itself in the history', async () => {
+  const app = open('/animals', HERD)
+  await waitFor(() => expect(app.path()).toBe('/animals/a1'))
+  expect(app.current()).toEqual([expect.stringContaining('G-1')])
+  await act(() => app.router.navigate(-1))
+  expect(app.path()).toBe('/more')
+})
+
+test('on wide an empty farm stays on the index and shows the empty card', () => {
+  const app = open('/animals', {})
+  expect(app.path()).toBe('/animals')
+  expect(within(app.list()).getByRole('heading', { name: 'No animals yet' })).toBeInTheDocument()
+})
+
+test('on wide a detail that no longer exists leaves the list showing', () => {
+  const app = open('/animals/gone', HERD)
+  expect(app.path()).toBe('/animals/gone')
+  expect(app.row('G-1')).toBeInTheDocument()
+  expect(app.current()).toEqual([])
+})
+
+test('on wide a filter that hides the open animal leaves it open', async () => {
+  const app = open('/animals/a1', HERD)
+  await userEvent.type(within(app.list()).getByPlaceholderText('Search'), 'G-2')
+  expect(app.path()).toBe('/animals/a1')
+  expect(app.current()).toEqual([])
+})
+
+test('on wide the sort survives opening the first row and choosing another', async () => {
+  const app = open('/animals?sort=value', HERD)
+  await waitFor(() => expect(app.path()).toBe('/animals/a1'))
+  expect(app.router.state.location.search).toBe('?sort=value')
+  await userEvent.click(app.row('G-2'))
+  expect(app.path()).toBe('/animals/a2')
+  expect(app.router.state.location.search).toBe('?sort=value')
+})
+
+test('on wide Batches lists batches beside the open animal, and the index then opens the first batch', async () => {
+  const app = open('/animals/a1', HERD)
+  await userEvent.click(within(app.list()).getByRole('tab', { name: 'Batches' }))
+  expect(app.path()).toBe('/animals/a1')
+  expect(app.current()).toEqual([])
+  await act(() => app.router.navigate('/animals'))
+  await waitFor(() => expect(app.path()).toBe('/batches/b1'))
+  expect(app.current()).toEqual([expect.stringContaining('Pen one')])
+})
+
+test('on wide a batch opened by its address is listed among the batches', async () => {
+  const app = open('/batches/b2', HERD)
+  expect(app.current()).toEqual([expect.stringContaining('Pen two')])
+  // Following an address to the other kind brings the list along.
+  await act(() => app.router.navigate('/animals/a1'))
+  expect(app.current()).toEqual([expect.stringContaining('G-1')])
+})
+
+test('on wide Crops opens its first row, groves before seasons', async () => {
+  const app = open('/crops', {
+    farm: { ...FARM, keeps: 'crops' },
+    batches: [
+      lot('c1', 'North paddy', { species: 'crop', kind: 'crop' }),
+      lot('g1', 'Old grove', { species: 'crop', kind: 'grove' }),
+    ],
+  })
+  await waitFor(() => expect(app.path()).toBe('/crops/g1'))
+  await waitFor(() => expect(app.current()).toEqual([expect.stringContaining('Old grove')]))
+  const list = app.list()
+  await userEvent.click(app.row('North paddy'))
+  expect(app.path()).toBe('/crops/c1')
+  expect(app.current()).toEqual([expect.stringContaining('North paddy')])
+  expect(app.list()).toBe(list)
+})
+
+test('on wide a farm with no crops stays on the index', async () => {
+  const app = open('/crops', { farm: { ...FARM, keeps: 'crops' } })
+  expect(await screen.findByRole('heading', { name: 'Crops' })).toBeInTheDocument()
+  expect(app.path()).toBe('/crops')
+})
+
+test('on wide a form is a page of its own', () => {
+  const app = open('/animals/a1/edit', HERD)
+  expect(app.list()).toBeNull()
+})
+
+test('on wide a crash in the detail leaves the list, and another row recovers from it', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const app = open('/animals/a1?crash=1', HERD)
+  expect(within(app.detail()).getByRole('alert')).toBeInTheDocument()
+  await userEvent.click(app.row('G-2'))
+  expect(within(app.detail()).getByRole('heading', { level: 1 })).toHaveTextContent('G-2')
+  log.mockRestore()
+})

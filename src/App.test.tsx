@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App'
+import { rememberLanguageChoice } from './components/LanguageChoice'
 import { useSnapshot } from './hooks/useSnapshot'
 import { WIDE_QUERY } from './lib/wide'
 import { FARM, snapshot } from './test/fixtures'
@@ -55,4 +56,18 @@ test('a wide screen has the side navigation before the content, and no tab bar',
 
 test('a wide screen keeps the side navigation on a full-screen form', () => {
   expect(show(true, '/animals/new').side).not.toBeNull()
+})
+
+test('with no farm on the device a wide screen has neither navigation', () => {
+  vi.stubGlobal('matchMedia', (query: string) => Object.assign(new EventTarget(), { matches: query === WIDE_QUERY }))
+  rememberLanguageChoice('en')
+  vi.mocked(useSnapshot).mockReturnValue(null)
+  const { container } = render(
+    <MemoryRouter>
+      <App />
+    </MemoryRouter>,
+  )
+  expect(screen.getByRole('heading', { name: 'Farmers Captain' })).toBeInTheDocument()
+  expect(container.querySelector('.sidenav')).toBeNull()
+  expect(container.querySelector('.tabbar')).toBeNull()
 })

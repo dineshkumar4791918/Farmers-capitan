@@ -551,12 +551,21 @@ export function Sheet({
 /**
  * The body of a `.list` or `.timeline` row. With `onClick` it is a real button that fills the row
  * (put `clickable` on the `li`), so the row can be tabbed to and activated from the keyboard and
- * reads as a button; without one the children render in the row as they are.
+ * reads as a button; without one the children render in the row as they are. `current` marks the
+ * row whose page is open beside the list on a wide screen (SplitRoute).
  */
-export function RowBody({ onClick, children }: { onClick?: () => void; children: ReactNode }) {
+export function RowBody({
+  onClick,
+  current,
+  children,
+}: {
+  onClick?: () => void
+  current?: boolean
+  children: ReactNode
+}) {
   if (!onClick) return <>{children}</>
   return (
-    <button type="button" className="linkish" onClick={onClick}>
+    <button type="button" className="linkish" aria-current={current || undefined} onClick={onClick}>
       {children}
     </button>
   )

@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { matchPath, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useSnapshot } from './hooks/useSnapshot'
 import { setMoneyFormat } from './lib/format'
 import { setLanguage, savedLanguage } from './i18n'
 import { TabBar } from './components/ui'
 import { SideNav } from './components/SideNav'
+import { SplitRoute } from './components/SplitRoute'
+import { FARM_PATHS } from './lib/farmTab'
 import { useIsWide } from './lib/wide'
 import Welcome from './pages/Welcome'
 import Home from './pages/Home'
@@ -154,37 +156,77 @@ export default function App() {
   const p: PageProps = { s }
   // A full-screen form owns the whole screen: no tab bar under its sticky Save bar. A wide screen
   // has no tab bar at all, and its side navigation stays beside a form.
-  const hideTabs =
+  const onForm =
     /^\/(animals|batches|crops|palms)\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
     /^\/crops\/grove\/(new|[^/]+\/edit)$/.test(loc.pathname) ||
     /^\/(feed\/(ration|item)|more\/expenses|more\/settings\/(schedule|crop|curve))\/[^/]+$/.test(loc.pathname) ||
     /^\/health\/[^/]+\/[^/]+$/.test(loc.pathname)
+  const at = (path: string) => matchPath(path, loc.pathname) !== null
+  // The boundary is keyed on the screen, so leaving a crashed one resets it. On a wide screen a list
+  // and its items are one screen (SplitRoute): its key must hold while the item changes, or the list
+  // would be remounted with it. The item has a boundary of its own, so a crash there leaves the list.
+  const split = wide && !onForm && (['animals', 'crops'] as const).find((half) => FARM_PATHS[half].test(loc.pathname))
+  const detailBoundary = (
+    <ErrorBoundary screen={loc.pathname} names={redactNames}>
+      <Outlet />
+    </ErrorBoundary>
+  )
   return (
     <div className="shell">
       {wide && <SideNav s={s} />}
       <UpdateBanner />
       <OfflineBar />
       <main className="shell-main" ref={mainRef}>
-        <ErrorBoundary key={loc.pathname} screen={loc.pathname} names={redactNames}>
+        <ErrorBoundary key={split || loc.pathname} screen={loc.pathname} names={redactNames}>
           <Routes>
             <Route path="/" element={<Home {...p} />} />
-            <Route path="/animals" element={<Animals {...p} />} />
             <Route path="/animals/new" element={<AnimalForm {...p} />} />
             <Route path="/animals/:id/edit" element={<AnimalForm {...p} />} />
-            <Route path="/animals/:id" element={<AnimalDetail {...p} />} />
             <Route path="/batches/new" element={<BatchForm {...p} />} />
             <Route path="/batches/:id/edit" element={<BatchForm {...p} />} />
-            <Route path="/batches/:id" element={<BatchDetail {...p} />} />
+            <Route element={<SplitRoute isIndex={at('/animals')} list={<Animals {...p} />} />}>
+              <Route path="/animals" element={null} />
+              <Route element={detailBoundary}>
+                <Route path="/animals/:id" element={<AnimalDetail {...p} />} />
+                <Route path="/batches/:id" element={<BatchDetail {...p} />} />
+              </Route>
+            </Route>
             {/* Crops (item 15). Lazy like the other screens a farm may never open: a goat farm
                 never downloads a line of this. */}
             <Route
-              path="/crops"
               element={
-                <Suspense fallback={null}>
-                  <Crops {...p} />
-                </Suspense>
+                <SplitRoute
+                  isIndex={at('/crops')}
+                  list={
+                    <Suspense fallback={null}>
+                      <Crops {...p} />
+                    </Suspense>
+                  }
+                />
               }
-            />
+            >
+              <Route path="/crops" element={null} />
+              <Route element={detailBoundary}>
+                <Route
+                  path="/palms/:id"
+                  element={
+                    <Suspense fallback={null}>
+                      <GroveDetail {...p} mode="palm" />
+                    </Suspense>
+                  }
+                />
+                {/* One id space under /crops: a season renders its page, a grove renders the
+                    standing one. The router cannot tell them apart, so the element does. */}
+                <Route
+                  path="/crops/:id"
+                  element={
+                    <Suspense fallback={null}>
+                      <CropOrGrove {...p} />
+                    </Suspense>
+                  }
+                />
+              </Route>
+            </Route>
             <Route
               path="/crops/new"
               element={
@@ -245,24 +287,6 @@ export default function App() {
                     <PalmForm {...p} />
                   </Suspense>
                 </OwnerOnly>
-              }
-            />
-            <Route
-              path="/palms/:id"
-              element={
-                <Suspense fallback={null}>
-                  <GroveDetail {...p} mode="palm" />
-                </Suspense>
-              }
-            />
-            {/* One id space under /crops: a season renders its page, a grove renders the standing
-                one. The router cannot tell them apart, so the element does. */}
-            <Route
-              path="/crops/:id"
-              element={
-                <Suspense fallback={null}>
-                  <CropOrGrove {...p} />
-                </Suspense>
               }
             />
             <Route path="/log" element={<Log {...p} />} />
@@ -401,7 +425,7 @@ export default function App() {
           </Routes>
         </ErrorBoundary>
       </main>
-      {!wide && !hideTabs && <TabBar keeps={s.farm.keeps} />}
+      {!wide && !onForm && <TabBar keeps={s.farm.keeps} />}
       {/* A farm of crops is not taught to put goats in pens (item 15). */}
       <WalkthroughHost track={s.farm.keeps === 'crops' ? 'c' : 's'} />
     </div>
