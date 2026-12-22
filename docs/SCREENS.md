@@ -68,10 +68,13 @@ The same screens at the same addresses.
 - **Animals** and **Crops**: the list on the left, the open page on the right. The first row
   opens by itself. A deleted item says "This is no longer here." An empty list takes the
   whole width.
-- **Home**: header and figures across the top, the round on the left, the rest on the right.
+- **Home**: header and figures across the top, then two columns: the round on the left (about
+  3:2) and the rest on the right, or two equal columns when there is no round.
 - **Feed**: stock cards in a grid.
 - **Reports**: cash-flow and profit tables beside the chart and ranking, or underneath when
   the card is narrower than 760 px.
-- A sheet is a centred dialog, up to 560 px. Escape closes it; Enter saves it, as it does a
-  full-screen form.
+- With a mouse a sheet is a centred dialog, up to 560 px; on a touch screen it stays a bottom
+  sheet. Escape closes it.
+- Enter in an input saves a sheet, a full-screen form or the feed form on Log. It does not from
+  a select or a textarea, nor on a danger action: a delete, or an animal's exit sheet, sale included.
 - A worker has no money entries and no Reports.

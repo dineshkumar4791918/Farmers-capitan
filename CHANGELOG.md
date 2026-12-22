@@ -12,7 +12,9 @@ moves the Unreleased section under a new version and tags it.
 - **The wide layout.** From 900 px the app is laid out for a laptop: a side
   navigation in place of the tab bar, Animals and Crops with the list beside
   the open page, Home in two columns, Feed as a grid, Reports with tables
-  beside (or under) the chart, and sheets as centred dialogs where Enter saves.
+  beside (or under) the chart, and, with a mouse, sheets as centred dialogs.
+  Enter in an input saves the form, but never deletes, exits or sells an
+  animal.
   Below 900 px the layout is the phone's as before.
 - **The redesign.** Every screen in the shape of the mobile app design of
   2026-09-24 (`docs/REDESIGN.md`): a dark header on Home with the feed round

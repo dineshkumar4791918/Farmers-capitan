@@ -976,11 +976,14 @@ themes; a farm that keeps both shows a Farm tab on the phone with Feed back in t
 - **Resizing across 900** keeps the open page, an open sheet and what was typed. Scroll
   position is not carried, and going from wide to phone on an item resets the list's search
   and filters.
-- **Sheets, keyboard and pointer.** A sheet is a centred dialog. Enter saves a sheet or a
-  full-screen form (not from a textarea, and never a delete or other danger action); hover
-  and keyboard focus show.
-- **Home** is two columns when there is a round: about 3:2 from roughly 1090 px up, nearly
-  equal at 900 so that the banners are not clipped.
+- **Sheets, keyboard and pointer.** With a mouse a sheet is a centred dialog. A wide touch
+  screen (a tablet on its side) keeps the phone's bottom sheet, which stays clear of the
+  on-screen keyboard. Enter in an input saves a sheet, a full-screen form or the feed form on
+  the Log page; not from a select or a textarea, and never a danger action (a delete, or an
+  animal's exit sheet, which is also where it is sold). Hover and keyboard focus show.
+- **Home** is two columns under the header and figures: equal without a round. With one, the
+  round has the left column and the split is about 3:2 from roughly 1090 px up, nearly equal
+  at 900 so that the banners are not clipped.
 - **Reports** show the cash flow and the profit ranking as tables too, beside the chart and
   the list where the card is at least 760 px wide and underneath otherwise.
 - **Feed** is a grid of stock cards.
@@ -988,12 +991,11 @@ themes; a farm that keeps both shows a Farm tab on the phone with Feed back in t
 - **Tests.** A `desktop-chromium` Playwright project at 1440 x 900 (`e2e/desktop.spec.ts`).
 
 **Narrower than the design.** Feed is not split into a list and an item: the design had it
-beside Animals and Crops, and on wide it is a card grid instead. Enter does not save the
-feed form on the Log page, which is neither a sheet nor a full-screen form, nor the farm
-settings page. The design had cards arranged in a grid, but only Home, Reports and Feed do
-so: Log, More, Pens, Expenses, Settings, Backup, Cloud and Privacy are one column up to
-1200 px wide, and the page of an animal, batch, season, grove or palm is one column beside
-its list.
+beside Animals and Crops, and on wide it is a card grid instead. Enter does not save the farm
+settings page. A sheet is a dialog only where there is a mouse. The design had cards
+arranged in a grid, but only Home, Reports and Feed do so: Log, More, Pens, Expenses,
+Settings, Backup, Cloud and Privacy are one column up to 1200 px wide, and the page of an
+animal, batch, season, grove or palm is one column beside its list.
 
 **Known limits.**
 

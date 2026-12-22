@@ -1,6 +1,7 @@
 # Products made on the farm, and a desktop layout
 
-Design, 2026-12-22. Approved by the owner 2026-12-22. Nothing here is built.
+Design, 2026-12-22. Approved by the owner 2026-12-22. Part A (item 21)
+is built; Part B (item 22) is not.
 
 Mockup the owner approved: https://claude.ai/artifact/2aG2X1Rv1RqawxDRrtcFWw
 (three phone screens, two desktop screens, sample figures).
