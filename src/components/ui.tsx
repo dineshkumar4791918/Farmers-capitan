@@ -17,6 +17,8 @@ import { dateDisplay, money } from '../lib/format'
 import { FARM_PATHS, farmTabPath, rememberFarmTab, subscribeFarmTab, type FarmHalf } from '../lib/farmTab'
 import type { Keeps } from '../db/types'
 import { sheetGeometry, type SheetGeometry } from '../lib/viewport'
+import { useEnterSaves } from '../lib/enterSaves'
+import { useIsWide } from '../lib/wide'
 import { Glyph } from './glyphs'
 
 /**
@@ -86,7 +88,7 @@ export function PageHead({
     <div className="page-head">
       <div className="head-title">
         {back && (
-          <button className="back" aria-label="back" onClick={() => nav(-1)}>
+          <button className="back go-back" aria-label="back" onClick={() => nav(-1)}>
             ‹
           </button>
         )}
@@ -408,6 +410,8 @@ export function Money({ v, sign }: { v: number; sign?: boolean }) {
 
 /**
  * A bottom sheet for a quick log of four fields or fewer (item 12: anything bigger is a page).
+ * On a wide screen it is a centred dialog (styles.wide.css): no on-screen keyboard, so none of the
+ * geometry below runs, and Enter in a field saves.
  *
  * Keyboard safety, rewritten in item 14 after the owner opened "Update rate" on an iPhone and got
  * the sheet's handle and title at the top of the screen with the undimmed Home page below them,
@@ -454,6 +458,8 @@ export function Sheet({
 }) {
   const [geo, setGeo] = useState<SheetGeometry | null>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
+  const wide = useIsWide()
+  useEnterSaves('.sheet', open && wide)
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -471,7 +477,7 @@ export function Sheet({
   // the visual viewport and its own shifting of that viewport as a `scroll`, and both change
   // where the bottom of the visible box is, so both are listened for.
   useEffect(() => {
-    if (!open) return
+    if (!open || wide) return
     const vv = window.visualViewport
     const sync = () => setGeo(sheetGeometry(vv, window.innerHeight))
     sync()
@@ -486,12 +492,12 @@ export function Sheet({
       window.removeEventListener('scroll', sync)
       setGeo(null)
     }
-  }, [open])
+  }, [open, wide])
 
   // The keyboard opens a frame or two after the focus, so the scroll waits for the box to settle,
   // and re-reads the geometry at the same time in case the browser reported no event of its own.
   useEffect(() => {
-    if (!open) return
+    if (!open || wide) return
     const el = sheetRef.current
     if (!el) return
     let timer = 0
@@ -509,7 +515,7 @@ export function Sheet({
       el.removeEventListener('focusin', onFocus)
       window.clearTimeout(timer)
     }
-  }, [open])
+  }, [open, wide])
 
   if (!open) return null
   return createPortal(

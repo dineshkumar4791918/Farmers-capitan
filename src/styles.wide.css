@@ -63,7 +63,9 @@
     font-weight: 600;
     color: var(--on-hero-muted);
   }
+  /* The fill alone is all but the column's own colour in the dark theme; the bar is what shows. */
   .sidenav nav a[aria-current='page'] {
+    box-shadow: inset 4px 0 0 var(--accent);
     background: var(--hero-2);
     color: var(--on-hero);
     font-weight: 700;
@@ -152,8 +154,10 @@
   .split-list .linkish[aria-current='true'] {
     background: var(--green-soft);
   }
-  /* The icon tile is the same green, so on the chosen row it takes the card's colour. */
-  .split-list .linkish[aria-current='true'] .tile-icon {
+  /* The icon tile and the good-news pill are the same green, so on the chosen row they take the
+     card's colour. */
+  .split-list .linkish[aria-current='true'] .tile-icon,
+  .split-list .linkish[aria-current='true'] :is(.pill.ok, .pill.info) {
     background: var(--card);
   }
   /* The add button stays with its list instead of floating over the page beside it. */
@@ -167,10 +171,76 @@
     padding-bottom: var(--sp-4);
   }
   /* The list is the way back. */
-  .split-detail [aria-label='back'] {
+  .split-detail .go-back {
     display: none;
   }
   .split-detail .detail-hero > .row.between {
     justify-content: flex-end;
+  }
+
+  /* A sheet is a dialog: centred, rounded all round, and no handle to drag it by. */
+  .sheet-back {
+    align-items: center;
+    justify-content: center;
+    padding: var(--sp-5);
+  }
+  .sheet {
+    --sheet-safe: 0px;
+    max-width: 560px;
+    max-height: 100%;
+    padding-top: var(--sp-4);
+    border-radius: var(--r-sheet);
+  }
+  .sheet .handle {
+    display: none;
+  }
+
+  /* No tab bar to stand above, and the toast is centred on the content, not under the column. */
+  .fab {
+    bottom: var(--sp-4);
+  }
+  .toast {
+    bottom: var(--sp-5);
+  }
+  body:has(.sidenav) .toast {
+    left: calc(50% + 120px);
+  }
+
+  /* Keyboard focus. Green rather than the accent, which is lost on the light paper; the accent on
+     the dark column. Fields and segment labels draw their own in styles.css. */
+  :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: 2px;
+  }
+  /* Rows and chips sit in boxes that clip: the outline goes inside them. */
+  :is(.linkish, .chip, .head-actions button, .seg button):focus-visible {
+    outline-offset: -2px;
+  }
+  .sidenav a:focus-visible {
+    outline-color: var(--accent);
+  }
+
+  @media (hover: hover) {
+    .list li.clickable:not(:has(> .linkish)):hover,
+    .list li.clickable > .linkish:not([aria-current='true']):hover,
+    .timeline li.clickable:hover,
+    .card.clickable:hover {
+      background: var(--hair);
+    }
+    :is(.btn, .icon-btn, .chip, .stepper button, .choice-tiles label, .seg-choice label):not(:disabled):hover {
+      border-color: var(--muted-2);
+    }
+    .fab:hover {
+      box-shadow: 0 0 0 3px var(--line);
+    }
+    .seg button:not(.on):hover,
+    .page-head .back:hover {
+      color: var(--ink);
+      background: var(--card);
+    }
+    .sidenav nav a:hover {
+      background: var(--hero-2);
+      color: var(--on-hero);
+    }
   }
 }

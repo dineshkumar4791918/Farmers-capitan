@@ -300,3 +300,13 @@ test('on wide a crash in the detail leaves the list, and another row recovers fr
   expect(within(app.detail()).getByRole('heading', { level: 1 })).toHaveTextContent('G-2')
   log.mockRestore()
 })
+
+test.each([
+  [true, 1],
+  [false, 0],
+])('Enter in a field of a full-screen form presses Save (wide: %s)', async (wide, errors) => {
+  open('/animals/new', HERD, wide)
+  await userEvent.type(screen.getByLabelText(/^Tag/), '{Enter}')
+  // An empty tag is refused, so the refusal is the sign that Save was pressed.
+  expect(document.querySelectorAll('.field .err')).toHaveLength(errors)
+})

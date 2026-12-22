@@ -137,7 +137,7 @@ export default function ExpenseForm({ s }: PageProps) {
           <button className="btn" onClick={close}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" disabled={busy || !valid} onClick={save}>
+          <button className="btn primary" data-enter disabled={busy || !valid} onClick={save}>
             {t('common.save')}
           </button>
         </div>

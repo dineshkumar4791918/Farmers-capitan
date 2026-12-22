@@ -295,7 +295,7 @@ export default function CropTypeForm({ s }: PageProps) {
           <button className="btn" onClick={close}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" disabled={busy || !name.trim() || !unit.trim()} onClick={save}>
+          <button className="btn primary" data-enter disabled={busy || !name.trim() || !unit.trim()} onClick={save}>
             {t('common.save')}
           </button>
         </div>

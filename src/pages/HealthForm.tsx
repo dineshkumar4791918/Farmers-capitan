@@ -57,7 +57,7 @@ export default function HealthForm({ s }: PageProps) {
           <button className="btn" onClick={close}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" disabled={form.busy || !form.canSave} onClick={form.save}>
+          <button className="btn primary" data-enter disabled={form.busy || !form.canSave} onClick={form.save}>
             {t('common.save')}
           </button>
         </div>

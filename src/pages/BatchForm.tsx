@@ -132,7 +132,7 @@ export default function BatchForm({ s }: PageProps) {
           <button className="btn" onClick={() => nav(-1)}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" onClick={save}>
+          <button className="btn primary" data-enter onClick={save}>
             {t('common.save')}
           </button>
         </div>

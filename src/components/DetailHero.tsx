@@ -39,7 +39,7 @@ export function DetailHero({
   return (
     <header className="hero detail-hero">
       <div className="row between" style={{ alignItems: 'flex-start' }}>
-        <button className="icon-btn" aria-label="back" onClick={() => nav(-1)}>
+        <button className="icon-btn go-back" aria-label="back" onClick={() => nav(-1)}>
           <svg
             viewBox="0 0 24 24"
             fill="none"

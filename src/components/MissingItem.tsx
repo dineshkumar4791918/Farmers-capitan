@@ -18,7 +18,7 @@ export function MissingItem() {
           {t('common.gone')}
         </p>
       ) : (
-        <button className="btn ghost" aria-label="back" onClick={() => nav(-1)}>
+        <button className="btn ghost go-back" aria-label="back" onClick={() => nav(-1)}>
           ‹ {t('common.back')}
         </button>
       )}

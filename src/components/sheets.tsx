@@ -71,7 +71,12 @@ export function SheetActions({
         <button className="btn" disabled={busy} onClick={onCancel}>
           {t('common.cancel')}
         </button>
-        <button className={'btn ' + (danger ? 'danger' : 'primary')} disabled={busy || disabled} onClick={onSave}>
+        <button
+          className={'btn ' + (danger ? 'danger' : 'primary')}
+          data-enter={danger ? undefined : true}
+          disabled={busy || disabled}
+          onClick={onSave}
+        >
           {saveLabel ?? t('common.save')}
         </button>
         {extra}

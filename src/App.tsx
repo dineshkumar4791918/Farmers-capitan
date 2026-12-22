@@ -8,6 +8,7 @@ import { TabBar } from './components/ui'
 import { SideNav } from './components/SideNav'
 import { SplitRoute } from './components/SplitRoute'
 import { FARM_PATHS } from './lib/farmTab'
+import { useEnterSaves } from './lib/enterSaves'
 import { useIsWide } from './lib/wide'
 import Welcome from './pages/Welcome'
 import Home from './pages/Home'
@@ -91,6 +92,7 @@ export default function App() {
   const toast = useToast()
   const { t } = useTranslation()
   const wide = useIsWide()
+  useEnterSaves('.form-page', wide)
   // First run only: whether this phone has ever chosen a language. Read from localStorage during
   // the first render, not in an effect, so a returning phone never flashes the chooser.
   const [askLanguage, setAskLanguage] = useState(languageChoicePending)
