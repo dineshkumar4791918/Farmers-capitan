@@ -124,3 +124,22 @@ test('the money file lists what products sold for and what was paid for them, by
     '2026-09-12,product,sold,Paneer,5 kg,1900,',
   ])
 })
+
+test('an animal that lost weight has a negative number for its gain in the file, not a text', async () => {
+  vi.mocked(shareOrDownload).mockClear()
+  const weight = (id: string, date: string, weightKg: number) => ({
+    id,
+    farmId: FARM.id,
+    date,
+    targetType: 'animal' as const,
+    targetId: GOAT.id,
+    weightKg,
+    method: 'scale' as const,
+  })
+  show(false, { weightLogs: [weight('w1', '2026-07-11', 22), weight('w2', '2026-07-21', 20)] })
+  fireEvent.click(screen.getByRole('button', { name: 'Animals and batches' }))
+  await waitFor(() => expect(shareOrDownload).toHaveBeenCalled())
+  const text = await vi.mocked(shareOrDownload).mock.calls[0][0].text()
+  const [head, row] = text.split('\r\n').map((line) => line.split(','))
+  expect(row[head.indexOf('adg_kg')]).toBe('-0.2')
+})

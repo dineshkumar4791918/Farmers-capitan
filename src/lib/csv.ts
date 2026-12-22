@@ -1,8 +1,15 @@
 export type CsvRow = (string | number | undefined | null)[]
 
+/**
+ * A text a spreadsheet would run as a formula: anyone on the farm can type one into a name or a
+ * note. A quote in front keeps it text. A negative figure must reach `toCsv` as a number, or it
+ * is taken for one of these.
+ */
+const FORMULA = /^\s*[=+\-@\t\r]/
+
 function cell(v: string | number | undefined | null): string {
   if (v === undefined || v === null) return ''
-  const s = typeof v === 'number' ? String(v) : v
+  const s = typeof v === 'number' ? String(v) : FORMULA.test(v) ? `'${v}` : v
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 

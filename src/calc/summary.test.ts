@@ -486,7 +486,8 @@ describe('what products do to the farm totals', () => {
     expect(f.productCost).toBe(19000 + 6000)
   })
 
-  it('on a farm that grows its own fodder the products are counted once, the grass in them at what it cost', () => {
+  /** The dairy with an ₹8,000 field that gave 1,000 kg of grass: ₹8 a kilo. */
+  const withField = (over: Partial<Snapshot> = {}) => {
     const co4: CropType = { id: 'co4', farmId, name: 'CO-4', shape: 'fodder', unit: 'kg', feedItemId: 'grass' }
     const s = dairy({
       ...makesPaneer,
@@ -496,6 +497,7 @@ describe('what products do to the farm totals', () => {
       ],
       cropTypes: [co4],
       batches: [chicks('field', { species: 'crop', kind: 'crop', cropTypeId: 'co4', initialCount: 1, penId: 'p1' })],
+      ...over,
     })
     s.outputLogs.push({
       id: 'cut',
@@ -508,17 +510,42 @@ describe('what products do to the farm totals', () => {
       unit: 'kg',
       disposition: 'fed_back',
     })
-    // ₹8,000 of field over 1,000 kg: ₹8 a kilo, and the batch wrapped its paneer in 2 kg of it.
-    const wrapped = {
-      ...batch,
-      inputs: [...batch.inputs!, { id: 'g', kind: 'stock' as const, feedItemId: 'grass', qty: 2 }],
-    }
+    return s
+  }
+  const grass = (qty: number) => ({ id: 'g', kind: 'stock' as const, feedItemId: 'grass', qty })
+
+  it('on a farm that grows its own fodder the products are counted once, and the grass in them stays with its field', () => {
+    const s = withField()
+    // The paneer was wrapped in 2 kg of grass.
+    const wrapped = { ...batch, inputs: [...batch.inputs!, grass(2)] }
     const before = computeFarm({ ...s, productLogs: [] })
     const f = computeFarm({ ...s, productLogs: [wrapped, sale] })
     expect(f.grownPurchases).toHaveLength(1)
     expect(f.productRevenue).toBe(190000)
-    expect(f.productCost).toBe(67000 + 1600)
+    expect(f.productCost).toBe(67000)
     expect(f.totalRevenue).toBe(before.totalRevenue + 190000)
-    expect(f.totalCost).toBe(before.totalCost + 68600)
+    expect(f.totalCost).toBe(before.totalCost + 67000)
+    // What the batch cost still has the grass in it: 40 L of own milk at ₹20, the rest, ₹16 of grass.
+    const book = productBook({ ...s, productLogs: [wrapped, sale] }, { full: { s, f } })
+    expect(book.byId.get('paneer')!.batches[0].cost).toBe(80000 + 67000 + 1600)
+  })
+
+  it('a field whose grass all went into a product costs the farm what the field cost', () => {
+    const pressed = { ...batch, inputs: [grass(1000)], inputCosts: undefined }
+    const f = computeFarm(
+      withField({ animals: [], feedLogs: [], outputLogs: [], products: [paneer], productLogs: [pressed] }),
+    )
+    expect(f.productCost).toBe(0)
+    expect(f.totalCost).toBe(800000)
+    expect(f.totalProfit).toBe(-800000)
+  })
+
+  it('of a feed both bought and grown, only what was paid for the bought part is added', () => {
+    const bought = { id: 'hay', farmId, feedItemId: 'grass', date: '2026-03-10', qty: 1000, totalCost: 400000 }
+    // ₹4,000 bought and ₹8,000 grown over 2,000 kg: ₹6 a kilo, ₹2 of it paid for.
+    const s = withField({ feedPurchases: [bought], productLogs: [{ ...batch, inputs: [grass(100)] }] })
+    const f = computeFarm(s)
+    expect(f.productCost).toBe(20000)
+    expect(productBook(s, { full: { s, f } }).byId.get('paneer')!.batches[0].cost).toBe(60000)
   })
 })

@@ -13,7 +13,7 @@ import type { FeedLog, Product, ProductInput, ProductLog } from '../db/types'
 import type { FullSnapshot, Snapshot } from './snapshot'
 import { computeFarm, type FarmSummary } from './summary'
 import { daysBetween } from './dates'
-import { feedCoster } from './feed'
+import { feedCoster, type FeedCoster } from './feed'
 import { fodderInto } from './fodder'
 import { rawCostOn } from './keeping'
 import { liveProductLogs, ownRawQty } from './productDraw'
@@ -65,12 +65,15 @@ export interface ProductBook {
   cashOut: number
   /** Feed stock used up, which was paid for when it was bought. */
   stockCost: number
+  /** Of `stockCost`, what the farm grew itself: part of a batch's cost, and already in the fodder lot's own. */
+  grownStockCost: number
   /** Money that moved, one per sale and one per batch that was paid for. */
   cashRows: { date: string; revenue: number; cost: number; label: string }[]
 }
 
 type History = { s: FullSnapshot; f: FarmSummary }
-type Price = { ok: true; cost: number } | { ok: false; missing: Missing }
+/** `grown` is the part of a cost that the farm's own fodder lots already carry. */
+type Price = { ok: true; cost: number; grown?: number } | { ok: false; missing: Missing }
 const unpriced = (missing: Missing): Price => ({ ok: false, missing })
 
 /** Below this a quantity is what floating point left behind, not stock. */
@@ -141,14 +144,22 @@ function ownPrice(product: Product, qty: number, date: string, history: () => Hi
 /** Prices a feed stock input the way a feed log of it on that day would be. */
 function stockPricer(s: Snapshot, history: () => History | undefined): (i: ProductInput, date: string) => Price {
   const grown = new Set(fodderInto(s).values())
-  let priced: { coster: ReturnType<typeof feedCoster>; bought: Set<string> } | undefined
+  let priced: { coster: FeedCoster; paidFor: FeedCoster; bought: Set<string> } | undefined
   return (i, date) => {
     if (!i.feedItemId) return unpriced('stockPrice')
     // What the farm grew is priced by what growing it cost, which only the history knows.
     if (grown.has(i.feedItemId) && !history()) return unpriced('history')
     if (!priced) {
-      const purchases = [...s.feedPurchases, ...(grown.size > 0 ? (history()?.f.grownPurchases ?? []) : [])]
-      priced = { coster: feedCoster(s, purchases), bought: new Set(purchases.map((p) => p.feedItemId)) }
+      const cut = grown.size > 0 ? (history()?.f.grownPurchases ?? []) : []
+      const purchases = [...s.feedPurchases, ...cut]
+      const coster = feedCoster(s, purchases)
+      priced = {
+        coster,
+        // The same average with the farm's own cuttings at nothing: what of it was money paid.
+        paidFor:
+          cut.length > 0 ? feedCoster(s, [...s.feedPurchases, ...cut.map((p) => ({ ...p, totalCost: 0 }))]) : coster,
+        bought: new Set(purchases.map((p) => p.feedItemId)),
+      }
     }
     const asFed: FeedLog = {
       id: i.id,
@@ -161,7 +172,8 @@ function stockPricer(s: Snapshot, history: () => History | undefined): (i: Produ
       targetId: '',
     }
     const cost = priced.coster(asFed)
-    return cost > 0 || priced.bought.has(i.feedItemId) ? { ok: true, cost } : unpriced('stockPrice')
+    if (cost <= 0 && !priced.bought.has(i.feedItemId)) return unpriced('stockPrice')
+    return { ok: true, cost, grown: cost - priced.paidFor(asFed) }
   }
 }
 
@@ -191,7 +203,7 @@ export function productBook(
   const history = () => opts.full ?? historyOf(snapshot)
   const stockPrice = stockPricer(s, history)
 
-  const book: ProductBook = { byId: new Map(), revenue: 0, cashOut: 0, stockCost: 0, cashRows: [] }
+  const book: ProductBook = { byId: new Map(), revenue: 0, cashOut: 0, stockCost: 0, grownStockCost: 0, cashRows: [] }
   const running = new Map<string, Running>()
   for (const product of s.products) {
     running.set(product.id, { qty: 0, value: 0, costKnown: true })
@@ -239,7 +251,10 @@ export function productBook(
       if (i.kind === 'own') own += price.cost
       else batch.other += price.cost
       if (i.kind === 'bought' || i.kind === 'cost') paid += price.cost
-      if (i.kind === 'stock') book.stockCost += price.cost
+      if (i.kind === 'stock') {
+        book.stockCost += price.cost
+        book.grownStockCost += price.grown ?? 0
+      }
     }
     if (paid > 0) {
       book.cashOut += paid

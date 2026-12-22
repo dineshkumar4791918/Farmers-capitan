@@ -171,4 +171,31 @@ describe('csv', () => {
     expect(out).toContain('1,"two\nlines"')
     expect(out.trim().endsWith(',')).toBe(true)
   })
+
+  const lineOf = (v: string | number) =>
+    toCsv(['a'], [[v]])
+      .split('\r\n')
+      .slice(1, -1)
+      .join('\r\n')
+
+  it.each([
+    ['=1+1', "'=1+1"],
+    ['+91 98', "'+91 98"],
+    ['-1+2', "'-1+2"],
+    ['@SUM(A1)', "'@SUM(A1)"],
+    ['\tx', "'\tx"],
+    ['\rx', `"'\rx"`],
+    ['  =1+1', "'  =1+1"],
+    ['=HYPERLINK("x","y")', `"'=HYPERLINK(""x"",""y"")"`],
+  ])('a text a spreadsheet would run as a formula is kept as text: %j', (text, cell) => {
+    expect(lineOf(text)).toBe(cell)
+  })
+
+  it('leaves numbers and ordinary text alone', () => {
+    expect(lineOf(-12.5)).toBe('-12.5')
+    expect(lineOf(3)).toBe('3')
+    expect(lineOf('Goat-1 = best @ home')).toBe('Goat-1 = best @ home')
+    expect(lineOf('2026-03-15')).toBe('2026-03-15')
+    expect(lineOf('பனீர்')).toBe('பனீர்')
+  })
 })

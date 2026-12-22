@@ -73,9 +73,10 @@ export interface FarmSummary {
   /** What the farm's products sold for (item 22). In `totalRevenue`, and in no target's revenue. */
   productRevenue: number
   /**
-   * What making products added: bought and plain-cost inputs, and feed stock used up. In
-   * `totalCost`. The farm's own milk or harvest is not in it, because the animals and the crops
-   * already carry what that cost; nor is an input whose amount nobody entered.
+   * What making products added: bought and plain-cost inputs, and bought feed stock used up. In
+   * `totalCost`. The farm's own milk, harvest and home-grown fodder are not in it, because the
+   * animals and the crop lots already carry what those cost; nor is an input whose amount nobody
+   * entered.
    */
   productCost: number
   unallocatedFeedCost: number
@@ -242,7 +243,7 @@ function addProducts(s: Snapshot, f: FarmSummary): FarmSummary {
   if (s.productLogs.length === 0) return f
   const book = productBook(s, { full: { s, f } })
   f.productRevenue = book.revenue
-  f.productCost = book.cashOut + book.stockCost
+  f.productCost = book.cashOut + book.stockCost - book.grownStockCost
   f.totalRevenue += f.productRevenue
   f.totalCost += f.productCost
   f.totalProfit = f.totalRevenue - f.totalCost
