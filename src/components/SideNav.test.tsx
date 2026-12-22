@@ -38,6 +38,7 @@ test('an owner sees every screen once', () => {
     '/more/backup',
     '/more/cloud',
     '/more/privacy',
+    '/more',
   ])
   expect(labels.slice(0, 3)).toEqual(['Home', 'Animals', 'Feed'])
   expect(new Set(labels).size).toBe(labels.length)
@@ -76,4 +77,15 @@ test.each<[Keeps, string, string]>([
 
 test('the farm entry is not current elsewhere', () => {
   expect(show('both', '/feed').current).toEqual(['Feed'])
+})
+
+test.each<Keeps>(['animals', 'crops', 'both'])('a farm of %s ends the list with More', (keeps) => {
+  const { hrefs, labels, current } = show(keeps, '/more')
+  expect(hrefs.at(-1)).toBe('/more')
+  expect(labels.at(-1)).toBe('More')
+  expect(current).toEqual(['More'])
+})
+
+test('More is not current on a screen behind it that has its own entry', () => {
+  expect(show('animals', '/more/pens').current).toEqual(['Pens'])
 })

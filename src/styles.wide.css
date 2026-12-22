@@ -47,6 +47,12 @@
     flex-direction: column;
     gap: var(--sp-1);
   }
+  .sidenav nav hr {
+    width: 100%;
+    margin: var(--sp-2) 0;
+    border: 0;
+    border-top: 1px solid var(--hero-line);
+  }
   .sidenav nav a {
     display: flex;
     align-items: center;

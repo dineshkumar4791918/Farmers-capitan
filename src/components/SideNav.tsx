@@ -37,6 +37,7 @@ export function SideNav({ s }: { s: WindowedSnapshot }) {
   const isOwner = useIsOwner()
   // Redraws when the remembered half changes, so the Farm entry's link is never stale.
   useSyncExternalStore(subscribeFarmTab, farmTabPath)
+  const moreTab = tabsFor(s.farm.keeps).find((tab) => tab.key === 'more')!
   return (
     <aside className="sidenav">
       <div>
@@ -69,6 +70,13 @@ export function SideNav({ s }: { s: WindowedSnapshot }) {
             </NavLink>
           )
         })}
+        {/* What More holds besides its screens (feedback, the guide, the version) has no entry of
+            its own, so More itself stays reachable. `end`: its screens above mark themselves. */}
+        <hr />
+        <NavLink to={moreTab.to} title={t('tabs.more')} end>
+          <i aria-hidden="true">{moreTab.icon}</i>
+          <span className="u-1line">{t('tabs.more')}</span>
+        </NavLink>
       </nav>
     </aside>
   )
