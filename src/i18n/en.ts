@@ -40,6 +40,7 @@ export const en = {
     required: 'Required',
     confirm: 'Are you sure?',
     empty: 'Nothing here yet.',
+    gone: 'This is no longer here.',
     close: 'Close',
     remove: 'Remove',
     addPhoto: 'Add photo',

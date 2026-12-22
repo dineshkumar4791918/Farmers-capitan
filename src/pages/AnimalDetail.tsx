@@ -5,6 +5,7 @@ import type { PageProps } from '../App'
 import type { FullSnapshot, Snapshot } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
+import { MissingItem } from '../components/MissingItem'
 import {
   ChoiceField,
   CostBar,
@@ -61,14 +62,7 @@ function AnimalDetailBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const sellSignals = useSellSignals(s, f)
   const isOwner = useIsOwner()
   const photo = useObjectUrl(a?.photo)
-  if (!a || !sum)
-    return (
-      <div className="page">
-        <button className="btn ghost" aria-label="back" onClick={() => nav(-1)}>
-          ‹ {t('common.back')}
-        </button>
-      </div>
-    )
+  if (!a || !sum) return <MissingItem />
   // Dev-only crash switch for checking the error boundary (item 10); compiled out of production builds.
   if (import.meta.env.DEV && new URLSearchParams(loc.search).get('crash') === '1')
     throw new Error(`Crash test on ${a.tagNo} at ${s.farm.name}`)

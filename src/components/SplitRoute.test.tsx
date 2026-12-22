@@ -82,6 +82,8 @@ function open(at: string, over: Partial<Snapshot>, wide = true) {
     path: () => router.state.location.pathname,
     list: () => pane('list'),
     detail: () => pane('detail'),
+    /** Whether the stylesheet draws the split as one column: nothing open, and the empty card in the list. */
+    folded: () => container.querySelector('.split[data-nothing-open]:has(.split-list .empty-card)') !== null,
     row: (name: string) => within(pane('list')).getByRole('button', { name: new RegExp(name) }),
     current: () =>
       [...container.querySelectorAll('[aria-current="true"]')].map((el) => el.querySelector('.title')?.textContent),
@@ -176,6 +178,7 @@ test('on wide an empty farm stays on the index and shows the empty card', () => 
   const app = open('/animals', {})
   expect(app.path()).toBe('/animals')
   expect(within(app.list()).getByRole('heading', { name: 'No animals yet' })).toBeInTheDocument()
+  expect(app.folded()).toBe(true)
 })
 
 test('on wide a detail that no longer exists leaves the list showing', () => {
@@ -183,6 +186,18 @@ test('on wide a detail that no longer exists leaves the list showing', () => {
   expect(app.path()).toBe('/animals/gone')
   expect(app.row('G-1')).toBeInTheDocument()
   expect(app.current()).toEqual([])
+  expect(within(app.detail()).getByText('This is no longer here.')).toBeInTheDocument()
+  expect(app.folded()).toBe(false)
+})
+
+test.each(['/batches/gone', '/crops/gone', '/palms/gone'])('on wide %s says it is gone', async (at) => {
+  open(at, HERD)
+  expect(await screen.findByText('This is no longer here.')).toBeInTheDocument()
+})
+
+test('on a phone an item that is gone is the way back and nothing else', () => {
+  open('/animals/gone', HERD, false)
+  expect(screen.getByRole('main')).toHaveTextContent(/^‹ Back$/)
 })
 
 test('on wide a filter that hides the open animal leaves it open', async () => {
@@ -192,13 +207,42 @@ test('on wide a filter that hides the open animal leaves it open', async () => {
   expect(app.current()).toEqual([])
 })
 
-test('on wide the sort survives opening the first row and choosing another', async () => {
-  const app = open('/animals?sort=value', HERD)
+test('on wide a search that matches nothing keeps the open animal beside it', async () => {
+  const app = open('/animals/a1', HERD)
+  await userEvent.type(within(app.list()).getByPlaceholderText('Search'), 'zzz')
+  expect(app.list().querySelector('.empty-card')).not.toBeNull()
+  expect(app.folded()).toBe(false)
+})
+
+test('on wide the sort and the search survive every way from one animal to another', async () => {
+  const kid = { ...goat('a3', 'G-3'), motherId: 'a1' }
+  const app = open('/animals?sort=value', { animals: [...HERD.animals, kid] })
+  const sort = () => app.list().querySelectorAll('.chips')[1].querySelector('.on')?.textContent
   await waitFor(() => expect(app.path()).toBe('/animals/a1'))
-  expect(app.router.state.location.search).toBe('?sort=value')
+  expect(sort()).toBe('Value on hand')
+  await userEvent.type(within(app.list()).getByPlaceholderText('Search'), 'G')
+
+  await userEvent.click(within(app.detail()).getByRole('button', { name: /G-3/ }))
+  expect(app.path()).toBe('/animals/a3')
+  expect(sort()).toBe('Value on hand')
+
+  await userEvent.click(within(app.list()).getByRole('button', { name: 'Verdict' }))
+  expect(sort()).toBe('Verdict')
+  await userEvent.click(within(app.detail()).getByRole('link', { name: 'G-1' }))
+  expect(app.path()).toBe('/animals/a1')
+  expect(sort()).toBe('Verdict')
+
   await userEvent.click(app.row('G-2'))
-  expect(app.path()).toBe('/animals/a2')
-  expect(app.router.state.location.search).toBe('?sort=value')
+  await act(() => app.router.navigate(-1))
+  expect(app.path()).toBe('/animals/a1')
+  expect(sort()).toBe('Verdict')
+  expect(within(app.list()).getByPlaceholderText('Search')).toHaveValue('G')
+})
+
+test('on a phone the sort lives in the address', async () => {
+  const app = open('/animals', HERD, false)
+  await userEvent.click(screen.getByRole('button', { name: 'Verdict' }))
+  expect(app.router.state.location.search).toBe('?sort=verdict')
 })
 
 test('on wide Batches lists batches beside the open animal, and the index then opens the first batch', async () => {

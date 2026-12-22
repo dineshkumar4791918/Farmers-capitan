@@ -92,6 +92,17 @@
     max-width: 1200px;
     margin: 0 auto;
   }
+  /* Nothing to open: one column. The card is asked for too, so the moment before the first row
+     opens, or while the farm loads, does not draw the list wide and then narrow. */
+  .shell-main > .split[data-nothing-open]:has(.split-list .empty-card) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .split[data-nothing-open]:has(.split-list .empty-card) > .split-list {
+    border-right: 0;
+  }
+  .split[data-nothing-open]:has(.split-list .empty-card) > .split-detail {
+    display: none;
+  }
   .split-list,
   .split-detail {
     min-width: 0;

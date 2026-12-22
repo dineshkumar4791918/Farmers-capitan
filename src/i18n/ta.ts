@@ -44,6 +44,8 @@ export const ta: Translation = {
     required: 'தேவை',
     confirm: 'உறுதியா?',
     empty: 'இன்னும் எதுவும் இல்லை.',
+    // An item's page on a wide screen when the item was deleted (item 21). Native review pending.
+    gone: 'இது இப்போது இங்கே இல்லை.',
     close: 'மூடு',
     remove: 'நீக்கு',
     addPhoto: 'புகைப்படம் சேர்',

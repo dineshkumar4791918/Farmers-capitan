@@ -56,8 +56,16 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const [showExited, setShowExited] = useState(false)
   const [q, setQ] = useState('')
   const [params, setParams] = useSearchParams()
-  const sort: SortKey = params.get('sort') === 'verdict' ? 'verdict' : params.get('sort') === 'value' ? 'value' : 'name'
-  const setSort = (k: SortKey) => setParams(k === 'name' ? {} : { sort: k }, { replace: true })
+  // The sort is in the list's own address, so Back from an animal's page finds it there on a phone.
+  // Beside an open item (wide only) the address is the item's, so the list keeps the sort itself.
+  const besideItem = modeAt(pathname) !== undefined
+  const asked: SortKey =
+    params.get('sort') === 'verdict' ? 'verdict' : params.get('sort') === 'value' ? 'value' : 'name'
+  const [kept, setKept] = useState(asked)
+  if (!besideItem && kept !== asked) setKept(asked)
+  const sort = besideItem ? kept : asked
+  const setSort = (k: SortKey) =>
+    besideItem ? setKept(k) : setParams(k === 'name' ? {} : { sort: k }, { replace: true })
   const signals = useSellSignals(s, f)
   const isOwner = useIsOwner()
   // A worker's rows say who added the animal where the owner's say what it earned (docs/REDESIGN.md).
@@ -102,9 +110,7 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
     [s.breedings],
   )
 
-  // The sort lives in the address, so opening a row beside the list has to carry it.
-  const rowTo = (id: string) => rowPath(mode, id) + (sort === 'name' ? '' : `?sort=${sort}`)
-  useOpenFirst('/animals', rows.length > 0 ? rowTo(rows[0].row.id) : undefined)
+  useOpenFirst('/animals', rows.length > 0 ? rowPath(mode, rows[0].row.id) : undefined)
 
   const penName = (id?: string) => s.pens.find((p) => p.id === id)?.name
   // At 360 px the four meta values do not all fit on one line, so the row shortens rather than
@@ -234,7 +240,7 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
           <ul className="list">
             {rows.map(({ row, sum, sig }) => (
               <li key={row.id} className="clickable">
-                <RowBody current={pathname === rowPath(mode, row.id)} onClick={() => nav(rowTo(row.id))}>
+                <RowBody current={pathname === rowPath(mode, row.id)} onClick={() => nav(rowPath(mode, row.id))}>
                   <Avatar photo={'photo' in row ? row.photo : undefined} species={row.species} done={!sum.active} />
                   <div className="grow">
                     <div className="title">

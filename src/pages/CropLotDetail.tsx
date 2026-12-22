@@ -5,6 +5,7 @@ import type { PageProps } from '../App'
 import type { FullSnapshot } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
+import { MissingItem } from '../components/MissingItem'
 import { CostBar, Money, Pill, Tile } from '../components/ui'
 import { Timeline } from '../components/Timeline'
 import { BatchEventSheet } from '../components/BatchEventSheet'
@@ -46,14 +47,7 @@ function CropLotBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   const [sheet, setSheet] = useState<'harvest' | 'lost' | 'added' | 'plot' | null>(
     params.get('do') === 'harvest' ? 'harvest' : null,
   )
-  if (!lot || !sum)
-    return (
-      <div className="page">
-        <button className="btn ghost" aria-label="back" onClick={() => nav(-1)}>
-          ‹ {t('common.back')}
-        </button>
-      </div>
-    )
+  if (!lot || !sum) return <MissingItem />
   const c = cropSeason(s, lot, sum)
   const fodder = isFodderType(c.type)
   const unit = unitLabel(t, c.unit)
