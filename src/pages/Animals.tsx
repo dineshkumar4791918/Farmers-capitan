@@ -8,7 +8,7 @@ import type { FullSnapshot } from '../calc/snapshot'
 import type { FarmSummary } from '../calc/summary'
 import { FullPage } from '../components/FullPage'
 import type { AnimalStatus, Species } from '../db/types'
-import { Chips, Money, PageHead, RowBody, Seg } from '../components/ui'
+import { Chips, FarmSwitch, Money, PageHead, RowBody, Seg } from '../components/ui'
 import { targetKey } from '../calc/snapshot'
 import { flocks } from '../calc/crop'
 import { isTree } from '../db/types'
@@ -93,6 +93,7 @@ function AnimalsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   return (
     <div className="page stack">
       <PageHead title={t('animals.title')} />
+      {s.farm.keeps === 'both' && <FarmSwitch on="animals" />}
       <OwnerNote farm={s.farm} />
       <Seg
         value={mode}

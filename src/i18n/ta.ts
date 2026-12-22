@@ -7,6 +7,8 @@ export const ta: Translation = {
     inputs: 'இடுபொருட்கள்',
     home: 'முகப்பு',
     animals: 'கால்நடை',
+    // The one tab of a farm that keeps both (item 21). Native review pending.
+    farm: 'பண்ணை',
     log: 'பதிவு',
     feed: 'தீவனம்',
     more: 'மேலும்',

@@ -198,13 +198,19 @@ test('the same season reads in Tamil', async ({ page }) => {
   await noHorizontalOverflow(page)
 })
 
-test('a farm that keeps both gets a tab for each and shares the rest', async ({ page }) => {
+test('a farm that keeps both gets one Farm tab and shares the rest', async ({ page }) => {
   await setupFarm(page, 'Mixed farm', { keeps: 'both' })
   // Log stays in the middle, the raised button of the redesign (docs/REDESIGN.md).
-  await expect(page.locator('.tabbar a')).toHaveText(['Home', 'Animals', 'Log', 'Crops', 'More'])
-  // Feed gives up its tab and is one tap away under More.
+  await expect(page.locator('.tabbar a')).toHaveText(['Home', 'Farm', 'Log', 'Feed', 'More'])
+  // One tab for the farm: it opens Animals, and a switch at the top goes across to Crops.
+  await page.locator('.tabbar a', { hasText: 'Farm' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Animals' })).toBeVisible()
+  const farmSwitch = page.locator('.farm-switch')
+  await expect(farmSwitch.getByRole('tab')).toHaveText(['Animals', 'Crops'])
+  await farmSwitch.getByRole('tab', { name: 'Crops' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Crops' })).toBeVisible()
+  await expect(page.locator('.tabbar a.on')).toHaveText('Farm')
   await page.goto('/more')
-  await expect(page.getByRole('link', { name: /Feed stock/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /Pens and plots/ })).toBeVisible()
   // The one screen holds both kinds, and says which each row is.
   await addPlot(page, 'North field', '2')

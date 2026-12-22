@@ -8,7 +8,7 @@ import { FullPage } from '../components/FullPage'
 import { cropSeasons, cropTypeName, type CropSeason } from '../calc/crop'
 import { standingYears } from '../calc/standing'
 import { unitLabel } from '../lib/units'
-import { Money, PageHead, Pill, RowBody } from '../components/ui'
+import { FarmSwitch, Money, PageHead, Pill, RowBody } from '../components/ui'
 import { num } from '../lib/format'
 import { useIsOwner } from '../sync/role'
 import { CropIcon } from '../components/SpeciesIcon'
@@ -79,6 +79,7 @@ function CropsBody({ s, f }: { s: FullSnapshot; f: FarmSummary }) {
   return (
     <div className="page stack">
       <PageHead title={t('crops.title')} />
+      {s.farm.keeps === 'both' && <FarmSwitch on="crops" />}
       <OwnerNote farm={s.farm} />
       {seasons.length + standing.length > 0 && (
         <div className="chips">

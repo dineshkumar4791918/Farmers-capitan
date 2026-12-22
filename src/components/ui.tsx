@@ -10,9 +10,10 @@ import {
   type InputHTMLAttributes,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { dateDisplay, money } from '../lib/format'
+import { farmTabPath, rememberFarmTab, type FarmHalf } from '../lib/farmTab'
 import type { Keeps } from '../db/types'
 import { sheetGeometry, type SheetGeometry } from '../lib/viewport'
 import { Glyph } from './glyphs'
@@ -330,6 +331,29 @@ export function Seg<T extends string>({
   )
 }
 
+/**
+ * The two halves of the Farm tab (item 21): Animals and Crops, at the top of both screens on a
+ * farm that keeps both.
+ */
+export function FarmSwitch({ on }: { on: FarmHalf }) {
+  const { t } = useTranslation()
+  const nav = useNavigate()
+  return (
+    <Seg
+      className="farm-switch"
+      value={on}
+      onChange={(half) => {
+        rememberFarmTab(half)
+        nav(`/${half}`)
+      }}
+      options={[
+        { value: 'animals', label: t('tabs.animals') },
+        { value: 'crops', label: t('tabs.crops') },
+      ]}
+    />
+  )
+}
+
 export function Chips<T extends string>({
   value,
   onChange,
@@ -544,7 +568,7 @@ export function Pill({ tone, children }: { tone: 'ok' | 'warn' | 'bad' | 'dim'; 
   return <span className={'pill ' + tone}>{children}</span>
 }
 
-/* Lucide-style tab glyphs (docs/REDESIGN.md): house, paw-print, wheat, a plus, an ellipsis. */
+/* Lucide-style tab glyphs (docs/REDESIGN.md): house, barn, paw-print, wheat, a plus, an ellipsis. */
 const icons = {
   home: (
     <svg
@@ -557,6 +581,20 @@ const icons = {
     >
       <path d="M3 10.5 12 3l9 7.5" />
       <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+    </svg>
+  ),
+  farm: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 21V10l3-5 6-2 6 2 3 5v11z" />
+      <path d="M8 21v-8h8v8" />
+      <path d="m8 13 8 8M16 13l-8 8" />
     </svg>
   ),
   animals: (
@@ -638,21 +676,25 @@ const icons = {
  *
  * A farm of goats is the app as it was. A farm of only crops has no herd and no feed session,
  * so Animals becomes Crops and Feed becomes Inputs — the same two screens, named for what is on
- * them. A farm that keeps both needs a place for each, and five slots is five slots: the daily
- * work is on Log either way, so Feed gives up its tab and stays one tap away under More, where
- * the rest of the stock-keeping already lives.
+ * them. A farm that keeps both has one Farm tab for the two, with FarmSwitch at the top of each
+ * screen, which leaves Feed its slot (item 21).
  */
 export function tabsFor(keeps: Keeps | undefined): { to: string; key: keyof typeof icons }[] {
   const home = { to: '/', key: 'home' as const }
   const log = { to: '/log', key: 'log' as const }
   const more = { to: '/more', key: 'more' as const }
   if (keeps === 'crops') return [home, { to: '/crops', key: 'crops' }, log, { to: '/feed', key: 'inputs' }, more]
-  if (keeps === 'both') return [home, { to: '/animals', key: 'animals' }, log, { to: '/crops', key: 'crops' }, more]
+  if (keeps === 'both') return [home, { to: farmTabPath(), key: 'farm' }, log, { to: '/feed', key: 'feed' }, more]
   return [home, { to: '/animals', key: 'animals' }, log, { to: '/feed', key: 'feed' }, more]
 }
 
+/** The screens the Farm tab stands for: it is one tab over two lists and everything under them. */
+const FARM_PATHS = ['/animals', '/batches', '/crops', '/palms']
+
 export function TabBar({ keeps }: { keeps?: Keeps }) {
   const { t } = useTranslation()
+  const { pathname } = useLocation()
+  const onFarm = FARM_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'))
   return (
     <nav className="tabbar">
       {tabsFor(keeps).map((tab) => (
@@ -660,7 +702,9 @@ export function TabBar({ keeps }: { keeps?: Keeps }) {
           key={tab.key}
           to={tab.to}
           end={tab.to === '/'}
-          className={({ isActive }) => (tab.key === 'log' ? 'centre' : '') + (isActive ? ' on' : '')}
+          className={({ isActive }) =>
+            (tab.key === 'log' ? 'centre' : '') + (isActive || (tab.key === 'farm' && onFarm) ? ' on' : '')
+          }
         >
           {tab.key === 'log' ? <i aria-hidden="true">{icons.log}</i> : icons[tab.key]}
           <span>{t(`tabs.${tab.key}`)}</span>

@@ -1,6 +1,15 @@
 export const en = {
   app: { name: 'Farmers Captain' },
-  tabs: { crops: 'Crops', inputs: 'Inputs', home: 'Home', animals: 'Animals', log: 'Log', feed: 'Feed', more: 'More' },
+  tabs: {
+    crops: 'Crops',
+    inputs: 'Inputs',
+    home: 'Home',
+    animals: 'Animals',
+    farm: 'Farm',
+    log: 'Log',
+    feed: 'Feed',
+    more: 'More',
+  },
   common: {
     loading: 'Loading…',
     on: 'On',

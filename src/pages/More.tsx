@@ -121,8 +121,8 @@ export default function More({ s }: PageProps) {
   const crops = keepsCrops(s.farm)
   const items = [
     { to: '/more/reports', label: t('reports.title'), sub: '', ownerOnly: true, icon: glyph.chart },
-    // Feed gives up its tab on a farm that keeps both (src/components/ui.tsx tabsFor), so it is
-    // here instead: stock-keeping, beside the rest of it.
+    // On a farm that keeps both, Feed is listed here with the rest of the stock-keeping as well
+    // as on its tab.
     ...(animals && crops
       ? [{ to: '/feed', label: t('feed.title'), sub: `${s.feedItems.length}`, icon: glyph.wheat }]
       : []),
