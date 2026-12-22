@@ -284,6 +284,7 @@ test('on wide a farm with no crops stays on the index', async () => {
   const app = open('/crops', { farm: { ...FARM, keeps: 'crops' } })
   expect(await screen.findByRole('heading', { name: 'Crops' })).toBeInTheDocument()
   expect(app.path()).toBe('/crops')
+  expect(app.folded()).toBe(true)
 })
 
 test('on wide a form is a page of its own', () => {
