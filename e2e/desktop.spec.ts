@@ -6,7 +6,7 @@
 // scroll as well. Pages load lazily: every visit waits for something the page itself draws.
 
 import { test, expect, asWorker, chooseLanguage, dismissWalkthrough, field, noHorizontalOverflow } from './helpers'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { SELECTORS, wrapProbe, type Finding } from './wrap-probe'
 
 type Lang = 'en' | 'ta'
@@ -24,6 +24,8 @@ const DETAIL_PROBE = wrapProbe([
   ...SELECTORS.map(([kind, sel]): [string, string] => [kind, sel === '.btn' ? '.btn:not(.action-grid .btn)' : sel]),
   ['action label', '.action-grid .btn > .u-1line'],
 ])
+
+const PAPER = { light: 'rgb(241, 244, 236)', dark: 'rgb(11, 26, 17)' }
 
 const DEMO_BUTTON = { en: 'Try with a demo farm', ta: 'மாதிரி பண்ணையுடன் முயற்சி' }
 
@@ -88,6 +90,8 @@ for (const lang of ['en', 'ta'] as const) {
       test('side navigation, split, columns, tables and dialog', async ({ page }) => {
         test.slow() // two widths × six routes and a dialog in one test
         await demoFarm(page, lang)
+        // --bg of the theme (src/styles.tokens.css): the variants really are two themes.
+        await expect(page.locator('body')).toHaveCSS('background-color', PAPER[colorScheme])
 
         for (const width of WIDTHS) {
           await page.setViewportSize({ width, height: 900 })
@@ -147,6 +151,44 @@ for (const lang of ['en', 'ta'] as const) {
     }
   })
 }
+
+/** The border colour of an element, with the mouse away from it and then over it. */
+async function borderColours(page: Page, target: Locator): Promise<{ away: string; over: string }> {
+  await expect(target).toBeVisible()
+  const colour = () => target.evaluate((el) => getComputedStyle(el).borderTopColor)
+  await page.mouse.move(0, 0)
+  const away = await colour()
+  await target.hover()
+  expect(await target.evaluate((el) => el.matches(':hover'))).toBe(true)
+  return { away, over: await colour() }
+}
+
+test('the mouse greys the border of a plain control, never of a chosen or coloured one', async ({ page }) => {
+  await demoFarm(page)
+  const keeps = async (what: string, target: Locator) => {
+    const { away, over } = await borderColours(page, target)
+    expect(over, `${what} keeps its border`).toBe(away)
+  }
+  await keeps('a ghost button', page.locator('.shell-main .btn.ghost').first())
+  await visit(page, '/animals/new')
+  await keeps('the chosen tile', page.locator('.choice-tiles label:has(input:checked)').first())
+  await keeps('Save', page.locator('.form-bar .btn.primary'))
+  const plain = await borderColours(page, page.locator('.choice-tiles label:not(:has(input:checked))').first())
+  expect(plain.over).not.toBe(plain.away)
+  await visit(page, '/more/reports')
+  await keeps('the chosen chip', page.locator('.chip.on'))
+})
+
+test('Enter saves the feed form on the Log page', async ({ page }) => {
+  await demoFarm(page)
+  await visit(page, '/log')
+  await page.locator('.list li', { hasText: 'G-02' }).click()
+  const quantity = field(page, 'Quantity')
+  await quantity.fill('2')
+  await quantity.press('Enter')
+  await expect(page.locator('.toast')).toBeVisible()
+  await expect(quantity).toHaveCount(0)
+})
 
 test('a window resized across 900 keeps the open sheet and what was typed', async ({ page }) => {
   await demoFarm(page)

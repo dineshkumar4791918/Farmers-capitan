@@ -38,7 +38,7 @@ Chromium of a different build than `@playwright/test` expects, point `PW_CHROMIU
 | `on-track.spec.ts`         | 1    | batch verdict tiles against the Cobb 500 curve, Home line                                     |
 | `report-problem.spec.ts`   | 10   | More row, empty report sheet, mailto subject, Copy, crash switch inert in production          |
 | `install-privacy.spec.ts`  | 10   | iOS Add to Home Screen hint, Android Install button, Privacy facts in en and ta               |
-| `desktop.spec.ts`          | 21   | wide layout in en and ta, light and dark; 900 px detail pages, resize, worker, narrow again   |
+| `desktop.spec.ts`          | 21   | wide layout in en and ta, light and dark; 900 px detail pages, hover, Enter, resize, worker   |
 | `crash.spec.ts` (dev)      | 10   | boundary, tab bar, redacted report, Go Home with data intact, Tamil                           |
 
 Every test also fails on any console error or uncaught page error (the crash spec allows the

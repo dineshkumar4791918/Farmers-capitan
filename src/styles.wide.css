@@ -226,7 +226,10 @@
   }
   /* With a round, it has the left three fifths, and the other column is never narrower than a
      phone's cards, which the banners and the Tamil rows are drawn for. It spans down into the one flexible row, so its
-     height is taken there and does not spread apart the cards beside it. */
+     height is taken there and does not spread apart the cards beside it. The 24 must exceed the
+     four rows of the full-width parts plus every card that can be in the right column (Home's
+     direct children, about a dozen today). Past it a card lands in the flexible row, or in a row
+     the round does not span, and the round's height pushes the cards beside it apart again. */
   .home-page:has(> .round-card) {
     grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
     grid-template-rows: repeat(24, auto) 1fr;
@@ -353,7 +356,7 @@
     outline-offset: 2px;
   }
   /* Rows and chips sit in boxes that clip: the outline goes inside them. */
-  :is(.linkish, .chip, .head-actions button, .seg button):focus-visible {
+  :is(.linkish, .chip, .head-actions button, .seg button, .report-table):focus-visible {
     outline-offset: -2px;
   }
   .sidenav a:focus-visible {
@@ -367,9 +370,18 @@
     .card.clickable:hover {
       background: var(--hair);
     }
-    :is(.btn, .icon-btn, .chip, .stepper button, .choice-tiles label, .seg-choice label):not(:disabled):hover {
+    /* The plain ones only: a chosen or coloured control keeps the border that says so, and a ghost
+       button has none to show. Those buttons take the add button's ring instead. */
+    :is(
+        .btn:not(.primary, .dark, .danger, .ghost),
+        .icon-btn,
+        .chip:not(.on),
+        .stepper button,
+        .choice-tiles label:not(:has(input:checked))
+      ):not(:disabled):hover {
       border-color: var(--muted-2);
     }
+    .btn:is(.primary, .dark, .danger, .ghost):not(:disabled):hover,
     .fab:hover {
       box-shadow: 0 0 0 3px var(--line);
     }

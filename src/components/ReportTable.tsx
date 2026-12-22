@@ -10,7 +10,8 @@ type Row = Record<string, ReactNode>
 
 /**
  * The figures behind a chart or a ranking, as a plain table (item 21, wide screens only). The first
- * column names the row. A table too wide for its place scrolls sideways inside its own box.
+ * column names the row; a long name ends in an ellipsis and its title has all of it. A table too
+ * wide for its place scrolls sideways inside its own box, which the keyboard can reach.
  */
 export function ReportTable({
   caption,
@@ -26,18 +27,20 @@ export function ReportTable({
   const cells = (row: Row) =>
     columns.map((c, i) => {
       const cls = c.numeric ? 'num' : undefined
+      const value = row[c.key]
       return i === 0 ? (
-        <th key={c.key} scope="row" className={cls}>
-          {row[c.key]}
+        <th key={c.key} scope="row" className={cls} title={typeof value === 'string' ? value : undefined}>
+          {value}
         </th>
       ) : (
         <td key={c.key} className={cls}>
-          {row[c.key]}
+          {value}
         </td>
       )
     })
   return (
-    <div className="report-table">
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls has to take the keyboard's focus
+    <div className="report-table" role="region" aria-label={caption} tabIndex={0}>
       <table>
         <caption>{caption}</caption>
         <thead>
