@@ -61,6 +61,7 @@ const CurveForm = lazy(() => import('./pages/CurveForm'))
 const Products = lazy(() => import('./pages/Products'))
 const ProductForm = lazy(() => import('./pages/ProductForm'))
 const MakeBatch = lazy(() => import('./pages/MakeBatch'))
+const ProductDetail = lazy(() => import('./pages/ProductDetail'))
 
 /**
  * What every screen gets: the herd whole and the recent weeks of logs (src/db/loaders.ts).
@@ -306,6 +307,7 @@ export default function App() {
             />
             <Route path="/products" element={ofProducts(<Products {...p} />)} />
             <Route path="/products/new" element={productForm} />
+            <Route path="/products/:id" element={ofProducts(<ProductDetail {...p} />)} />
             <Route path="/products/:id/edit" element={productForm} />
             <Route path="/products/:id/make" element={ofProducts(<MakeBatch {...p} />)} />
             <Route path="/products/:id/make/:logId" element={ofProducts(<MakeBatch {...p} />)} />

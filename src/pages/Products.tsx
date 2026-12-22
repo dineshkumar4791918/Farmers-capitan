@@ -44,8 +44,8 @@ export default function Products({ s }: PageProps) {
     <div className="card pad0">
       <ul className="list">
         {states.map((state) => (
-          <li key={state.product.id} className={isOwner ? 'clickable' : undefined}>
-            <RowBody onClick={isOwner ? () => nav(`/products/${state.product.id}/edit`) : undefined}>
+          <li key={state.product.id} className="clickable">
+            <RowBody onClick={() => nav(`/products/${state.product.id}`)}>
               <div className="grow">
                 <div className="title">{name(state)}</div>
                 {isOwner && (

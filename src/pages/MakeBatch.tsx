@@ -10,10 +10,11 @@ import { computeFarm } from '../calc/summary'
 import { MissingItem } from '../components/MissingItem'
 import { OwnerOnly } from '../components/OwnerOnly'
 import { ResultCard } from '../components/ProductCards'
+import { SheetActions } from '../components/sheets'
 import { DateField, Field, Input, NumberInput, PageHead, Select } from '../components/ui'
 import { db, newId } from '../db/db'
-import { canEditLog } from '../db/logs'
-import { cleanInputs, madeFrom, saveProductLog } from '../db/products'
+import { canDeleteLog, canEditLog } from '../db/logs'
+import { cleanInputs, deleteProductLog, madeFrom, saveProductLog } from '../db/products'
 import {
   HARVEST_UNITS,
   type Product,
@@ -97,6 +98,8 @@ function Form({ s, product, existing }: PageProps & { product: Product; existing
   const nav = useNavigate()
   const toast = useToast()
   const isOwner = useIsOwner()
+  const role = useRole()
+  const userId = useSyncState()?.userId
   const language = s.farm.language
   const [busy, run] = useBusy()
   const [err, setErr] = useState<string>()
@@ -203,6 +206,15 @@ function Form({ s, product, existing }: PageProps & { product: Product; existing
   const setBy = (at: number, over: Partial<ByRow>) =>
     setByRows((all) => all.map((b, i) => (i === at ? { ...b, ...over } : b)))
   const close = () => nav(-1)
+
+  const deletable = !!existing && canDeleteLog(existing, role, userId)
+  const remove = () =>
+    run(async () => {
+      if (!existing || !confirm(t('logs.deleteConfirm'))) return
+      await deleteProductLog(db, existing.id)
+      toast(t('logs.deleted'))
+      close()
+    })
 
   const save = () =>
     run(async () => {
@@ -418,14 +430,14 @@ function Form({ s, product, existing }: PageProps & { product: Product; existing
       )}
 
       <div className="form-bar">
-        <div className="btn-row">
-          <button className="btn" onClick={close}>
-            {t('common.cancel')}
-          </button>
-          <button className="btn primary" data-enter disabled={busy || !canSave} onClick={save}>
-            {t('common.save')}
-          </button>
-        </div>
+        <SheetActions
+          busy={busy}
+          disabled={!canSave}
+          onCancel={close}
+          onSave={save}
+          onDelete={deletable ? remove : undefined}
+          note={existing && !deletable ? t('logs.ownerDeletes') : undefined}
+        />
       </div>
     </div>
   )
