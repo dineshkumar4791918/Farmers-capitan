@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
 import {
@@ -37,10 +37,17 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** The window's width; the answer moves it across the breakpoint while the app is open. */
 function setWide(wide: boolean) {
+  const list = Object.assign(new EventTarget(), { matches: wide })
   vi.stubGlobal('matchMedia', (query: string) =>
-    Object.assign(new EventTarget(), { matches: wide && query === WIDE_QUERY }),
+    query === WIDE_QUERY ? list : Object.assign(new EventTarget(), { matches: false }),
   )
+  return (matches: boolean) =>
+    act(() => {
+      list.matches = matches
+      list.dispatchEvent(new Event('change'))
+    })
 }
 
 const goat = (id: string, tagNo: string): Animal => ({
@@ -69,7 +76,7 @@ const HERD = { animals: [goat('a2', 'G-2'), goat('a1', 'G-1')], batches: [lot('b
 
 /** The whole app at one address, over a farm held in memory. `path` reads the address it is on. */
 function open(at: string, over: Partial<Snapshot>, wide = true) {
-  setWide(wide)
+  const resize = setWide(wide)
   const s = snapshot(over)
   vi.mocked(useSnapshot).mockReturnValue({ ...s, windowFrom: '2026-01-01' })
   vi.mocked(useFullSnapshot).mockReturnValue(s as FullSnapshot)
@@ -79,6 +86,7 @@ function open(at: string, over: Partial<Snapshot>, wide = true) {
   const pane = (name: string) => container.querySelector<HTMLElement>(`.split-${name}`)!
   return {
     router,
+    resize,
     path: () => router.state.location.pathname,
     list: () => pane('list'),
     detail: () => pane('detail'),
@@ -309,4 +317,71 @@ test.each([
   await userEvent.type(screen.getByLabelText(/^Tag/), '{Enter}')
   // An empty tag is refused, so the refusal is the sign that Save was pressed.
   expect(document.querySelectorAll('.field .err')).toHaveLength(errors)
+})
+
+// ---- the window crossing 900 px with something half done ----
+
+const MIXED = {
+  farm: { ...FARM, keeps: 'both' as const },
+  animals: [goat('a1', 'G-1'), { ...goat('t1', 'T-1'), species: 'tree' as const, kind: 'tree' as const }],
+  batches: [
+    lot('b1', 'Pen one'),
+    lot('c1', 'North paddy', { species: 'crop', kind: 'crop' }),
+    lot('g1', 'Old grove', { species: 'crop', kind: 'grove' }),
+  ],
+}
+
+test.each([
+  ['/animals/a1', 'Log weight'],
+  ['/batches/b1', 'Log weight'],
+  ['/crops/c1', 'Log harvest'],
+  ['/crops/g1', 'Log round'],
+  ['/palms/t1', 'Log round'],
+])('%s keeps its open sheet and what was typed in it across 900 px, both ways', async (at, action) => {
+  for (const wide of [false, true]) {
+    const app = open(at, MIXED, wide)
+    const heading = () => document.querySelector('.detail-hero h1')
+    const button = await screen.findByRole('button', { name: action })
+    const h1 = heading()
+    await userEvent.click(button)
+    const dialog = screen.getByRole('dialog')
+    const input = within(dialog).getAllByRole('spinbutton')[0]
+    await userEvent.type(input, '12')
+    for (const width of [!wide, wide]) {
+      app.resize(width)
+      expect(app.list() !== null).toBe(width)
+      expect(heading()).toBe(h1)
+      expect(screen.getByRole('dialog')).toBe(dialog)
+      expect(input).toBeInTheDocument()
+      expect(input).toHaveValue(12)
+    }
+    cleanup()
+  }
+})
+
+test('a full-screen form keeps what was typed across 900 px, both ways', async () => {
+  const app = open('/animals/new', MIXED, false)
+  const tag = screen.getByLabelText(/Tag no/)
+  await userEvent.type(tag, 'G-9')
+  for (const width of [true, false]) {
+    app.resize(width)
+    expect(screen.getByLabelText(/Tag no/)).toBe(tag)
+    expect(tag).toHaveValue('G-9')
+  }
+})
+
+test('on a phone a crash in the list does not follow the farmer to an animal', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const app = open('/animals', HERD, false)
+  const summary = vi.mocked(useFullSummary).getMockImplementation()!
+  vi.mocked(useFullSummary).mockImplementation(() => {
+    throw new Error('the list failed')
+  })
+  await userEvent.click(screen.getByRole('button', { name: 'Verdict' }))
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  vi.mocked(useFullSummary).mockImplementation(summary)
+  await act(() => app.router.navigate('/animals/a1'))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('G-1')
+  log.mockRestore()
 })

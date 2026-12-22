@@ -9,17 +9,28 @@ import { useIsWide } from '../lib/wide'
  *
  * `data-nothing-open` is the wide list at its own address. That lasts only while the list has no
  * row to open (useOpenFirst), and the stylesheet then gives the empty card the whole width.
+ *
+ * Both widths draw the same elements in the same places, and only the classes and what is left out
+ * differ: a window resized across the breakpoint must not remount the item, or a sheet open on it
+ * would be lost with what was typed. Without a class the elements are plain blocks, which on a
+ * phone lay the page out as if they were not there.
  */
 export function SplitRoute({ list, isIndex }: { list: ReactElement; isIndex: boolean }) {
   const { pathname } = useLocation()
-  if (!useIsWide()) return isIndex ? list : <Outlet />
+  const wide = useIsWide()
   return (
-    <div className="split" data-nothing-open={isIndex || undefined}>
-      <div className="split-list">{list}</div>
+    <div className={wide ? 'split' : undefined} data-nothing-open={(wide && isIndex) || undefined}>
+      {(wide || isIndex) && (
+        <div className={wide ? 'split-list' : undefined} key="list">
+          {list}
+        </div>
+      )}
       {/* Keyed: another item is another page, so it starts at the top with no sheet open. */}
-      <div className="split-detail" key={pathname}>
-        <Outlet />
-      </div>
+      {(wide || !isIndex) && (
+        <div className={wide ? 'split-detail' : undefined} key={pathname}>
+          <Outlet />
+        </div>
+      )}
     </div>
   )
 }

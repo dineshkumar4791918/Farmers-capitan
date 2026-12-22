@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { matchPath, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useSnapshot } from './hooks/useSnapshot'
@@ -164,13 +164,14 @@ export default function App() {
     /^\/(feed\/(ration|item)|more\/expenses|more\/settings\/(schedule|crop|curve))\/[^/]+$/.test(loc.pathname) ||
     /^\/health\/[^/]+\/[^/]+$/.test(loc.pathname)
   const at = (path: string) => matchPath(path, loc.pathname) !== null
-  // The boundary is keyed on the screen, so leaving a crashed one resets it. On a wide screen a list
-  // and its items are one screen (SplitRoute): its key must hold while the item changes, or the list
-  // would be remounted with it. The item has a boundary of its own, so a crash there leaves the list.
-  const split = wide && !onForm && (['animals', 'crops'] as const).find((half) => FARM_PATHS[half].test(loc.pathname))
-  const detailBoundary = (
+  // The boundary is keyed on the screen, so leaving a crashed one resets it. A list and its items
+  // are one screen (SplitRoute), at every width: the key must hold while the item changes, or a wide
+  // list would be remounted with it, and while the window is resized, or an open sheet would be lost.
+  // The list and the item have a boundary each, so a crash in one is not the other's.
+  const split = !onForm && (['animals', 'crops'] as const).find((half) => FARM_PATHS[half].test(loc.pathname))
+  const bounded = (screen: ReactElement) => (
     <ErrorBoundary screen={loc.pathname} names={redactNames}>
-      <Outlet />
+      {screen}
     </ErrorBoundary>
   )
   return (
@@ -186,9 +187,9 @@ export default function App() {
             <Route path="/animals/:id/edit" element={<AnimalForm {...p} />} />
             <Route path="/batches/new" element={<BatchForm {...p} />} />
             <Route path="/batches/:id/edit" element={<BatchForm {...p} />} />
-            <Route element={<SplitRoute isIndex={at('/animals')} list={<Animals {...p} />} />}>
+            <Route element={<SplitRoute isIndex={at('/animals')} list={bounded(<Animals {...p} />)} />}>
               <Route path="/animals" element={null} />
-              <Route element={detailBoundary}>
+              <Route element={bounded(<Outlet />)}>
                 <Route path="/animals/:id" element={<AnimalDetail {...p} />} />
                 <Route path="/batches/:id" element={<BatchDetail {...p} />} />
               </Route>
@@ -199,16 +200,16 @@ export default function App() {
               element={
                 <SplitRoute
                   isIndex={at('/crops')}
-                  list={
+                  list={bounded(
                     <Suspense fallback={null}>
                       <Crops {...p} />
-                    </Suspense>
-                  }
+                    </Suspense>,
+                  )}
                 />
               }
             >
               <Route path="/crops" element={null} />
-              <Route element={detailBoundary}>
+              <Route element={bounded(<Outlet />)}>
                 <Route
                   path="/palms/:id"
                   element={
