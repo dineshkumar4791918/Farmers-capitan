@@ -156,6 +156,35 @@ describe('Dexie write hooks', () => {
     expect(input.purchasePrice).toBeUndefined()
   })
 
+  it('a worker phone never stores a product price', async () => {
+    const db = fresh()
+    db.role = 'worker'
+    await db.products.add({
+      id: 'p',
+      farmId: 'f',
+      name: 'Paneer',
+      unit: 'kg',
+      rawType: 'milk',
+      salePrice: 38000,
+      rawPrice: 4500,
+    })
+    await db.productLogs.add({
+      id: 'l',
+      farmId: 'f',
+      date: '2026-12-01',
+      productId: 'p',
+      type: 'made',
+      qty: 7.5,
+      inputs: [{ id: 'i1', kind: 'bought', qty: 10, unit: 'litre' }],
+      inputCosts: { i1: 42000 },
+    })
+    expect(await db.products.get('p')).not.toHaveProperty('salePrice')
+    expect(await db.products.get('p')).not.toHaveProperty('rawPrice')
+    const log = await db.productLogs.get('l')
+    expect(log).not.toHaveProperty('inputCosts')
+    expect(log!.inputs).toHaveLength(1)
+  })
+
   it('rows applied by the sync engine (markRemote) keep the stamp the engine chose and do not mark the phone dirty', async () => {
     const db = fresh()
     await db.transaction('rw', db.pens, async (tx) => {

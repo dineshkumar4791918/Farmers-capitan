@@ -789,6 +789,8 @@ export function buildLoadFarm(today: string = todayISO()): DemoData {
     breedings: [],
     penMoves,
     cropTypes,
+    products: [],
+    productLogs: [],
   }
 }
 

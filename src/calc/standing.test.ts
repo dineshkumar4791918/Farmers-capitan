@@ -152,6 +152,8 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
     breedings: [],
     penMoves: [],
     cropTypes: [COCONUT],
+    products: [],
+    productLogs: [],
     today: TODAY,
     ...over,
   }

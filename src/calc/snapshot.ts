@@ -13,6 +13,8 @@ import type {
   OutputLog,
   Pen,
   PenMove,
+  Product,
+  ProductLog,
   WeightLog,
 } from '../db/types'
 
@@ -46,6 +48,8 @@ export interface Snapshot {
   breedings: Breeding[]
   penMoves: PenMove[]
   cropTypes: CropType[]
+  products: Product[]
+  productLogs: ProductLog[]
   today: string
 }
 

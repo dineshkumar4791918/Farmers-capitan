@@ -178,6 +178,11 @@ describe(`a farm with ${YEARS} years of daily logging`, () => {
     expect([...CORE_TABLES, ...HISTORY_TABLES].sort()).toEqual([...TABLE_NAMES].sort())
   })
 
+  it('both product tables are core tables', () => {
+    expect(CORE_TABLES).toContain('products')
+    expect(CORE_TABLES).toContain('productLogs')
+  })
+
   it('is not accidentally reading the whole farm to fill the window', async () => {
     const from = windowStart(TODAY)
     const windowMs = await ms(() => readHistory(db.feedLogs, from))

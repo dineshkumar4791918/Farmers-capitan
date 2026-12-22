@@ -53,6 +53,8 @@ export interface Farm {
   keeps?: Keeps
   /** The owner's note to the workers, shown at the top of a worker's screens (docs/REDESIGN.md). Not money. */
   note?: string
+  /** Whether the farm makes things from what it produces (item 22: paneer from milk). Missing = it does not. */
+  makesProducts?: boolean
 }
 
 /** A pen holds animals; a plot (item 15) holds crop lots. Both are places with costs shared by whoever is on them. */
@@ -512,6 +514,92 @@ export interface CropType {
    * grow. Set on the crop type form, or made and linked the first time a lot is planted.
    */
   feedItemId?: string
+  notes?: string
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
+}
+
+/** What a product is mainly made from (item 22): a farm output, or another product. */
+export type ProductRawType = 'milk' | 'eggs' | 'harvest' | 'manure' | 'other' | 'product'
+export const PRODUCT_RAW_TYPES: ProductRawType[] = ['milk', 'eggs', 'harvest', 'manure', 'other', 'product']
+
+/** Something the farm makes and sells (item 22), user-defined like a crop type. */
+export interface Product {
+  id: string
+  farmId: string
+  name: string
+  /** The name in Tamil, shown when the app is in Tamil. */
+  nameTa?: string
+  /** One of HARVEST_UNITS or a name the farmer typed. */
+  unit: string
+  rawType: ProductRawType
+  /** rawType 'harvest' only: which crop's harvest. */
+  rawCropTypeId?: string
+  /** rawType 'product' only: which product. */
+  rawProductId?: string
+  /** How many days it keeps once made. */
+  keepsDays?: number
+  /** Paise per unit it sells for, with the date it was entered. */
+  salePrice?: number
+  salePriceOn?: string
+  /** Paise per unit its raw material would fetch, with the date it was entered. */
+  rawPrice?: number
+  rawPriceOn?: string
+  /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
+  updatedAt?: string
+  /** Soft delete: set instead of removing the row, so the deletion reaches every phone. */
+  deletedAt?: string
+  /** Auth user id that first pushed the row; workers may only edit rows they created. */
+  createdBy?: string
+}
+
+export type ProductLogType = 'made' | 'sold' | 'home' | 'spoiled'
+/** Where an input of a batch came from: the farm's own, bought, feed stock, a plain cost, or another product. */
+export type ProductInputKind = 'own' | 'bought' | 'stock' | 'cost' | 'product'
+
+/** One thing that went into a batch. Never carries money: that is ProductLog.inputCosts. */
+export interface ProductInput {
+  id: string
+  kind: ProductInputKind
+  /** qty and unit are absent for 'cost'. */
+  qty?: number
+  unit?: string
+  /** 'bought' only: who it came from, free text. */
+  from?: string
+  /** 'stock' only. */
+  feedItemId?: string
+  /** 'product' only. */
+  productId?: string
+  /** 'cost' only: what the money was for. */
+  label?: string
+}
+
+export interface ProductByProduct {
+  label: string
+  qty: number
+  unit: string
+}
+
+/** One thing that happened to a product: a batch made, or some sold, used at home or spoiled. */
+export interface ProductLog {
+  id: string
+  farmId: string
+  date: string
+  productId: string
+  type: ProductLogType
+  qty: number
+  /** 'made' only. */
+  inputs?: ProductInput[]
+  /** 'made' only: input id -> paise, for 'bought' and 'cost' inputs. */
+  inputCosts?: Record<string, number>
+  /** 'made' only. */
+  byProducts?: ProductByProduct[]
+  /** 'sold' only: paise per unit. */
+  pricePerUnit?: number
   notes?: string
   /** Sync metadata (see docs/SYNC_DESIGN.md): stamped by the Dexie hooks and the sync engine. */
   updatedAt?: string

@@ -49,6 +49,7 @@ const FARMS: Columns<Farm> = {
   healthSchedules: 'health_schedules',
   keeps: 'keeps',
   note: 'note',
+  makesProducts: 'makes_products',
 }
 const PENS: Columns<Pen> = { id: 'id', name: 'name', notes: 'notes', kind: 'kind', area: 'area', areaUnit: 'area_unit' }
 const ANIMALS: Columns<Animal> = {

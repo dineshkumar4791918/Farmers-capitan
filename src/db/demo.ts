@@ -18,6 +18,8 @@ import {
   type OutputLog,
   type Pen,
   type PenMove,
+  type Product,
+  type ProductLog,
   type Session,
   type WeightLog,
 } from './types'
@@ -94,6 +96,8 @@ export interface DemoData {
   breedings: Breeding[]
   penMoves: PenMove[]
   cropTypes: CropType[]
+  products: Product[]
+  productLogs: ProductLog[]
 }
 
 /** Builds the demo farm. Ids are deterministic (prefixed `demo-`) and every date is relative to `today`. */
@@ -420,6 +424,8 @@ export function buildDemoFarm(today: string = todayISO(), language: Language = '
     breedings,
     penMoves: [],
     cropTypes: [],
+    products: [],
+    productLogs: [],
   }
 }
 

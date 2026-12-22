@@ -25,6 +25,8 @@ import type {
   OutputLog,
   Pen,
   PenMove,
+  Product,
+  ProductLog,
   WeightLog,
 } from './types'
 
@@ -43,6 +45,8 @@ const datetime = v.pipe(
   v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/, 'expected an ISO date-time'),
 )
 const num = v.number()
+/** A quantity: NaN and Infinity would poison every total they are added into. */
+const finite = v.pipe(num, v.finite())
 const text = v.string()
 const opt = <S extends v.GenericSchema>(schema: S) => v.optional(schema)
 
@@ -100,6 +104,7 @@ export const FarmSchema = v.object({
   healthSchedules: opt(v.array(healthScheduleRow)),
   keeps: opt(v.picklist(['animals', 'crops', 'both'])),
   note: opt(text),
+  makesProducts: opt(v.boolean()),
 })
 
 export const PenSchema = v.object({
@@ -318,6 +323,49 @@ export const CropTypeSchema = v.object({
   ...syncFields,
 })
 
+const productInput = v.object({
+  id,
+  kind: v.picklist(['own', 'bought', 'stock', 'cost', 'product']),
+  qty: opt(finite),
+  unit: opt(text),
+  from: opt(text),
+  feedItemId: opt(text),
+  productId: opt(text),
+  label: opt(text),
+})
+
+export const ProductSchema = v.object({
+  id,
+  farmId: id,
+  name: text,
+  nameTa: opt(text),
+  unit: v.pipe(text, v.minLength(1)),
+  rawType: v.picklist(['milk', 'eggs', 'harvest', 'manure', 'other', 'product']),
+  rawCropTypeId: opt(text),
+  rawProductId: opt(text),
+  keepsDays: opt(num),
+  salePrice: opt(num),
+  salePriceOn: opt(date),
+  rawPrice: opt(num),
+  rawPriceOn: opt(date),
+  ...syncFields,
+})
+
+export const ProductLogSchema = v.object({
+  id,
+  farmId: id,
+  date,
+  productId: id,
+  type: v.picklist(['made', 'sold', 'home', 'spoiled']),
+  qty: finite,
+  inputs: opt(v.array(productInput)),
+  inputCosts: opt(v.record(text, num)),
+  byProducts: opt(v.array(v.object({ label: text, qty: num, unit: text }))),
+  pricePerUnit: opt(num),
+  notes: opt(text),
+  ...syncFields,
+})
+
 /** The row schema of every local table (src/db/db.ts TABLE_NAMES). */
 export const TABLE_SCHEMAS = {
   farms: FarmSchema,
@@ -335,6 +383,8 @@ export const TABLE_SCHEMAS = {
   breedings: BreedingSchema,
   penMoves: PenMoveSchema,
   cropTypes: CropTypeSchema,
+  products: ProductSchema,
+  productLogs: ProductLogSchema,
 } as const satisfies Record<TableName, v.GenericSchema>
 
 // --- the backup file ---------------------------------------------------------
@@ -419,4 +469,6 @@ export type _SchemasMatchTypes = [
   Assert<Equal<Out<typeof BreedingSchema>, Flat<Breeding>>>,
   Assert<Equal<Out<typeof PenMoveSchema>, Flat<PenMove>>>,
   Assert<Equal<Out<typeof CropTypeSchema>, Flat<CropType>>>,
+  Assert<Equal<Out<typeof ProductSchema>, OnPhone<Product, 'salePrice' | 'rawPrice'>>>,
+  Assert<Equal<Out<typeof ProductLogSchema>, OnPhone<ProductLog, 'inputCosts' | 'pricePerUnit'>>>,
 ]
